@@ -115,3 +115,31 @@ registry_events = project_table(
     sa.Column("reason", sa.String(500), nullable=False),
     sa.Column("result", JSONB(), nullable=False),
 )
+inferences = project_table(
+    "ml_inferences",
+    sa.Column("registry_id", sa.Uuid(), nullable=False),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "project_id", "registry_id"],
+        ["ml_registry.organization_id", "ml_registry.project_id", "ml_registry.id"],
+    ),
+    sa.Column("actor_id", sa.Uuid(), nullable=False),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "actor_id"], ["memberships.organization_id", "memberships.user_id"]
+    ),
+    sa.Column("input_features", JSONB(), nullable=False),
+    sa.Column("predicted_value", sa.Numeric(12, 4), nullable=False),
+    sa.Column("prediction_interval_lower", sa.Numeric(12, 4), nullable=True),
+    sa.Column("prediction_interval_upper", sa.Numeric(12, 4), nullable=True),
+    sa.Column("confidence_score", sa.Numeric(5, 4), nullable=True),
+)
+ground_truth = project_table(
+    "ml_ground_truth",
+    sa.Column("inference_id", sa.Uuid(), nullable=True),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "project_id", "inference_id"],
+        ["ml_inferences.organization_id", "ml_inferences.project_id", "ml_inferences.id"],
+    ),
+    sa.Column("metric_name", sa.String(64), nullable=False),
+    sa.Column("actual_value", sa.Numeric(12, 4), nullable=False),
+    sa.Column("recorded_at", sa.DateTime(timezone=True), nullable=False),
+)

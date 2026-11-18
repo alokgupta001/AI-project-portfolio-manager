@@ -1677,6 +1677,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ml/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Feedback Route */
+        post: operations["record_feedback_route_api_v1_ml_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ml/histories": {
         parameters: {
             query?: never;
@@ -1712,6 +1729,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ml/inferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log Inference Route */
+        post: operations["log_inference_route_api_v1_ml_inferences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ml/registry": {
         parameters: {
             query?: never;
@@ -1738,6 +1772,23 @@ export interface paths {
         };
         /** Registry Detail */
         get: operations["registry_detail_api_v1_ml_registry__id___get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ml/registry/{id_}/drift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Model Drift */
+        get: operations["model_drift_api_v1_ml_registry__id___drift_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4725,6 +4776,44 @@ export interface components {
              */
             user_id: string;
         };
+        /** GroundTruthFeedbackRequest */
+        GroundTruthFeedbackRequest: {
+            /** Actual Value */
+            actual_value: number;
+            /** Inference Id */
+            inference_id?: string | null;
+            /** Metric Name */
+            metric_name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+        };
+        /** GroundTruthFeedbackResponse */
+        GroundTruthFeedbackResponse: {
+            /** Actual Value */
+            actual_value: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inference Id */
+            inference_id: string | null;
+            /** Metric Name */
+            metric_name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+        };
         /** GuidedReview */
         GuidedReview: {
             /**
@@ -4855,6 +4944,58 @@ export interface components {
             records?: {
                 [key: string]: unknown;
             }[] | null;
+        };
+        /** InferenceLogRequest */
+        InferenceLogRequest: {
+            /** Confidence Score */
+            confidence_score?: number | null;
+            /** Input Features */
+            input_features: {
+                [key: string]: unknown;
+            };
+            /** Predicted Value */
+            predicted_value: number;
+            /** Prediction Interval Lower */
+            prediction_interval_lower?: number | null;
+            /** Prediction Interval Upper */
+            prediction_interval_upper?: number | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Registry Id
+             * Format: uuid
+             */
+            registry_id: string;
+        };
+        /** InferenceLogResponse */
+        InferenceLogResponse: {
+            /** Confidence Score */
+            confidence_score: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Predicted Value */
+            predicted_value: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Registry Id
+             * Format: uuid
+             */
+            registry_id: string;
         };
         /** IntegrationView */
         IntegrationView: {
@@ -5262,6 +5403,20 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+        };
+        /** ModelDriftMetrics */
+        ModelDriftMetrics: {
+            /** Mean Absolute Error */
+            mean_absolute_error: number | null;
+            /** Mean Error */
+            mean_error: number | null;
+            /**
+             * Registry Id
+             * Format: uuid
+             */
+            registry_id: string;
+            /** Sample Count */
+            sample_count: number;
         };
         /** MoneyTotal */
         MoneyTotal: {
@@ -10815,6 +10970,41 @@ export interface operations {
             };
         };
     };
+    record_feedback_route_api_v1_ml_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-organization-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroundTruthFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroundTruthFeedbackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     history_list_api_v1_ml_histories_get: {
         parameters: {
             query?: never;
@@ -10914,6 +11104,41 @@ export interface operations {
             };
         };
     };
+    log_inference_route_api_v1_ml_inferences_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-organization-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InferenceLogRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InferenceLogResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     register_model_api_v1_ml_registry_post: {
         parameters: {
             query?: never;
@@ -10969,6 +11194,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegistryView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_drift_api_v1_ml_registry__id___drift_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-organization-id"?: string | null;
+            };
+            path: {
+                id_: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDriftMetrics"];
                 };
             };
             /** @description Validation Error */

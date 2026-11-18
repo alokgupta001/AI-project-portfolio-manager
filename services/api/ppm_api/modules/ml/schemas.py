@@ -188,3 +188,45 @@ class RegistryAction(Strict):
     evidence_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
     head_revision: int = Field(ge=0)
     reason: str = Field(min_length=3, max_length=500)
+
+
+class InferenceLogRequest(Strict):
+    project_id: UUID
+    registry_id: UUID
+    input_features: dict
+    predicted_value: float
+    prediction_interval_lower: float | None = None
+    prediction_interval_upper: float | None = None
+    confidence_score: float | None = Field(default=None, ge=0, le=1)
+
+
+class InferenceLogResponse(BaseModel):
+    id: UUID
+    project_id: UUID
+    registry_id: UUID
+    predicted_value: float
+    confidence_score: float | None
+    created_at: datetime
+
+
+class GroundTruthFeedbackRequest(Strict):
+    project_id: UUID
+    inference_id: UUID | None = None
+    metric_name: str = Field(min_length=1, max_length=64)
+    actual_value: float
+
+
+class GroundTruthFeedbackResponse(BaseModel):
+    id: UUID
+    project_id: UUID
+    inference_id: UUID | None
+    metric_name: str
+    actual_value: float
+    recorded_at: datetime
+
+
+class ModelDriftMetrics(BaseModel):
+    registry_id: UUID
+    sample_count: int
+    mean_absolute_error: float | None
+    mean_error: float | None

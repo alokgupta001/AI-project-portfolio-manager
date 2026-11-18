@@ -17,11 +17,13 @@ from ppm_api.modules.ml.pipeline import build_dataset, evaluate
 from ppm_api.modules.ml.schemas import (
     TARGETS,
     DatasetInput,
+    GroundTruthFeedbackRequest,
     HistoryInput,
+    InferenceLogRequest,
     RunInput,
     Target,
 )
-from ppm_api.modules.ml.tables import datasets, histories, runs
+from ppm_api.modules.ml.tables import datasets, ground_truth, histories, inferences, registry, runs
 
 
 def admin(p: Principal) -> None:
@@ -483,3 +485,120 @@ async def ml_worker(engine: Any, id_: UUID, oid: UUID, uid: UUID) -> bool:
             )
             await stage(conn, job, "failed")
         return True
+
+
+async def log_inference(body: InferenceLogRequest, request: Request, p: Principal) -> dict:
+    admin(p)
+    await delivery.get(p, "projects", body.project_id, True)
+    reg_row = (
+        (
+            await p.conn.execute(
+                sa.select(registry).where(
+                    registry.c.id == body.registry_id,
+                    registry.c.project_id == body.project_id,
+                    registry.c.organization_id == p.session["organization_id"],
+                )
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if not reg_row:
+        delivery.fail(404, "Registry entry not found for this project")
+    row = dict(
+        id=uuid4(),
+        organization_id=p.session["organization_id"],
+        project_id=body.project_id,
+        registry_id=body.registry_id,
+        actor_id=p.user["id"],
+        input_features=body.input_features,
+        predicted_value=body.predicted_value,
+        prediction_interval_lower=body.prediction_interval_lower,
+        prediction_interval_upper=body.prediction_interval_upper,
+        confidence_score=body.confidence_score,
+        created_at=now(),
+    )
+    await p.conn.execute(inferences.insert().values(**row))
+    await delivery.audit_change(p, request, "ml_inferences", row, None)
+    return row
+
+
+async def record_feedback(body: GroundTruthFeedbackRequest, request: Request, p: Principal) -> dict:
+    admin(p)
+    await delivery.get(p, "projects", body.project_id, True)
+    if body.inference_id is not None:
+        inf_row = (
+            (
+                await p.conn.execute(
+                    sa.select(inferences).where(
+                        inferences.c.id == body.inference_id,
+                        inferences.c.project_id == body.project_id,
+                        inferences.c.organization_id == p.session["organization_id"],
+                    )
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if not inf_row:
+            delivery.fail(404, "Inference record not found for this project")
+    row = dict(
+        id=uuid4(),
+        organization_id=p.session["organization_id"],
+        project_id=body.project_id,
+        inference_id=body.inference_id,
+        metric_name=body.metric_name,
+        actual_value=body.actual_value,
+        recorded_at=now(),
+        created_at=now(),
+    )
+    await p.conn.execute(ground_truth.insert().values(**row))
+    await delivery.audit_change(p, request, "ml_ground_truth", row, None)
+    return row
+
+
+async def get_model_drift_metrics(registry_id: UUID, p: Principal) -> dict:
+    admin(p)
+    query = (
+        sa.select(
+            sa.func.count().label("sample_count"),
+            sa.func.avg(
+                sa.func.abs(
+                    sa.cast(inferences.c.predicted_value, sa.Numeric)
+                    - sa.cast(ground_truth.c.actual_value, sa.Numeric)
+                )
+            ).label("mean_absolute_error"),
+            sa.func.avg(
+                sa.cast(inferences.c.predicted_value, sa.Numeric)
+                - sa.cast(ground_truth.c.actual_value, sa.Numeric)
+            ).label("mean_error"),
+        )
+        .select_from(
+            inferences.join(
+                ground_truth,
+                sa.and_(
+                    ground_truth.c.inference_id == inferences.c.id,
+                    ground_truth.c.organization_id == inferences.c.organization_id,
+                    ground_truth.c.project_id == inferences.c.project_id,
+                ),
+            )
+        )
+        .where(
+            inferences.c.registry_id == registry_id,
+            inferences.c.organization_id == p.session["organization_id"],
+        )
+    )
+    result = (await p.conn.execute(query)).mappings().first()
+    sample_count = int(result["sample_count"]) if result else 0
+    mae = (
+        float(result["mean_absolute_error"])
+        if result and result["mean_absolute_error"] is not None
+        else None
+    )
+    me = float(result["mean_error"]) if result and result["mean_error"] is not None else None
+    return dict(
+        registry_id=registry_id,
+        sample_count=sample_count,
+        mean_absolute_error=mae,
+        mean_error=me,
+    )

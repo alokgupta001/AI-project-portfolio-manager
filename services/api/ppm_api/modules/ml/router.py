@@ -11,8 +11,13 @@ from ppm_api.modules.ml.eligibility import RegistryView, TransitionResult
 from ppm_api.modules.ml.schemas import (
     DatasetInput,
     DatasetView,
+    GroundTruthFeedbackRequest,
+    GroundTruthFeedbackResponse,
     HistoryInput,
+    InferenceLogRequest,
+    InferenceLogResponse,
     MLHistoryView,
+    ModelDriftMetrics,
     RegistryAction,
     RegistryInput,
     RunInput,
@@ -98,3 +103,20 @@ async def registry_control(
 @router.get("/registry/{id_}/events", response_model=list[TransitionResult])
 async def registry_events(id_: UUID, request: Request, p: Auth) -> list[TransitionResult]:
     return await _registry.events(id_=id_, request=request, p=p)
+
+
+@router.post("/inferences", response_model=InferenceLogResponse, status_code=201)
+async def log_inference_route(body: InferenceLogRequest, request: Request, p: Auth) -> dict:
+    return await _operations.log_inference(body=body, request=request, p=p)
+
+
+@router.post("/feedback", response_model=GroundTruthFeedbackResponse, status_code=201)
+async def record_feedback_route(
+    body: GroundTruthFeedbackRequest, request: Request, p: Auth
+) -> dict:
+    return await _operations.record_feedback(body=body, request=request, p=p)
+
+
+@router.get("/registry/{id_}/drift", response_model=ModelDriftMetrics)
+async def model_drift(id_: UUID, p: Auth) -> dict:
+    return await _operations.get_model_drift_metrics(registry_id=id_, p=p)

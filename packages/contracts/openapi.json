@@ -6248,6 +6248,94 @@
         "title": "GrantInput",
         "type": "object"
       },
+      "GroundTruthFeedbackRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "actual_value": {
+            "title": "Actual Value",
+            "type": "number"
+          },
+          "inference_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inference Id"
+          },
+          "metric_name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "metric_name",
+          "actual_value"
+        ],
+        "title": "GroundTruthFeedbackRequest",
+        "type": "object"
+      },
+      "GroundTruthFeedbackResponse": {
+        "properties": {
+          "actual_value": {
+            "title": "Actual Value",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inference_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inference Id"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "inference_id",
+          "metric_name",
+          "actual_value",
+          "recorded_at"
+        ],
+        "title": "GroundTruthFeedbackResponse",
+        "type": "object"
+      },
       "GuidedReview": {
         "additionalProperties": false,
         "properties": {
@@ -6522,6 +6610,122 @@
           }
         },
         "title": "ImportInput",
+        "type": "object"
+      },
+      "InferenceLogRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence_score": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Score"
+          },
+          "input_features": {
+            "additionalProperties": true,
+            "title": "Input Features",
+            "type": "object"
+          },
+          "predicted_value": {
+            "title": "Predicted Value",
+            "type": "number"
+          },
+          "prediction_interval_lower": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction Interval Lower"
+          },
+          "prediction_interval_upper": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction Interval Upper"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "registry_id": {
+            "format": "uuid",
+            "title": "Registry Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "registry_id",
+          "input_features",
+          "predicted_value"
+        ],
+        "title": "InferenceLogRequest",
+        "type": "object"
+      },
+      "InferenceLogResponse": {
+        "properties": {
+          "confidence_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Score"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "predicted_value": {
+            "title": "Predicted Value",
+            "type": "number"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "registry_id": {
+            "format": "uuid",
+            "title": "Registry Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "registry_id",
+          "predicted_value",
+          "confidence_score",
+          "created_at"
+        ],
+        "title": "InferenceLogResponse",
         "type": "object"
       },
       "IntegrationView": {
@@ -7379,6 +7583,49 @@
           "due_date"
         ],
         "title": "MilestoneInput",
+        "type": "object"
+      },
+      "ModelDriftMetrics": {
+        "properties": {
+          "mean_absolute_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Absolute Error"
+          },
+          "mean_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Error"
+          },
+          "registry_id": {
+            "format": "uuid",
+            "title": "Registry Id",
+            "type": "string"
+          },
+          "sample_count": {
+            "title": "Sample Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "registry_id",
+          "sample_count",
+          "mean_absolute_error",
+          "mean_error"
+        ],
+        "title": "ModelDriftMetrics",
         "type": "object"
       },
       "MoneyTotal": {
@@ -19330,6 +19577,66 @@
         ]
       }
     },
+    "/api/v1/ml/feedback": {
+      "post": {
+        "operationId": "record_feedback_route_api_v1_ml_feedback_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroundTruthFeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroundTruthFeedbackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Feedback Route",
+        "tags": [
+          "Local datasets and baselines"
+        ]
+      }
+    },
     "/api/v1/ml/histories": {
       "get": {
         "operationId": "history_list_api_v1_ml_histories_get",
@@ -19502,6 +19809,66 @@
         ]
       }
     },
+    "/api/v1/ml/inferences": {
+      "post": {
+        "operationId": "log_inference_route_api_v1_ml_inferences_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InferenceLogRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InferenceLogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Log Inference Route",
+        "tags": [
+          "Local datasets and baselines"
+        ]
+      }
+    },
     "/api/v1/ml/registry": {
       "post": {
         "operationId": "register_model_api_v1_ml_registry_post",
@@ -19617,6 +19984,66 @@
           }
         },
         "summary": "Registry Detail",
+        "tags": [
+          "Local datasets and baselines"
+        ]
+      }
+    },
+    "/api/v1/ml/registry/{id_}/drift": {
+      "get": {
+        "operationId": "model_drift_api_v1_ml_registry__id___drift_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id_",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id ",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelDriftMetrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Model Drift",
         "tags": [
           "Local datasets and baselines"
         ]
