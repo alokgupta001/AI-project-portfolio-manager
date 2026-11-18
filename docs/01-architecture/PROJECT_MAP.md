@@ -103,3 +103,9 @@ Read the owning feature guide and contract before a change. See
 [current architecture](SYSTEM_ARCHITECTURE.md), [source navigation](../10-reference/CODE-AND-TEST-INDEX.md),
 [actual checks](../04-testing/BACKEND_STRUCTURE_STEP_32.md) and
 [latest handoff](../handoffs/LATEST.md).
+
+
+PPM-13-001 adds ML eligibility.py and registry.py for the disabled registry and
+audited transitions. Optional source migration 0021 adds three registry tables;
+0001–0020 and the normal applied checkpoint remain unchanged. The application
+supports 0020 without registry availability. No forecast-serving module is added.

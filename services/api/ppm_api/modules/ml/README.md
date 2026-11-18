@@ -16,3 +16,9 @@ Connector authority/conflict tables moved to integrations. This feature owns ML 
 See the [contract](../../../../../docs/contracts/ml.md),
 [project map](../../../../../docs/01-architecture/PROJECT_MAP.md) and
 [completed checks](../../../../../docs/04-testing/BACKEND_STRUCTURE_STEP_32.md).
+
+
+PPM-13-001 adds [eligibility.py](eligibility.py) (versioned pure qualification and
+state contracts) and [registry.py](registry.py) (immutable evidence, revision/head
+control, live fencing and audit). tables.py also owns three registry tables from
+optional migration 0021. Models remain disabled; no serving or inference owner.

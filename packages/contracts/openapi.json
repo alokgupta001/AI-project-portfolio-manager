@@ -1976,6 +1976,50 @@
         "title": "AnswerRecord",
         "type": "object"
       },
+      "ApprovalPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "reviewer_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Reviewer Ids",
+            "type": "array"
+          },
+          "rollback_actor_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Rollback Actor Ids",
+            "type": "array"
+          },
+          "separate_requester_reviewer": {
+            "const": true,
+            "default": true,
+            "title": "Separate Requester Reviewer",
+            "type": "boolean"
+          },
+          "version": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "reviewer_ids",
+          "rollback_actor_ids"
+        ],
+        "title": "ApprovalPolicy",
+        "type": "object"
+      },
       "AssessmentDetail": {
         "additionalProperties": false,
         "properties": {
@@ -4915,6 +4959,55 @@
         "title": "EffortInput",
         "type": "object"
       },
+      "Eligibility": {
+        "additionalProperties": false,
+        "properties": {
+          "contract": {
+            "const": "model-eligibility-v1",
+            "default": "model-eligibility-v1",
+            "title": "Contract",
+            "type": "string"
+          },
+          "evidence_digest": {
+            "title": "Evidence Digest",
+            "type": "string"
+          },
+          "promotion_enabled": {
+            "const": false,
+            "default": false,
+            "title": "Promotion Enabled",
+            "type": "boolean"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "serving_enabled": {
+            "const": false,
+            "default": false,
+            "title": "Serving Enabled",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "BLOCKED",
+              "ELIGIBLE"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reasons",
+          "evidence_digest"
+        ],
+        "title": "Eligibility",
+        "type": "object"
+      },
       "EmailInput": {
         "additionalProperties": false,
         "properties": {
@@ -5043,6 +5136,186 @@
           "created_at"
         ],
         "title": "EventRecord",
+        "type": "object"
+      },
+      "EvidenceBinding": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "artifact_hash": {
+            "title": "Artifact Hash",
+            "type": "string"
+          },
+          "baseline": {
+            "additionalProperties": true,
+            "title": "Baseline",
+            "type": "object"
+          },
+          "calibration": {
+            "additionalProperties": true,
+            "title": "Calibration",
+            "type": "object"
+          },
+          "card_hash": {
+            "title": "Card Hash",
+            "type": "string"
+          },
+          "code_hash": {
+            "title": "Code Hash",
+            "type": "string"
+          },
+          "contract": {
+            "const": "model-eligibility-v1",
+            "default": "model-eligibility-v1",
+            "title": "Contract",
+            "type": "string"
+          },
+          "dataset_hash": {
+            "title": "Dataset Hash",
+            "type": "string"
+          },
+          "dataset_id": {
+            "format": "uuid",
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "entity": {
+            "enum": [
+              "project",
+              "milestone",
+              "sprint",
+              "team"
+            ],
+            "title": "Entity",
+            "type": "string"
+          },
+          "history_id": {
+            "format": "uuid",
+            "title": "History Id",
+            "type": "string"
+          },
+          "horizon_days": {
+            "maximum": 366.0,
+            "minimum": 1.0,
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "library_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Library Versions",
+            "type": "object"
+          },
+          "lineage": {
+            "enum": [
+              "synthetic",
+              "real"
+            ],
+            "title": "Lineage",
+            "type": "string"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "title": "Metrics",
+            "type": "object"
+          },
+          "qualification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualificationEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qualification_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualificationPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "serve_schema_hash": {
+            "title": "Serve Schema Hash",
+            "type": "string"
+          },
+          "source_hash": {
+            "title": "Source Hash",
+            "type": "string"
+          },
+          "source_provenance": {
+            "additionalProperties": true,
+            "title": "Source Provenance",
+            "type": "object"
+          },
+          "split_policy": {
+            "additionalProperties": true,
+            "title": "Split Policy",
+            "type": "object"
+          },
+          "target": {
+            "enum": [
+              "delay",
+              "overrun",
+              "risk",
+              "failure",
+              "sentiment"
+            ],
+            "title": "Target",
+            "type": "string"
+          },
+          "train_schema_hash": {
+            "title": "Train Schema Hash",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "dataset_id",
+          "history_id",
+          "target",
+          "entity",
+          "horizon_days",
+          "units",
+          "lineage",
+          "source_hash",
+          "dataset_hash",
+          "card_hash",
+          "artifact_hash",
+          "code_hash",
+          "library_versions",
+          "train_schema_hash",
+          "serve_schema_hash",
+          "source_provenance",
+          "split_policy",
+          "baseline",
+          "metrics",
+          "calibration"
+        ],
+        "title": "EvidenceBinding",
         "type": "object"
       },
       "EvidenceInput": {
@@ -5641,8 +5914,11 @@
             "type": "string"
           },
           "schema_revision": {
-            "const": "0020_guided_cloud_timeout",
             "default": "0020_guided_cloud_timeout",
+            "enum": [
+              "0020_guided_cloud_timeout",
+              "0021_model_registry"
+            ],
             "title": "Schema Revision",
             "type": "string"
           }
@@ -8489,6 +8765,205 @@
         "title": "ProtocolCase",
         "type": "object"
       },
+      "QualificationEvidence": {
+        "additionalProperties": false,
+        "description": "Only a future trusted evidence adapter may supply this; HTTP cannot attest it.",
+        "properties": {
+          "baseline_improvement": {
+            "title": "Baseline Improvement",
+            "type": "number"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "coverage": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Coverage",
+            "type": "number"
+          },
+          "evaluated_at": {
+            "format": "date-time",
+            "title": "Evaluated At",
+            "type": "string"
+          },
+          "evidence_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Evidence Hash",
+            "type": "string"
+          },
+          "lawful_use_verified": {
+            "title": "Lawful Use Verified",
+            "type": "boolean"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "minimum_cohort": {
+            "minimum": 0.0,
+            "title": "Minimum Cohort",
+            "type": "integer"
+          },
+          "observed_outcomes_verified": {
+            "title": "Observed Outcomes Verified",
+            "type": "boolean"
+          },
+          "split_verified": {
+            "title": "Split Verified",
+            "type": "boolean"
+          },
+          "subgroup_passed": {
+            "title": "Subgroup Passed",
+            "type": "boolean"
+          },
+          "subgroup_policy": {
+            "title": "Subgroup Policy",
+            "type": "string"
+          },
+          "uncertainty_method": {
+            "title": "Uncertainty Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evaluated_at",
+          "observed_outcomes_verified",
+          "lawful_use_verified",
+          "split_verified",
+          "counts",
+          "metrics",
+          "baseline_improvement",
+          "uncertainty_method",
+          "coverage",
+          "subgroup_policy",
+          "subgroup_passed",
+          "minimum_cohort",
+          "evidence_hash"
+        ],
+        "title": "QualificationEvidence",
+        "type": "object"
+      },
+      "QualificationPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_improvement": {
+            "minimum": 0.0,
+            "title": "Baseline Improvement",
+            "type": "number"
+          },
+          "declared_at": {
+            "format": "date-time",
+            "title": "Declared At",
+            "type": "string"
+          },
+          "entity": {
+            "enum": [
+              "project",
+              "milestone",
+              "sprint",
+              "team"
+            ],
+            "title": "Entity",
+            "type": "string"
+          },
+          "horizon_days": {
+            "maximum": 366.0,
+            "minimum": 1.0,
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "minimum_cohort": {
+            "minimum": 5.0,
+            "title": "Minimum Cohort",
+            "type": "integer"
+          },
+          "minimum_coverage": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Minimum Coverage",
+            "type": "number"
+          },
+          "minimum_test": {
+            "minimum": 1.0,
+            "title": "Minimum Test",
+            "type": "integer"
+          },
+          "minimum_train": {
+            "minimum": 1.0,
+            "title": "Minimum Train",
+            "type": "integer"
+          },
+          "minimum_validation": {
+            "minimum": 1.0,
+            "title": "Minimum Validation",
+            "type": "integer"
+          },
+          "subgroup_policy": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Subgroup Policy",
+            "type": "string"
+          },
+          "target": {
+            "enum": [
+              "delay",
+              "overrun",
+              "risk",
+              "failure",
+              "sentiment"
+            ],
+            "title": "Target",
+            "type": "string"
+          },
+          "thresholds": {
+            "items": {
+              "$ref": "#/components/schemas/Threshold"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Thresholds",
+            "type": "array"
+          },
+          "uncertainty_method": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Uncertainty Method",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "declared_at",
+          "target",
+          "entity",
+          "horizon_days",
+          "minimum_train",
+          "minimum_validation",
+          "minimum_test",
+          "thresholds",
+          "baseline_improvement",
+          "uncertainty_method",
+          "minimum_coverage",
+          "subgroup_policy",
+          "minimum_cohort"
+        ],
+        "title": "QualificationPolicy",
+        "type": "object"
+      },
       "Question-Input": {
         "additionalProperties": false,
         "properties": {
@@ -8845,6 +9320,147 @@
           "organization_name"
         ],
         "title": "RegistrationInput",
+        "type": "object"
+      },
+      "RegistryAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "evaluate",
+              "promote",
+              "rollback",
+              "retire"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "evidence_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Evidence Digest",
+            "type": "string"
+          },
+          "head_revision": {
+            "minimum": 0.0,
+            "title": "Head Revision",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "evidence_digest",
+          "head_revision",
+          "reason"
+        ],
+        "title": "RegistryAction",
+        "type": "object"
+      },
+      "RegistryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "entity": {
+            "enum": [
+              "project",
+              "milestone",
+              "sprint",
+              "team"
+            ],
+            "title": "Entity",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "entity"
+        ],
+        "title": "RegistryInput",
+        "type": "object"
+      },
+      "RegistryView": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Id"
+          },
+          "eligibility": {
+            "$ref": "#/components/schemas/Eligibility"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/EvidenceBinding"
+          },
+          "head_revision": {
+            "title": "Head Revision",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "candidate",
+              "rejected",
+              "eligible",
+              "promoted",
+              "retired"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "run_id",
+          "state",
+          "revision",
+          "head_revision",
+          "current_id",
+          "evidence",
+          "eligibility",
+          "created_at"
+        ],
+        "title": "RegistryView",
         "type": "object"
       },
       "Resolution": {
@@ -10438,6 +11054,36 @@
         "title": "TeamMetric",
         "type": "object"
       },
+      "Threshold": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "enum": [
+              "at_most",
+              "at_least"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "metric": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Metric",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "metric",
+          "direction",
+          "value"
+        ],
+        "title": "Threshold",
+        "type": "object"
+      },
       "TimeOffInput-Input": {
         "additionalProperties": false,
         "properties": {
@@ -10559,6 +11205,125 @@
           "hours_per_day"
         ],
         "title": "TimeOffInput",
+        "type": "object"
+      },
+      "TransitionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "evaluate",
+              "promote",
+              "rollback",
+              "retire"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "current_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Id"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "evidence_digest": {
+            "title": "Evidence Digest",
+            "type": "string"
+          },
+          "head_revision": {
+            "title": "Head Revision",
+            "type": "integer"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "prior_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Id"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "registry_id": {
+            "format": "uuid",
+            "title": "Registry Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "candidate",
+              "rejected",
+              "eligible",
+              "promoted",
+              "retired"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "APPLIED",
+              "BLOCKED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "registry_id",
+          "status",
+          "action",
+          "state",
+          "revision",
+          "head_revision",
+          "prior_id",
+          "current_id",
+          "evidence_digest",
+          "reasons",
+          "actor_id",
+          "occurred_at",
+          "reason"
+        ],
+        "title": "TransitionResult",
         "type": "object"
       },
       "Upload": {
@@ -18732,6 +19497,260 @@
           }
         },
         "summary": "Withdraw",
+        "tags": [
+          "Local datasets and baselines"
+        ]
+      }
+    },
+    "/api/v1/ml/registry": {
+      "post": {
+        "operationId": "register_model_api_v1_ml_registry_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Model",
+        "tags": [
+          "Local datasets and baselines"
+        ]
+      }
+    },
+    "/api/v1/ml/registry/{id_}": {
+      "get": {
+        "operationId": "registry_detail_api_v1_ml_registry__id___get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id_",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id ",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registry Detail",
+        "tags": [
+          "Local datasets and baselines"
+        ]
+      }
+    },
+    "/api/v1/ml/registry/{id_}/events": {
+      "get": {
+        "operationId": "registry_events_api_v1_ml_registry__id___events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id_",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id ",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransitionResult"
+                  },
+                  "title": "Response Registry Events Api V1 Ml Registry  Id   Events Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registry Events",
+        "tags": [
+          "Local datasets and baselines"
+        ]
+      }
+    },
+    "/api/v1/ml/registry/{id_}/transitions": {
+      "post": {
+        "operationId": "registry_control_api_v1_ml_registry__id___transitions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id_",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id ",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistryAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registry Control",
         "tags": [
           "Local datasets and baselines"
         ]

@@ -1,5 +1,39 @@
 # Requirement coverage matrix
 
+## 11 November 2026 — PPM-13-001 authorized disabled implementation
+
+[Current task checkpoint](../verification/PPM-13-001.md): only PPM-13-001 application changes and isolated
+tests are authorized. Disabled eligibility/registry/evidence/audit controls are
+verified: 97 Linux cases, 444 offline passes (one OCR skip), contracts and disposable
+migration/RLS checks pass. Genuine model qualification and
+promotion remain BLOCKED. PPM-13-002/003 are not started. Schema 0021 is optional and
+tested only in disposable ppm_test; unchanged 0020 remains compatible. No normal/demo
+database or provider setting changed. No pilot restart, commit, push or deployment.
+Both stopped experiments stay separate; human_reviewed=false; AT17 remains BLOCKED.
+The documentation-only authorization statements below describe the earlier closeout.
+
+
+## 11 November 2026 — merged checkpoint and Sprint 13 readiness
+
+[Verified closeout](../10-reference/SPRINT-12.1-CLOSEOUT.md): PR #8 merged into main at
+`81b08e8` on 11 November (08:03 IST), from reviewed head `db566b9`.
+Both final hosted CI jobs and CodeRabbit passed; all seven inline threads are
+resolved. Reviews are comments, not human approval. The final hosted run records
+587 backend passes and 30 browser passes with five gated browser skips.
+
+Sprint 12.1 software is complete and merged. Both authorized experiments are
+stopped separately with `insufficient_data`, zero reserved cases measured and
+`human_reviewed=false`; **S12.1-A4 is unmet and AT17 remains BLOCKED**.
+Recorded normal schema is 0020; no database or runtime state was rechecked here.
+The [Sprint 13 readiness plan](../09-planning/SPRINT_13_READINESS_PLAN.md) orders eligibility/promotion,
+inference history/feedback, then dashboards. Sprint 13 is **planned, not started**;
+disabled-model implementation and genuine qualification are separate gates.
+Current authorization is documentation/planning only. No pilot restart, provider
+call/settings change, database change, commit, push or deployment.
+
+Earlier entries below are historical checkpoints; their pending/open/uncommitted
+statements describe their dates and are superseded by this verified closeout.
+
 ## 30 October 2026 — ordinary guided cloud timeout
 
 [Approved timeout follow-up](../03-sprints/active/sprint-12.1/TIMEOUT_FOLLOWUP.md): new ordinary cloud guided reviews can wait up to **60 seconds**, recorded per run. Normal schema is **0020** after a forward-only migration; all 83 table hashes matched. Existing fixture pilots retain **22 seconds**, the **20-second gate**, and their stopped results. Legacy runs retain their original limit. Shared quotas, $0 policy and access remain unchanged; **AT17 stays BLOCKED**. No new model call, PR, push, deployment or Sprint 13 work.
@@ -315,3 +349,14 @@ capability was relabeled optional; overall acceptance stays OPEN. Stop before 11
 | PPM-12-003 | CPU baselines, artifacts, comparison/model cards | [Receipt](../verification/PPM-12-003.md) | Real quality, native MLflow import, justified larger candidates, Sprint 13 promotion |
 
 AT17 remains BLOCKED. Local pipeline acceptance never substitutes for model quality.
+
+
+## PPM-13-001 task coverage
+
+| Requirement / gap | Current implemented evidence | Remaining acceptance |
+| --- | --- | --- |
+| G-022 | Versioned disabled eligibility, immutable binding, audited transition/rollback mechanics; [receipt](../verification/PPM-13-001.md) | BLOCKED: genuine qualification and adopted approval policy |
+| F-035, F-050, F-051, F-052, F-057, F-059 | Shared model version/eligibility controls only | Target models, probabilities, risk categories and real quality remain BLOCKED; no full requirement closure |
+
+The historical Planned rows identify broader product acceptance. This task does
+not turn research outputs into qualified forecasts or close AT17.

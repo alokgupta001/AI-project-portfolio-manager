@@ -74,3 +74,14 @@ M11/M12 now use the versioned [assessment contract](assessment.md). Decimal scor
 ## Sprint 07 implemented dashboard metrics
 
 [Command center contract](command-center.md) now implements shared M01/M02/M04/M06/M07–M10/M13–M15 and `risk-rule-v1` current-state health. Missing inputs, period filters, currency grouping, source freshness, frozen closure points and baseline-calendar choices are explicit. Proposed predictive metrics remain unimplemented.
+
+
+## PPM-13-001 qualification boundary
+
+The [eligibility contract](ml.md#ppm-13-001--disabled-registry-contract-v1) binds units
+without changing M01–M20. Existing local delay experiments use calendar-day labels;
+they do not implement M16's working-day/calendar target. Overrun evaluation uses
+percentage-point error, never a currency amount. There is no conversion of Brier,
+PR-AUC, bootstrap summaries or rule scores into qualified probabilities/intervals.
+Production sample, calibration/coverage, target and subgroup thresholds are absent
+and BLOCKED; the existing 12/4/4 row minima remain pipeline mechanics only.

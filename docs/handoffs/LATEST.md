@@ -1,5 +1,59 @@
 # Latest technical handoff
 
+## 11 November 2026 — AT17 qualification review packet prepared
+
+**Current task checkpoint (quarantined offline):** AT17 qualification review
+packet prepared only. Corpus `tests/fixtures/agent_v2_cloud_quality.json` verified (`c13f5ad5…`), internal status
+`draft_requires_independent_review`. Strategy hash recomputed from 9 active source modules: `212d142d…`
+(prior `f9c761cd…` and `f5616c25…` bindings are stale). 54 calibration cases separated from 54 held-out cases;
+hold-out quarantine policy strictly forbids exposing held-out examples to prompt tuning. Unresolved label
+items identified; `risk_extraction` (role: `risk`, provider: `puter`) proposed to qualify first. Codified rubric
+(P>=90%, R>=80%, A>=90%, 100% canonical, zero citations/numbers/privacy errors, P95<=20s), independent reviewer
+checklist, and bounded 12-call benchmark plan defined. No model calls, reviewer contact, pilot restart, or database
+changes made; AT17 remains BLOCKED. PPM-13-001 disabled implementation remains verified and uncommitted;
+PPM-13-002/003 not started.
+
+
+## 11 November 2026 — PPM-13-001 authorized disabled implementation
+
+**Current task checkpoint (Sprint 13 handoff maintained in uncommitted planning documentation):** only PPM-13-001 application changes and isolated
+tests are authorized. Disabled eligibility/registry/evidence/audit controls are
+verified: 97 Linux cases, 444 offline passes (one OCR skip), contracts and disposable
+migration/RLS checks pass. Genuine model qualification and
+promotion remain BLOCKED. PPM-13-002/003 are not started. Schema 0021 is optional and
+tested only in disposable ppm_test; unchanged 0020 remains compatible. No normal/demo
+database or provider setting changed. No pilot restart, commit, push or deployment.
+Both stopped experiments stay separate; human_reviewed=false; AT17 remains BLOCKED.
+The documentation-only authorization statements below describe the earlier closeout.
+
+
+## 11 November 2026 — merged checkpoint and Sprint 13 readiness
+
+**Verified closeout (Sprint 12.1 closeout maintained in uncommitted local planning/reference documentation):** PR #8 merged into main at
+`81b08e8` on 11 November (08:03 IST), from reviewed head `db566b9`.
+Both final hosted CI jobs and CodeRabbit passed; all seven inline threads are
+resolved. Reviews are comments, not human approval. The final hosted run records
+587 backend passes and 30 browser passes with five gated browser skips.
+
+Sprint 12.1 software is complete and merged. Both authorized experiments are
+stopped separately with `insufficient_data`, zero reserved cases measured and
+`human_reviewed=false`; **S12.1-A4 is unmet and AT17 remains BLOCKED**.
+Recorded normal schema is 0020; no database or runtime state was rechecked here.
+The Sprint 13 readiness plan (maintained in uncommitted planning documentation) orders eligibility/promotion,
+inference history/feedback, then dashboards. Sprint 13 is **planned, not started**;
+disabled-model implementation and genuine qualification are separate gates.
+Current authorization is documentation/planning only. No pilot restart, provider
+call/settings change, database change, commit, push or deployment.
+
+Earlier entries below are historical checkpoints; their pending/open/uncommitted
+statements describe their dates and are superseded by this verified closeout.
+
+Read the [current Sprint 12.1 handoff](../03-sprints/active/sprint-12.1/HANDOFF.md)
+and the closeout for exact GitHub evidence and documentation-check results.
+Next action is owner selection of implementation scope and resolution of the
+plan's target/evaluation/approval decisions; do not execute Sprint 13 from this plan.
+Local checkout stays at db566b9; the pre-existing untracked `.agents/` is preserved.
+
 ## 11 November 2026 — completed full reviews and final publication follow-up
 
 All three full CodeRabbit batches completed: 100 paths at eeeb56a, 100 at 3cef66f,

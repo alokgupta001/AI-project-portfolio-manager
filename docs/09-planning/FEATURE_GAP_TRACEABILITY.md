@@ -1,5 +1,18 @@
 # Feature gap traceability
 
+## 11 November 2026 — PPM-13-001 authorized disabled implementation
+
+[Current task checkpoint](../verification/PPM-13-001.md): only PPM-13-001 application changes and isolated
+tests are authorized. Disabled eligibility/registry/evidence/audit controls are
+verified: 97 Linux cases, 444 offline passes (one OCR skip), contracts and disposable
+migration/RLS checks pass. Genuine model qualification and
+promotion remain BLOCKED. PPM-13-002/003 are not started. Schema 0021 is optional and
+tested only in disposable ppm_test; unchanged 0020 remains compatible. No normal/demo
+database or provider setting changed. No pilot restart, commit, push or deployment.
+Both stopped experiments stay separate; human_reviewed=false; AT17 remains BLOCKED.
+The documentation-only authorization statements below describe the earlier closeout.
+
+
 Sprint 09 current execution (15 October 2026): [report](../03-sprints/completed/sprint-09/SPRINT_REPORT.md) and [checks](../04-testing/sprint-based/sprint-09/TESTING_REPORT.md) establish local source/keyword/policy/retention acceptance. Semantic/approval/release dependencies remain open. Earlier dated baselines below are historical.
 
 **8.1 follow-up:** PPM-81-001 and 003–009 complete locally; development Gmail delivery/acceptance/recovery verified 10 October, while 010 remains PARTIAL for hosted CI/archived Word visual QA. [Sprint 8.1 report](../03-sprints/completed/sprint-8.1/SPRINT_REPORT.md) is the evidence authority. The baseline below remains historical.

@@ -176,3 +176,15 @@ class RunView(BaseModel):
     status: str
     card: dict
     created_at: datetime
+
+
+class RegistryInput(Strict):
+    run_id: UUID
+    entity: Literal["project", "milestone", "sprint", "team"]
+
+
+class RegistryAction(Strict):
+    action: Literal["evaluate", "promote", "rollback", "retire"]
+    evidence_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    head_revision: int = Field(ge=0)
+    reason: str = Field(min_length=3, max_length=500)

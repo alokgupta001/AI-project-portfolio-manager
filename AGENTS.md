@@ -1,70 +1,113 @@
-# AI-PPM development workflow
+# AI-PPM Development Rulebook & Agent Guidelines
 
-Read `ANTIGRAVITY.md`, the top of `docs/handoffs/LATEST.md`, and the handoff it
-identifies. These remain the canonical sprint context; read only affected contracts
-and code after that. This file adds Codex discovery and development guidance, not a
-new sprint plan. Start Codex in this repository, not its parent directory.
+**Document ID:** `ROOT-AGENTS-RULEBOOK`  
+**Classification:** Permanent AI Coding Agent Operating Instructions  
+**Repository Root:** `enterprise-ppm` (Must be opened from this folder, not parent)  
+**Last Verified Baseline:** 2026-11-11  
 
-## Scope and continuity
+---
 
-- Check Git status before editing; preserve unrelated uncommitted work. If Windows
-  reports ownership mismatch, use a command-scoped `git -c safe.directory=<root>`
-  after verifying the root. Do not add a global wildcard trust exception.
-- Follow the requested scope: understand affected code, implement small changes,
-  run relevant checks, inspect rendered UI when applicable, fix regressions, and
-  report actual results plus remaining work. Investigate root causes and add a
-  regression test for a bug fix.
-- Preserve existing APIs, business rules, organization/RLS boundaries, explicit
-  project grants, identity/CSRF controls, quotas and error handling. Review these
-  when affected. Never print credentials or private test fixtures.
-- Keep existing sprint authorization and documentation workflow. Do not begin a
-  successor sprint, restart stopped provider experiments, commit, push or deploy
-  without authorization. Never reset normal/demo databases or edit applied
-  migrations. Destructive actions, significant upgrades and paid calls need approval.
-- Subagents can help with independent research or review when authorized; keep one
-  writer per affected file and follow the existing single-checkout coding rule.
+## 1. Project Understanding & Repository Structure
 
-## UI implementation
+The **AI-Powered Enterprise PPM Intelligence & Transformation Platform** is an enterprise-grade system for project portfolio management, resource capacity planning, maturity assessments, and evidence-grounded PMO intelligence.
 
-- Read `docs/contracts/frontend.md` for existing components, semantic tokens,
-  typography, themes, layout and accessibility behavior. Choose an enterprise SaaS
-  visual direction appropriate to the requested task before significant UI work.
-  Reuse `apps/web/components/ui.tsx`, shell, tables and chart/table equivalents.
-- Use the project `ui-ux-pro-max` skill for focused typography, palette, chart,
-  dashboard and UX research. Its suggestions supplement existing tokens; do not
-  introduce fonts, component libraries or a redesign automatically. Run its Python
-  search without `--persist` unless a saved design specification is requested.
-- Use `frontend-app-builder` for an explicitly requested new visual surface or
-  redesign and `frontend-testing-debugging` for rendered behavior/QA. Existing
-  design-system fixes need no new concept images. User scope and cost constraints
-  take precedence over upstream suggestions for image generation or extra packages.
-- Implement real interactions, accessible labels/focus/keyboard behavior and
-  loading, empty, error and success states. Check the affected flow, runtime errors,
-  mobile/tablet/desktop layouts (360/768/1440), light/dark themes when relevant,
-  overflow, tables and charts. Inspect fresh screenshots; fix visible problems.
-- Prefer repeatable Playwright regression checks plus relevant axe checks. Use
-  synthetic accounts/data and disabled or mocked model providers. Browser testing
-  does not establish live-provider quality or full accessibility certification.
+### Actual Technology Stack (Locked & Verified)
+- **Backend:** Python 3.12, FastAPI 0.142.2, SQLAlchemy 2.0.54 (Async engine with `asyncpg`), Alembic 1.20.0, Pydantic 2.15.0, Celery 5.6.3 with Redis 6.4.0, Bcrypt 5.0.0, PyJWT 2.15.0, PyPDF 6.21.4, Scikit-Learn 1.9.1.
+- **Frontend:** Next.js 16.4.2 (App Router), React 19.3.0, TypeScript 5.9.3, Tailwind CSS 4.3.3, `@ppm/contracts`.
+- **Infrastructure:** Docker Compose (PostgreSQL 18, Redis 8, ClamAV 1.4 daemon), local object storage with SHA-256 integrity verification.
+- **AI & ML:** Pure Python, `httpx`, custom bounded graph planners, deterministic baseline engines, native provider adapters (Gemini Free-Tier, Puter, Groq, Ollama). **LangChain is NOT used.**
 
-## Existing tools and checks
+### Core Repository Map
+- `services/api/ppm_api/`: FastAPI application factory (`main.py`), 12 feature modules under `modules/` (`identity`, `delivery`, `capacity`, `assessments`, `command`, `documents`, `integrations`, `ai`, `agents`, `selection`, `ml`, `workspace`), and `shared/`.
+- `services/worker/ppm_worker/`: Celery asynchronous worker and beat dispatcher (`app.py`).
+- `apps/web/`: Next.js App Router (`app/`), reusable components (`components/ui.tsx`, `shell.tsx`, `pilot.tsx`), and global styles.
+- `packages/contracts/`: Committed OpenAPI specification (`openapi.json`) and TypeScript contracts (`src/schema.d.ts`).
+- `docs/`: Comprehensive technical documentation, ADRs, contracts, sprint history, and planning.
 
-Node 24/npm 11 or 12, Python 3.12 and the locked dependencies are already configured.
-Do not add another formatter, linter, test framework or package manager.
+### Primary Documentation Entry Points
+1. [AI-PPM MASTER LEARNING GUIDE.md](AI-PPM%20MASTER%20LEARNING%20GUIDE.md) — Master conceptual and practical system guide.
+2. [docs/00-project-overview.md](docs/00-project-overview.md) — Executive project overview.
+3. [docs/03-current-project-status.md](docs/03-current-project-status.md) — Ground-truth operational snapshot.
+4. [docs/handoffs/LATEST.md](docs/handoffs/LATEST.md) — Authoritative chronological sprint handoff chain.
+5. [docs/sprints/README.md](docs/sprints/README.md) — Sprint planning and historical indexes.
 
-- `npm run check`: existing static, contract/source and offline backend unit checks.
-- `npm run check:static`: static checks only; `npm run check -- --build` also builds.
-- `npm run test:e2e`: existing isolated Compose/fixture runner on 3001/8001.
-  `npm run test:e2e:smoke` selects identity/org switching, shell/accessibility,
-  project management, assessments/results, command center and assistant fallback.
-- `npm run test:e2e:list` lists tests without services; `npm run test:e2e:debug --
-  <spec>` uses the same isolated runner with Playwright Inspector.
-- For hybrid/pilot UI, set `PPM_TEST_AI_V2=1` for the isolated runner as documented in
-  `docs/07-setup-and-deployment/LOCAL-DEVELOPMENT.md`; no real providers are enabled.
-- Use existing guarded Compose backend integration checks when FastAPI/SQL/RLS,
-  migrations, workers or storage are affected. Keep lifecycle downgrades restricted
-  to the explicitly disposable `ppm_test` database.
+---
 
-Run focused checks during edits, then the required regression scope. Distinguish
-passed, failed, skipped, blocked and not run. Never report a test/build as passed
-without a successful execution. Record useful current results in existing setup,
-testing or sprint documentation; do not rewrite historical evidence.
+## 2. Before Making Any Changes (Mandatory Checklist)
+
+Before creating or editing any code or configuration:
+1. **Check Git Status:** Run `git -c safe.directory=<root> status -s`. Identify and preserve unrelated uncommitted work. If Windows reports an ownership mismatch, use command-scoped `safe.directory`. Never add a global wildcard trust exception.
+2. **Read Active Sprint Context:** Read `ANTIGRAVITY.md` and the top entry of `docs/handoffs/LATEST.md`.
+3. **Inspect Relevant Contracts:** Review applicable domain contracts in `docs/contracts/` (e.g. `permissions.md`, `delivery.md`, `assessment.md`, `ai.md`, `ml.md`).
+4. **Inspect Source Code First:** Use narrow search (`rg`) to locate existing symbols, schemas, and operations before adding new code.
+5. **Verify Database Dependencies:** Check current migration head in `services/api/ppm_api/schemas.py`. Never assume an unapplied migration is active on normal databases.
+
+---
+
+## 3. Core Development Rules (Non-Negotiable)
+
+1. **Preserve Existing Working Functionality:** Small, focused changes only. Do not perform speculative large-scale refactorings.
+2. **Never Degrade Normal/Demo Databases:** Applied migrations on normal (`ppm_local`) or demo databases must never be reversed. Only the disposable `ppm_test` database may undergo lifecycle downgrade testing.
+3. **Never Edit Past Migrations:** Applied migrations (`0001` through `0020`) are immutable. Schema changes require a new forward migration (`0021`, `0022`, etc.).
+4. **Enforce Tenant Isolation (RLS):** Every query accessing tenant data must execute within a transaction that sets `ppm.organization_id`. Relationships must enforce composite foreign keys `(organization_id, id)`.
+5. **Enforce Double-Submit CSRF & Origin:** Mutations (`POST`, `PUT`, `PATCH`, `DELETE`) require origin validation and matching `ppm_csrf` cookie vs `X-CSRF-Token` header.
+6. **Optimistic Concurrency & Audit:** Entity updates require integer `revision` checks (HTTP 412/428 on stale writes) and append-only audit logging (`ppm_record_audit`).
+7. **Keep Route Handlers Thin:** HTTP route handlers in FastAPI must act strictly as thin adapters. No raw SQL or complex business formulas belong in routers; delegate immediately to operations functions.
+8. **Never Expose Credentials or Secrets:** Never hardcode or print `.env` variables, database passwords, JWT signing secrets, or API keys in logs, console outputs, or documentation.
+9. **Never Introduce Unnecessary Dependencies:** Locked dependencies (Node 24, Python 3.12) are already configured. Do not install additional formatters, linters, or heavy third-party agent packages without explicit authorization.
+10. **Evidence-Grounded AI Invariant:** AI models are read-only advisors. Specialist findings must cite exact document character offsets. Never allow models to execute ungrounded database writes or fabricate delivery metrics.
+
+---
+
+## 4. Testing & Quality Assurance Rules
+
+1. **Never Report Untested Code as Passed:** Distinguish clearly between passed, failed, skipped, blocked, and not run.
+2. **Mandatory Static Verification:**
+   ```bash
+   npm run check:static
+   ```
+   Runs Python lint (Ruff), Python format, Python types (Mypy), source prompt hash verification, OpenAPI contract checks, ESLint, TypeScript compilation, and Prettier formatting.
+3. **OpenAPI & Contract Integrity:**
+   If backend Pydantic schemas change, regenerate contracts immediately:
+   ```bash
+   npm run contracts:generate
+   npm run contracts:check
+   ```
+4. **Documentation Link Integrity:**
+   Ensure zero broken relative links or missing heading anchors across all 500+ Markdown files:
+   ```bash
+   .venv/Scripts/python.exe scripts/check_documentation.py
+   ```
+5. **Regression Scope:**
+   Run focused unit tests during edits, followed by the full offline check:
+   ```bash
+   npm run check
+   ```
+
+---
+
+## 5. Post-Task Documentation Rules
+
+After completing any engineering task:
+1. **Update Feature Status:** If a capability changed, update `docs/16-feature-status.md` and `docs/03-current-project-status.md`.
+2. **Update Sprint Documentation:** Update the active sprint report in `docs/03-sprints/` or `docs/sprints/`.
+3. **Record Decisions in ADRs:** If a new architectural pattern was introduced, document it in `docs/architecture/adr/`.
+4. **Update Handoff Checkpoint:** Update `docs/handoffs/LATEST.md` and `ANTIGRAVITY.md` with exact results and the next actionable task.
+
+---
+
+## 6. AI Coding Agent Mandatory Final Reporting Format
+
+At the conclusion of every implementation or analytical task, provide a clear, evidence-driven summary following this exact 11-point format:
+
+1. **What Was Implemented:** Precise summary of completed work against the requested scope.
+2. **Files Created:** Full repository paths of all newly created files.
+3. **Files Modified:** Full repository paths of all edited files.
+4. **Database Changes:** Details of any migrations created or schema adjustments.
+5. **API Changes:** Endpoints added, modified, or deprecated.
+6. **Tests Executed:** Exact command lines run to verify the work.
+7. **Test Results:** Number of passed, failed, and skipped checks.
+8. **Known Limitations:** Edge cases, unverified external dependencies, or environmental bounds.
+9. **Incomplete Tasks:** Work intentionally deferred or remaining in the sprint backlog.
+10. **Documentation Updated:** Documentation files refreshed or synchronized.
+11. **Recommended Next Task:** The immediate next logical step for the succeeding engineer or agent.

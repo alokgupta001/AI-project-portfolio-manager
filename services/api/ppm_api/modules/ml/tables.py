@@ -57,3 +57,61 @@ runs = project_table(
     sa.Column("artifacts", JSONB(), nullable=False),
 )
 TABLES = (histories, datasets, runs)
+
+
+# Evidence snapshots are immutable. Only state/revision may be updated by the app role.
+registry = project_table(
+    "ml_registry",
+    sa.Column("run_id", sa.Uuid(), nullable=False),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "project_id", "run_id"],
+        ["ml_runs.organization_id", "ml_runs.project_id", "ml_runs.id"],
+    ),
+    sa.Column("request_hash", sa.String(64), nullable=False),
+    sa.Column("slot", sa.String(64), nullable=False),
+    sa.Column("evidence", JSONB(), nullable=False),
+    sa.Column("evidence_digest", sa.String(64), nullable=False),
+    sa.Column("state", sa.String(16), nullable=False),
+    sa.Column("revision", sa.Integer(), nullable=False),
+    sa.CheckConstraint(
+        "state IN ('candidate','rejected','eligible','promoted','retired')",
+        name="ck_ml_registry_state",
+    ),
+    sa.CheckConstraint("revision > 0", name="ck_ml_registry_revision"),
+)
+sa.Index(
+    "uq_ml_registry_promoted",
+    registry.c.organization_id,
+    registry.c.project_id,
+    registry.c.slot,
+    unique=True,
+    postgresql_where=registry.c.state == "promoted",
+)
+registry_heads = project_table(
+    "ml_registry_heads",
+    sa.Column("slot", sa.String(64), nullable=False),
+    sa.Column("current_id", sa.Uuid(), nullable=True),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "project_id", "current_id"],
+        ["ml_registry.organization_id", "ml_registry.project_id", "ml_registry.id"],
+    ),
+    sa.UniqueConstraint("organization_id", "project_id", "slot"),
+    sa.Column("revision", sa.Integer(), nullable=False),
+    sa.CheckConstraint("revision >= 0", name="ck_ml_head_revision"),
+)
+registry_events = project_table(
+    "ml_registry_events",
+    sa.Column("registry_id", sa.Uuid(), nullable=False),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "project_id", "registry_id"],
+        ["ml_registry.organization_id", "ml_registry.project_id", "ml_registry.id"],
+    ),
+    sa.Column("actor_id", sa.Uuid(), nullable=False),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "actor_id"], ["memberships.organization_id", "memberships.user_id"]
+    ),
+    sa.Column("request_hash", sa.String(64), nullable=False),
+    sa.Column("action", sa.String(16), nullable=False),
+    sa.Column("reason", sa.String(500), nullable=False),
+    sa.Column("result", JSONB(), nullable=False),
+)

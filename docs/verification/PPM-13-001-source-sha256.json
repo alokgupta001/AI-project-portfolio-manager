@@ -1,0 +1,20 @@
+{
+  "base_revision": "db566b92ca927f14bb90f5a7f0c30495aff79462",
+  "scope": "PPM-13-001 only; uncommitted; models disabled",
+  "sha256_lf_normalized": {
+    "services/api/ppm_api/modules/ml/eligibility.py": "434b178951ee3f6c50b47cf0f2c6d3918db22f1ab057f07164ea95f96ac8e555",
+    "services/api/ppm_api/modules/ml/registry.py": "98a2a71cca98a06dea5513abef0ce00ecad02de39c25ea07d27903e243ff6814",
+    "services/api/ppm_api/modules/ml/schemas.py": "2f96300f185b2b91d511642b7ec2193d2a3846f7b868c99d84e70567b19ed31c",
+    "services/api/ppm_api/modules/ml/tables.py": "40420826975ad0beb2c59285126969f0291633c973ebd8c22f68d53011e53fea",
+    "services/api/ppm_api/modules/ml/router.py": "602e634fa00763eb4268a8e6859b53ca8c1fb796c95cca48ecc20b7c17f7e1ab",
+    "services/api/ppm_api/modules/ml/pipeline.py": "184c1c7c343d05d5be7b966bbc0fb632f3e4f0816797eb9fb6e730fa7dc7ea65",
+    "services/api/migrations/versions/0021_model_registry.py": "47ac770c51611a261d948eb7d92abf27f99563734bd898bb26915e49b79a5f80",
+    "services/api/ppm_api/main.py": "8ec11a2ed63e799573a1f0806c1b9bbd70e90d6fc646e2a34d27ff77a25bfc7a",
+    "services/api/ppm_api/schemas.py": "0864766b2b25c116da6e9953e5a364dcc494d90b263495b11974d725d0b1c3a3",
+    "tests/test_model_registry.py": "3f55937891625d870d07e2a56807676aba6d8d63b7efd7d6f6c99ed26d6a1c07",
+    "packages/contracts/openapi.json": "748fbb45782fd742b5c7df4d16471f1293d48cc91cceb7c5ccbb6ebc40d4329a",
+    "packages/contracts/src/schema.d.ts": "af666f030143b679971cabdf7a56ab886cf06ebca1362e669c93a232182599e7",
+    "scripts/documentation_inventory.py": "8cbc27ebea1b45947374c7320bc6188be899dc2c6cdbf556d7475f29223a3b77"
+  },
+  "final_follow_up": "33 registry/revoked-worker cases passed after preserving legacy authority_revoked reason; static Python checks passed"
+}

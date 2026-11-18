@@ -1,12 +1,12 @@
 # Current source-derived database dictionary
 
-Generated from SQLAlchemy `Base.metadata` without a database connection; SQL types use the PostgreSQL dialect. Source chain ends at `0020_guided_cloud_timeout`; the normal applied head and preservation evidence are independently recorded in the [latest handoff](../handoffs/LATEST.md). Run `python scripts/documentation_inventory.py --check` for drift. SQL-only RLS, triggers, privileges and security-definer functions require reading [the migrations](../../services/api/migrations/versions) and [document contract](../contracts/documents.md); metadata is not a complete policy inventory.
+Generated from SQLAlchemy `Base.metadata` without a database connection; SQL types use the PostgreSQL dialect. Source chain ends at `0021_model_registry`; minimum compatible schema is `0020_guided_cloud_timeout`. The normal applied head and preservation evidence are independently recorded in the [latest handoff](../handoffs/LATEST.md). Run `python scripts/documentation_inventory.py --check` for drift. SQL-only RLS, triggers, privileges and security-definer functions require reading [the migrations](../../services/api/migrations/versions) and [document contract](../contracts/documents.md); metadata is not a complete policy inventory.
 
 ## Important data flows
 
 Live organization membership → transaction-local principal/RLS → scoped domain facts. Published assessment history remains immutable. `source_documents` owns scope/retention; `source_versions` owns immutable byte identity and mutable processing status; `source_chunks` is replaceable derived text; `source_evidence_links` references separately authorized released attachments. `durable_jobs` references exactly one integration, document version, AI run or local ML run according to job kind. Connector principals, source conflicts, immutable histories/datasets and CPU run lineage follow the [local baseline contract](../contracts/ml.md). AI run provenance/budgets, attempt accounting and rebuildable vectors follow the [AI contract](../contracts/ai.md). Originals remain private objects; logical deletion revokes reads, guarded purge removes bytes/text/links but retains tombstones. `ai_embeddings` stores the bounded exact JSONB projection; no pgvector/ANN or semantic-finding table is activated.
 
-**Inventory:** 83 metadata tables (Alembic's runtime version table is separate).
+**Inventory:** 86 metadata tables (Alembic's runtime version table is separate).
 
 ## agent_analyses
 
@@ -678,6 +678,76 @@ Live organization membership → transaction-local principal/RLS → scoped doma
 - UniqueConstraint (unnamed): organization_id, id
 - UniqueConstraint (unnamed): organization_id, project_id, id
 - UniqueConstraint (unnamed): organization_id, project_id, name, version
+
+## ml_registry
+
+| Column | SQL type | Nullable | Primary key | Foreign reference |
+| --- | --- | --- | --- | --- |
+| `id` | `UUID` | False | True | — |
+| `organization_id` | `UUID` | False | False | ml_runs.organization_id, organizations.id, ppm_projects.organization_id |
+| `project_id` | `UUID` | False | False | ml_runs.project_id, ppm_projects.id |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | False | False | — |
+| `run_id` | `UUID` | False | False | ml_runs.id |
+| `request_hash` | `VARCHAR(64)` | False | False | — |
+| `slot` | `VARCHAR(64)` | False | False | — |
+| `evidence` | `JSONB` | False | False | — |
+| `evidence_digest` | `VARCHAR(64)` | False | False | — |
+| `state` | `VARCHAR(16)` | False | False | — |
+| `revision` | `INTEGER` | False | False | — |
+
+- CheckConstraint (ck_ml_registry_revision): revision > 0
+- CheckConstraint (ck_ml_registry_state): state IN ('candidate','rejected','eligible','promoted','retired')
+- ForeignKeyConstraint (unnamed): organization_id
+- ForeignKeyConstraint (unnamed): organization_id, project_id
+- ForeignKeyConstraint (unnamed): organization_id, project_id, run_id
+- PrimaryKeyConstraint (unnamed): id
+- UniqueConstraint (unnamed): organization_id, id
+- UniqueConstraint (unnamed): organization_id, project_id, id
+- Index `uq_ml_registry_promoted` (unique=True): ml_registry.organization_id, ml_registry.project_id, ml_registry.slot
+
+## ml_registry_events
+
+| Column | SQL type | Nullable | Primary key | Foreign reference |
+| --- | --- | --- | --- | --- |
+| `id` | `UUID` | False | True | — |
+| `organization_id` | `UUID` | False | False | memberships.organization_id, ml_registry.organization_id, organizations.id, ppm_projects.organization_id |
+| `project_id` | `UUID` | False | False | ml_registry.project_id, ppm_projects.id |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | False | False | — |
+| `registry_id` | `UUID` | False | False | ml_registry.id |
+| `actor_id` | `UUID` | False | False | memberships.user_id |
+| `request_hash` | `VARCHAR(64)` | False | False | — |
+| `action` | `VARCHAR(16)` | False | False | — |
+| `reason` | `VARCHAR(500)` | False | False | — |
+| `result` | `JSONB` | False | False | — |
+
+- ForeignKeyConstraint (unnamed): organization_id
+- ForeignKeyConstraint (unnamed): organization_id, actor_id
+- ForeignKeyConstraint (unnamed): organization_id, project_id
+- ForeignKeyConstraint (unnamed): organization_id, project_id, registry_id
+- PrimaryKeyConstraint (unnamed): id
+- UniqueConstraint (unnamed): organization_id, id
+- UniqueConstraint (unnamed): organization_id, project_id, id
+
+## ml_registry_heads
+
+| Column | SQL type | Nullable | Primary key | Foreign reference |
+| --- | --- | --- | --- | --- |
+| `id` | `UUID` | False | True | — |
+| `organization_id` | `UUID` | False | False | ml_registry.organization_id, organizations.id, ppm_projects.organization_id |
+| `project_id` | `UUID` | False | False | ml_registry.project_id, ppm_projects.id |
+| `created_at` | `TIMESTAMP WITH TIME ZONE` | False | False | — |
+| `slot` | `VARCHAR(64)` | False | False | — |
+| `current_id` | `UUID` | True | False | ml_registry.id |
+| `revision` | `INTEGER` | False | False | — |
+
+- CheckConstraint (ck_ml_head_revision): revision >= 0
+- ForeignKeyConstraint (unnamed): organization_id
+- ForeignKeyConstraint (unnamed): organization_id, project_id
+- ForeignKeyConstraint (unnamed): organization_id, project_id, current_id
+- PrimaryKeyConstraint (unnamed): id
+- UniqueConstraint (unnamed): organization_id, id
+- UniqueConstraint (unnamed): organization_id, project_id, id
+- UniqueConstraint (unnamed): organization_id, project_id, slot
 
 ## ml_runs
 
