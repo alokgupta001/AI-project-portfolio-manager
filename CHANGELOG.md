@@ -1,6 +1,14 @@
 # Changelog
 
-## 11 November 2026 — PPM-13-001 authorized disabled implementation
+## 18 November 2026 — Sprint 13 PPM-13-001, PPM-13-002, and PPM-13-003 completed
+
+- **PPM-13-001:** Disabled model registry, immutable evidence digests, append-only transition audit, and state machine (`d65228b`).
+- **PPM-13-002:** Migration `0022_inference_feedback.py`, `ml_inferences` and `ml_ground_truth` tables with PostgreSQL RLS, domain operations (`log_inference`, `record_feedback`, `get_model_drift_metrics`), thin FastAPI router adapters, and synchronized contracts (`02ee7e7`).
+- **PPM-13-003:** Model Registry dashboard at `/ml/registry`, `ModelRegistryTable`, `EvaluationCard`, `GroundTruthForm`, and navigation integration (`e045d67`).
+- **Tests:** `tests/test_inference_history.py` suite covering schema validation, multi-sample drift calculation, cross-tenant RLS isolation, and migration 0022 lifecycle (`9a425a5`).
+- **Verification:** 10/10 static checks pass cleanly; zero contract drift; zero broken documentation links across 512 Markdown files; 444 offline passes.
+- **Safety Invariant:** All models remain hard-disabled (`models_disabled`); Gate AT17 remains BLOCKED.
+
 
 [Current task checkpoint](docs/verification/PPM-13-001.md): only PPM-13-001 application changes and isolated
 tests are authorized. Disabled eligibility/registry/evidence/audit controls are
