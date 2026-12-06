@@ -314,9 +314,16 @@ async def answer(body: ProjectQuestion, request: Request, p: Principal) -> Proje
 
     async def owner() -> list[ProjectClaim]:
         items = rows.get("work_items", [])
-        names = body.question.casefold()
-        matched = [r for r in items if r["data"].name.casefold() in names]
-        if len(matched) != 1:
+        question = body.question.casefold()
+        reference = re.search(
+            r"\b(?:this|that|the previous|the same)\s+(?:task|work item|one)\b", question
+        )
+        matched = [
+            r
+            for r in items
+            if re.search(rf"(?<!\w){re.escape(r['data'].name.casefold())}(?!\w)", question)
+        ]
+        if reference or not matched:
             matched = [r for r in items if r["id"] == body.work_item_id]
         if len(matched) != 1:
             return [

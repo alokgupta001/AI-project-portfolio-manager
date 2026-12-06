@@ -351,9 +351,11 @@ def evaluate(
         repetitions=200,
         caveat="Descriptive row bootstrap; not population or causal confidence",
     )
-    if comparison == "ridge":
+    if comparison == "ridge" and manifest["target"] == "delay":
         # Report the earliest forecast in the held-out split, chosen without inspecting errors.
-        position = min(range(len(test)), key=lambda i: records[test[i]]["observed_at"])
+        position = min(
+            range(len(test)), key=lambda i: datetime.fromisoformat(records[test[i]]["observed_at"])
+        )
         row = records[test[position]]
         card["held_out_case"] = dict(
             entity_id=row["entity_id"],

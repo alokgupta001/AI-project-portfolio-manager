@@ -47,6 +47,8 @@ export function Documents({
     title: string;
     chunk: S["ChunkView"];
   }>();
+  const [citationAttempt, setCitationAttempt] = useState(0);
+  const citationRequest = useRef(0);
   const [orphans, setOrphans] = useState<string[] | null>(null);
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
@@ -116,7 +118,7 @@ export function Documents({
     const chunkId = params.get("citation");
     const documentId = params.get("document");
     if (scopedProject || !chunkId || !documentId) return;
-    let current = true;
+    const request = ++citationRequest.current;
     void Promise.all([
       api<S["ChunkView"]>(`/citations/${chunkId}`),
       api<Doc>(`/${documentId}`),
@@ -127,15 +129,19 @@ export function Documents({
           !source.versions.some((v) => v.id === chunk.version_id)
         )
           throw new Error("This citation does not match the selected source.");
-        if (current) setLinked({ title: source.title, chunk });
+        if (request === citationRequest.current)
+          setLinked({ title: source.title, chunk });
       })
       .catch((e: Error) => {
-        if (current) setError(e.message);
+        if (request === citationRequest.current) {
+          setLinked(undefined);
+          setError(e.message);
+        }
       });
     return () => {
-      current = false;
+      citationRequest.current++;
     };
-  }, [api, projectFilter, scopedProject]);
+  }, [api, citationAttempt, projectFilter, scopedProject]);
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -245,9 +251,19 @@ export function Documents({
       binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     return btoa(binary);
   }
+  function invalidateCitation(documentId: string) {
+    if (
+      new URLSearchParams(window.location.search).get("document") !== documentId
+    )
+      return;
+    citationRequest.current++;
+    setLinked(undefined);
+  }
   async function command(path: string, method = "POST", body?: unknown) {
     if (!selected) return;
     await api(path, method, body, selected.revision);
+    if (method === "DELETE" || path.endsWith("/purge"))
+      invalidateCitation(selected.id);
     selection.current++;
     setSelected(null);
     setNewVersion(false);
@@ -274,7 +290,14 @@ export function Documents({
           title="Document action unavailable"
           kind="error"
           action={
-            <Button variant="secondary" onClick={() => void perform(refresh)}>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                void perform(async () => {
+                  setCitationAttempt((attempt) => attempt + 1);
+                })
+              }
+            >
               Retry library
             </Button>
           }
@@ -418,6 +441,7 @@ export function Documents({
                   },
                   d?.revision,
                 );
+                if (d && !result.duplicate) invalidateCitation(d.id);
                 await choose(
                   result.document,
                   result.document.versions.find(
@@ -704,6 +728,7 @@ export function Documents({
                           undefined,
                           selected.revision,
                         );
+                        invalidateCitation(selected.id);
                         await choose(
                           result.document,
                           result.document.versions.find(

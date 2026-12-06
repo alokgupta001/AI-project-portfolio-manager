@@ -338,12 +338,16 @@ class Reads:
             if summary["baselines"]:
                 saved = summary["baselines"][0]
                 base = await delivery.get(self.p, "baselines", saved["id"])
-                result["latest_baseline"] = dict(
-                    ref=self.source("baselines", pid, base["id"], base["name"]),
-                    name=base["name"],
+                ref = self.source("baselines", pid, base["id"], base["name"])
+                baseline = next((item for item in result["baselines"] if item["ref"] == ref), None)
+                details = dict(
                     created_at=saved["created_at"],
                     frozen_target_finish=saved["snapshot"]["project"]["target_end_date"],
                 )
+                if baseline is None:
+                    result["latest_baseline"] = dict(ref=ref, name=base["name"], **details)
+                else:
+                    baseline.update(details)
         return result
 
     @staticmethod
@@ -359,11 +363,12 @@ class Reads:
         try:
             await delivery.get(self.p, "projects", source.project_id, True)
             if source.kind == "document_citation":
-                await documents.citation(source.id, self.p)
+                citation = await documents.citation(source.id, self.p)
                 return {
                     "ref": self.source(
                         source.kind, source.project_id, source.id, source.name, source.document_id
-                    )
+                    ),
+                    "excerpt": citation["text"][:480],
                 }
             row = await delivery.detail(source.kind, source.id, self.p)
         except DomainError as exc:

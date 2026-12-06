@@ -27,15 +27,24 @@ services:
       - -e
       - |
         const http = require("node:http");
+        const { pipeline } = require("node:stream");
         http.createServer((from, to) => {
           const forward = http.request({
             hostname: "web", port: 3000, method: from.method,
             path: from.url, headers: from.headers,
           }, (response) => {
             to.writeHead(response.statusCode, response.rawHeaders);
-            response.pipe(to);
+            pipeline(response, to, () => {});
           });
-          forward.on("error", () => { to.writeHead(502); to.end("Capstone web unavailable"); });
+          forward.on("error", () => {
+            if (to.destroyed) return;
+            if (to.headersSent) {
+              to.destroy();
+              return;
+            }
+            to.writeHead(502);
+            to.end("Capstone web unavailable");
+          });
           from.on("aborted", () => forward.destroy());
           from.pipe(forward);
         }).listen(3000, "0.0.0.0");

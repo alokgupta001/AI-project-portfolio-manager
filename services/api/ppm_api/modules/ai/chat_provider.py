@@ -31,7 +31,6 @@ def local_model(settings: Settings) -> str:
     model = settings.chat_ollama_model or settings.ai_ollama_model
     if not (
         settings.chat_ollama_enabled
-        and settings.ai_execution_mode != "disabled"
         and settings.chat_ollama_model_digest
         and re.fullmatch(r"[\w.-]+(?:/[\w.-]+)?(?::[\w.-]+)?", model, re.ASCII)
         and "cloud" not in model.casefold()

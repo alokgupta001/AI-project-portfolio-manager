@@ -139,6 +139,7 @@ export function ProjectChat({
     if (!question || pending) return;
     const attempt = new AbortController();
     controller.current = attempt;
+    setDraft((current) => (current.trim() === question ? "" : current));
     setPending(question);
     setError("");
     try {
@@ -161,11 +162,10 @@ export function ProjectChat({
       setTurns((current) =>
         [...current, { question, answer: data }].slice(-20),
       );
-      setDraft("");
     } catch (cause) {
       if (attempt.signal.aborted) return;
       setError((cause as Error).message);
-      setDraft(question);
+      setDraft((current) => current || question);
     } finally {
       if (!attempt.signal.aborted) setPending("");
     }

@@ -164,12 +164,13 @@ export function Presentation({
   function keys(event: React.KeyboardEvent<HTMLElement>) {
     const target = event.target as HTMLElement;
     if (
+      event.defaultPrevented ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
       event.shiftKey ||
       target.closest(
-        "input, textarea, select, [contenteditable], dialog, [role=slider]",
+        "input, textarea, select, [contenteditable], dialog, [role=slider], .table-scroll",
       )
     )
       return;

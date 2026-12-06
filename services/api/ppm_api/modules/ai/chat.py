@@ -158,6 +158,15 @@ async def answer(body: ChatInput, request: Request) -> ChatAnswer:
             for claim in claims:
                 for source in claim.sources:
                     refs.setdefault((source.kind, source.id), source)
+            for card in forecasts:
+                if card.forecast.status == "available":
+                    source = ChatSource(
+                        kind="milestones",
+                        project_id=card.project_id,
+                        id=card.forecast.milestone_id,
+                        name=card.forecast.milestone_name,
+                    )
+                    refs.setdefault((source.kind, source.id), source)
             saved = PreviousTurn(
                 questions=[*previous.questions[-3:], question],
                 sources=list(refs.values())[:36] or previous.sources,
@@ -227,12 +236,7 @@ async def turn(
         {"question": question, "earlier_questions": context["earlier_questions"]}
     )
     plan = await chat_provider.complete(client, settings, model, PLAN, json.dumps(context), Plan)
-    if (
-        body.project_id is None
-        and plan.mode == "general"
-        and not plan.tools
-        and not plan.use_previous
-    ):
+    if plan.mode == "general" and not plan.tools and not plan.use_previous:
         general = await chat_provider.complete(
             client, settings, model, GENERAL, general_context, GeneralAnswer
         )
@@ -268,7 +272,12 @@ async def turn(
         gather(result, group)
         if group:
             groups.append(group)
-            facts.update(group)
+            for evidence_ref, detail in group.items():
+                existing = facts.get(evidence_ref)
+                if not existing:
+                    facts[evidence_ref] = detail
+                elif detail not in existing.split("\n"):
+                    facts[evidence_ref] = existing + "\n" + detail
     allowed = earlier | facts
     reason = next(
         (result["clarification"] for result in results if result.get("clarification")), ""

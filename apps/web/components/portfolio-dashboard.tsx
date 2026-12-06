@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { components } from "@ppm/contracts/schema";
 import { Icon } from "./icon";
 import { usePilotApi } from "./pilot-api";
+import { RecordSelect } from "./record-select";
 import { Button, Skeleton, StatePanel } from "./ui";
 
 type Snapshot = components["schemas"]["CommandSnapshot"];
@@ -26,6 +27,7 @@ export function PortfolioDashboard({
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [filter, setFilter] = useState("");
+  const [portfolio, setPortfolio] = useState("");
 
   useEffect(() => {
     let current = true;
@@ -38,7 +40,11 @@ export function PortfolioDashboard({
         .slice(0, 10);
     void api<Snapshot>(
       "command/snapshot?" +
-        new URLSearchParams({ start: day(-30), end: day(1) }),
+        new URLSearchParams({
+          start: day(-30),
+          end: day(1),
+          ...(portfolio && { portfolio_id: portfolio }),
+        }),
     )
       .then((result) => {
         if (current) setSnapshot(result);
@@ -49,7 +55,7 @@ export function PortfolioDashboard({
     return () => {
       current = false;
     };
-  }, [api, refresh]);
+  }, [api, portfolio, refresh]);
 
   const projects = snapshot?.projects ?? [];
   const groups = categories.map((category) => ({
@@ -74,6 +80,7 @@ export function PortfolioDashboard({
   );
   const selected = groups.find((group) => group.health === filter);
   const queue = selected?.projects ?? attention;
+  const presented = projects.find((project) => project.id === presentProject);
 
   return (
     <div className="portfolio-dashboard">
@@ -81,13 +88,9 @@ export function PortfolioDashboard({
         <div>
           <h1>Portfolio dashboard</h1>
           <p>See what’s on track and where to look closer.</p>
-          {presentProject && snapshot && (
+          {presented && (
             <p>
-              Presenting{" "}
-              <strong>
-                {projects.find((p) => p.id === presentProject)?.name}
-              </strong>
-              .
+              Presenting <strong>{presented.name}</strong>.
             </p>
           )}
         </div>
@@ -95,6 +98,18 @@ export function PortfolioDashboard({
           Open command center <Icon name="arrow" size={18} />
         </a>
       </header>
+      <RecordSelect
+        transport={transport}
+        kind="portfolios"
+        label="Dashboard portfolio"
+        value={portfolio}
+        emptyLabel="All portfolios"
+        onChange={(value) => {
+          setPortfolio(value);
+          setFilter("");
+        }}
+        refreshKey={refresh}
+      />
       {error && (
         <StatePanel
           title="Portfolio health is unavailable"

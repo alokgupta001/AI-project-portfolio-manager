@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "@ppm/contracts/schema";
 import { RecordSelect } from "./record-select";
 import { apiError } from "./api-error";
@@ -38,6 +38,7 @@ export function ML({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const selection = useRef(0);
   const admin = account.role === "Admin";
   const api = useCallback(
     async <T,>(path: string, method = "GET", body?: unknown): Promise<T> => {
@@ -79,23 +80,33 @@ export function ML({
     const params = new URLSearchParams(window.location.search);
     const scope = params.get("project") || "";
     const requestedRun = params.get("run");
+    const initialSelection = selection.current;
     setProjectScope(scope);
     if (scope) setProject(scope);
     void refresh()
       .then(async (items) => {
-        if (!live) return;
+        if (!live || initialSelection !== selection.current) return;
         const id =
           requestedRun ||
           (scope &&
             items.find(
-              (run) => run.project_id === scope && run.card.held_out_case,
+              (run) =>
+                run.project_id === scope &&
+                run.card.target === "delay" &&
+                run.card.lineage === "synthetic" &&
+                run.card.held_out_case,
             )?.id);
         if (!id) return;
         const run = await api<Run>(`/runs/${id}`);
-        if (live && (!scope || run.project_id === scope)) setActive(run);
+        if (
+          live &&
+          initialSelection === selection.current &&
+          (!scope || run.project_id === scope)
+        )
+          setActive(run);
       })
       .catch((e) => {
-        if (live) setError(e.message);
+        if (live && initialSelection === selection.current) setError(e.message);
       })
       .finally(() => {
         if (live) setLoading(false);
@@ -107,13 +118,14 @@ export function ML({
   useEffect(() => {
     if (!active || !["queued", "running"].includes(active.status)) return;
     let current = true;
+    const requested = selection.current;
     const id = setTimeout(() => {
       void api<Run>(`/runs/${active.id}`)
         .then((run) => {
-          if (current) setActive(run);
+          if (current && requested === selection.current) setActive(run);
         })
         .catch((e) => {
-          if (current) setError(e.message);
+          if (current && requested === selection.current) setError(e.message);
         });
     }, 1500);
     return () => {
@@ -322,6 +334,7 @@ export function ML({
                                   "POST",
                                   {},
                                 );
+                                selection.current++;
                                 setActive(null);
                                 setNotice(
                                   "History withdrawn. Dataset builds, runs and artifact access now reject its descendants.",
@@ -465,10 +478,11 @@ export function ML({
               disabled={busy || !dataset}
               onClick={() =>
                 void action(async () => {
+                  const requested = ++selection.current;
                   const run = await api<Run>("/runs", "POST", {
                     dataset_id: dataset,
                   });
-                  setActive(run);
+                  if (requested === selection.current) setActive(run);
                   setNotice("Baseline queued in the existing worker.");
                 })
               }
@@ -490,13 +504,15 @@ export function ML({
                 value={active?.id || ""}
                 onChange={(e) => {
                   const id = e.target.value;
+                  const requested = ++selection.current;
                   if (!id) {
                     setActive(null);
                     return;
                   }
-                  void action(async () =>
-                    setActive(await api<Run>(`/runs/${id}`)),
-                  );
+                  void action(async () => {
+                    const run = await api<Run>(`/runs/${id}`);
+                    if (requested === selection.current) setActive(run);
+                  });
                 }}
               >
                 <option value="">Select run</option>

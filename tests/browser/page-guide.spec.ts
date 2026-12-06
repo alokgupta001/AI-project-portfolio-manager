@@ -119,7 +119,10 @@ test("page guides: every workspace page has first-visit tips, route reset and re
     await guide
       .getByRole("button", { name: "Show section", exact: false })
       .click();
-    await expect(page.locator(".page-guide-highlight")).toBeVisible();
+    await expect(
+      page.locator(".page-guide-highlight"),
+      `First guide tip highlights a live section on ${route}`,
+    ).toBeVisible();
     await guide.getByRole("button", { name: "Next tip", exact: true }).click();
     await expect(guide).toContainText("2 / 3");
     if (route === "/organization") {

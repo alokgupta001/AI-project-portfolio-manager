@@ -18,7 +18,7 @@ async def test_native_chat_uses_pinned_local_model_and_validates_tool_plan():
         SimpleNamespace(
             chat_ollama_enabled=True,
             chat_ollama_model_digest=digest,
-            ai_execution_mode="local_only",
+            ai_execution_mode="disabled",
             chat_ollama_base_url="http://ollama:11434",
             chat_ollama_model="qwen3:4b",
             ai_ollama_base_url="http://127.0.0.1:11434",

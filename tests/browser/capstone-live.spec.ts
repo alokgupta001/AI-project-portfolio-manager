@@ -403,6 +403,10 @@ test("a provider outage is visible and a reply cannot cross a scope switch", asy
       .catch(() => {});
   });
   try {
+    const aborted = page.waitForEvent("requestfailed", {
+      predicate: (request) =>
+        new URL(request.url()).pathname === "/api/v1/ai/chat",
+    });
     await page
       .getByRole("textbox", { name: "Message" })
       .fill("Explain the planned release.");
@@ -413,6 +417,8 @@ test("a provider outage is visible and a reply cannot cross a scope switch", asy
       .selectOption({ label: "Records Archive" });
     await expect(page.getByRole("heading", { name: "AI Chat" })).toBeVisible();
     await expect(page.getByText("Scope Records Archive")).toBeVisible();
+    const request = await aborted;
+    expect(request.failure()?.errorText).toContain("ERR_ABORTED");
     complete();
     await expect(page.getByText("Previous project response")).toHaveCount(0);
   } finally {

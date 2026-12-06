@@ -162,14 +162,13 @@ test("web route accepts representative and maximum files and enforces both limit
       headers: {
         ...auth,
         "content-type": "application/json",
-        "idempotency-key": i
-          ? "2f3b6e38-c6a0-4ed5-8e62-fa80992d9509"
-          : "5beff62d-edf9-477d-b695-d7bff95e4cbd",
+        "idempotency-key": crypto.randomUUID(),
       },
       data: i ? data.padEnd(envelope, " ") : data,
     });
     expect(response.status()).toBe(202);
-    const { document, version_id } = await response.json();
+    const { document, version_id, duplicate } = await response.json();
+    expect(duplicate).toBe(false);
     expect(document.versions[0].size).toBe(bytes.length);
     expect(document.versions[0].sha256).toBe(digest(bytes));
     await expect

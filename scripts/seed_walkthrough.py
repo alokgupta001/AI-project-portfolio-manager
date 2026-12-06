@@ -217,10 +217,24 @@ async def run():
                         save_json(manifest_file, manifest)
                     return record["id"]
 
-                if backfill_briefing:
+                async def seed_current_briefing():
+                    from datetime import date
+                    from zoneinfo import ZoneInfo
+
                     from seed_capstone_briefing import seed_briefing
 
-                    await seed_briefing(add, manifest)
+                    briefing_file = folder / "capstone-briefing-date.json"
+                    saved = json.loads(briefing_file.read_text()) if briefing_file.exists() else {}
+                    if saved.get("instance_id") != instance_id:
+                        saved = {
+                            "instance_id": instance_id,
+                            "date": now().astimezone(ZoneInfo("Asia/Kolkata")).date().isoformat(),
+                        }
+                        save_json(briefing_file, saved)
+                    await seed_briefing(add, manifest, date.fromisoformat(saved["date"]))
+
+                if backfill_briefing:
+                    await seed_current_briefing()
                     print("Added current fictional project evidence to the existing capstone.")
                     return
 
@@ -637,11 +651,10 @@ async def run():
                         manifest["assessment"] = assessment["id"]
                         save_json(manifest_file, manifest)
                     if args.capstone:
-                        from seed_capstone_briefing import seed_briefing
                         from seed_capstone_evidence import seed_evidence
 
                         await seed_evidence(add, command, project)
-                        await seed_briefing(add, manifest)
+                        await seed_current_briefing()
                         save_json(marker, instance_id)
                 print(
                     f"Verified {len(people)} reserved accounts and {len(manifest)} "

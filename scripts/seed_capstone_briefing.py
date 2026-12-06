@@ -1,18 +1,14 @@
 """Add current fictional staffing and a dated pilot gate to the reserved demo."""
 
 from datetime import date, timedelta
-from zoneinfo import ZoneInfo
-
-from ppm_api.modules.identity.service import now
 
 GATE = "Pilot readiness review"
 
 
-async def seed_briefing(add, manifest):
+async def seed_briefing(add, manifest, today: date):
     project = manifest["projects:Customer Onboarding Portal"]
     resource = manifest["resources:Priya delivery capacity"]
     calendar = manifest["calendars:India weekday calendar — v1"]
-    today = now().astimezone(ZoneInfo("Asia/Kolkata")).date()
     # Keep the original historical records; current planning starts after they end.
     start = max(today, date(2026, 11, 7))
     dates = {"start_date": start.isoformat(), "end_date": (start + timedelta(days=366)).isoformat()}

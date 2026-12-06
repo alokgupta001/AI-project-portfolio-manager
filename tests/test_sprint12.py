@@ -63,6 +63,24 @@ def test_cpu_reproduction_and_split_contract(target):
     assert len(card["candidates"]) == 3 and card["uncertainty"]["repetitions"] == 200
 
 
+def test_ridge_delay_example_uses_observation_time_and_delay_units():
+    for target in ("delay", "overrun"):
+        example = fixture(uuid4(), target)
+        history = HistoryInput(**example["history"])
+        spec = DatasetInput(history_id=uuid4(), **example["dataset"])
+        manifest, records = build_dataset(history, spec)
+        test_rows = [row for row in records if row["split"] == "test"]
+        # Both rows precede the other held-out records. The earlier one sorts later as text.
+        test_rows[0]["observed_at"] = "2025-07-01T09:00:00+02:00"
+        test_rows[1]["observed_at"] = "2025-07-01T08:00:00+00:00"
+        card, _ = evaluate(manifest, records, "test-digest", comparison="ridge")
+        assert "ridge" in card["candidates"]
+        if target == "delay":
+            assert card["held_out_case"]["entity_id"] == test_rows[0]["entity_id"]
+        else:
+            assert "held_out_case" not in card
+
+
 @pytest.mark.parametrize(
     "mutation",
     [
@@ -628,9 +646,17 @@ async def test_project_answer_reauthorizes_scope_after_project_and_tenant_switch
         owner_id=str(ids["pm"]),
         name="Unique work for project A",
     )
+    for name in ("Task", "UI"):
+        await create(c, "work_items", project_id=project["id"], name=name)
     followup = {"question": "Who owns that task?", "work_item_id": work["id"]}
-    same = await send(c, "POST", path, json=followup | {"project_id": project["id"]})
-    assert same.status_code == 200 and "Unique work for project A is assigned" in same.text
+    for owner_question in (followup["question"], "Who is assigned to build it?"):
+        same = await send(
+            c,
+            "POST",
+            path,
+            json=followup | {"project_id": project["id"], "question": owner_question},
+        )
+        assert same.status_code == 200 and "Unique work for project A is assigned" in same.text
     foreign = await send(c, "POST", path, json=followup | {"project_id": other["id"]})
     assert foreign.status_code == 200 and "Unique work for project A" not in foreign.text
     assert foreign.json()["work_item_id"] is None

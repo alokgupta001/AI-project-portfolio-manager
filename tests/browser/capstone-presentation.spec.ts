@@ -170,7 +170,12 @@ test("rehearse the complete capstone presentation", async ({
     .locator(".metrics-grid")
     .filter({ hasText: "Approved budget" });
   await expect(money).toContainText(/200000|200,000/);
-  await expect(money).toContainText(/20000\.00|20,000|20000/);
+  await expect(
+    money
+      .locator(".metric-card")
+      .filter({ hasText: "Recorded expenditure" })
+      .locator("strong"),
+  ).toHaveText(/^INR (?:20,000|20000)(?:\.00)?$/);
   await expect(money).toContainText("Partial ledger · recorded entries only");
   await capture("03-budget-and-ledger.png", money);
   for (const [tab, row, value] of [
