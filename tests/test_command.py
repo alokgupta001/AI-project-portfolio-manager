@@ -28,7 +28,11 @@ def test_rule_arithmetic_and_calendar():
 async def test_complete_health_capacity_thresholds_and_currency_scope(identity):
     c, app, owner, ids, emails, portfolio, project = await setup(identity)
     pid = project["id"]
-    project = (await change(c, project, status="active", forecast_end_date="2026-11-08")).json()
+    project = (
+        await change(
+            c, project, status="active", forecast_end_date="2026-11-08", reported_health="Green"
+        )
+    ).json()
     base = await create(c, "baselines", project_id=pid, description="October plan")
     cal = await create(
         c,
@@ -53,14 +57,44 @@ async def test_complete_health_capacity_thresholds_and_currency_scope(identity):
         forecast_cost="110000",
     )
     r = await create(c, "resources")
-    start = (now().date() - timedelta(days=100)).isoformat()
+    stale_end = (now().date() - timedelta(days=1)).isoformat()
+    stale_start = (now().date() - timedelta(days=40)).isoformat()
+    await create(
+        c,
+        "availability",
+        resource_id=r["id"],
+        calendar_id=cal["id"],
+        start_date=stale_start,
+        end_date=stale_end,
+    )
+    old_allocation = await create(
+        c,
+        "allocations",
+        resource_id=r["id"],
+        project_id=pid,
+        hours_per_day="10",
+        start_date=stale_start,
+        end_date=stale_end,
+    )
+    briefing_url = f"/api/v1/command/projects/{pid}/briefing"
+    response = await c.get(briefing_url)
+    assert response.status_code == 200, response.text
+    unknown = response.json()["project"]
+    assert unknown["reported_health"] == "Green"
+    assert unknown["computed_health"] == "Unknown"
+    inputs = {m["key"]: m for m in unknown["metrics"]}
+    assert inputs["schedule_risk"]["value"] is not None
+    assert inputs["financial_risk"]["value"] is not None
+    assert inputs["capacity_risk"]["value"] is None
+    assert "allocation covering the next 28 days" in inputs["capacity_risk"]["explanation"]
+    assert response.json()["forecast"]["status"] == "insufficient"
     end = (now().date() + timedelta(days=100)).isoformat()
     await create(
         c,
         "availability",
         resource_id=r["id"],
         calendar_id=cal["id"],
-        start_date=start,
+        start_date=(now().date() - timedelta(days=1)).isoformat(),
         end_date=end,
     )
     await create(
@@ -69,9 +103,11 @@ async def test_complete_health_capacity_thresholds_and_currency_scope(identity):
         resource_id=r["id"],
         project_id=pid,
         hours_per_day="10",
-        start_date=start,
+        start_date=(now().date() - timedelta(days=1)).isoformat(),
         end_date=end,
     )
+    assert (await c.get(briefing_url)).json()["project"]["computed_health"] == "Green"
+    assert (await c.get(f"/api/v1/delivery/allocations/{old_allocation['id']}")).status_code == 200
     usd = await create(c, "projects", portfolio_id=portfolio["id"], currency="USD")
     await create(
         c, "budget_lines", project_id=usd["id"], amount="100", currency="USD", approved=True
@@ -83,7 +119,11 @@ async def test_complete_health_capacity_thresholds_and_currency_scope(identity):
 
     sa.event.listen(app.state.engine.sync_engine, "before_cursor_execute", count_queries)
     try:
-        result = await snap(c)
+        result = await snap(
+            c,
+            start=now().date().isoformat(),
+            end=(now().date() + timedelta(days=10)).isoformat(),
+        )
     finally:
         sa.event.remove(app.state.engine.sync_engine, "before_cursor_execute", count_queries)
     print(

@@ -167,6 +167,7 @@ class MLHistoryView(BaseModel):
 
 class RunInput(Strict):
     dataset_id: UUID
+    comparison: Literal["ridge"] | None = None
 
 
 class RunView(BaseModel):

@@ -4,6 +4,7 @@ import type { components } from "@ppm/contracts/schema";
 import { apiError } from "./api-error";
 import { Button, Field, StatePanel } from "./ui";
 import { RecordSelect } from "./record-select";
+import { ChatWorkspace } from "./project-chat";
 
 type S = components["schemas"];
 type Run = S["AIRunView"];
@@ -199,6 +200,7 @@ export function AI({
   }
   return (
     <div className="module-page">
+      <ChatWorkspace transport={transport} />
       <header>
         <p className="eyebrow">CONTROLLED EVIDENCE RUNTIME</p>
         <h1>AI operations & evidence</h1>

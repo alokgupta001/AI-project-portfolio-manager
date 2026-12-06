@@ -136,7 +136,7 @@ export function Shell({
           href: "/integrations",
           icon: "integrations",
         },
-        { name: "AI operations & evidence", href: "/ai", icon: "ai" },
+        { name: "AI Chat", href: "/ai", icon: "ai" },
         { name: "Agents & recommendations", href: "/agents", icon: "agents" },
         { name: "History & baselines", href: "/ml", icon: "history" },
       ],
@@ -297,13 +297,15 @@ export function Shell({
                                 ? "Maturity assessments"
                                 : path.startsWith("/resources")
                                   ? "Resource planning"
-                                  : path.startsWith("/projects")
-                                    ? "Projects"
-                                    : path.startsWith("/portfolios")
-                                      ? "Portfolios"
-                                      : path === "/organization"
-                                        ? "Organization setup"
-                                        : "Account & access"}
+                                  : path.startsWith("/present/")
+                                    ? "Project presentation"
+                                    : path.startsWith("/projects")
+                                      ? "Projects"
+                                      : path.startsWith("/portfolios")
+                                        ? "Portfolios"
+                                        : path === "/organization"
+                                          ? "Organization setup"
+                                          : "Account & access"}
             </span>
           </nav>
           {children}

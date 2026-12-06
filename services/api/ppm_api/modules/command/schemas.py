@@ -45,6 +45,37 @@ class ProjectMetrics(BaseModel):
     metrics: list[Metric]
 
 
+class ForecastAvailable(BaseModel):
+    status: Literal["available"]
+    generated_at: datetime
+    milestone_id: UUID
+    milestone_name: str
+    due_date: date
+    probability: float
+    features: dict[str, float]
+    model_version: Literal["milestone-miss-demo-v1"]
+    model_brier: float
+    baseline_brier: float
+    train_size: int
+    test_size: int
+
+
+class ForecastUnavailable(BaseModel):
+    status: Literal["insufficient", "unavailable"]
+    reason: str
+
+
+MilestoneForecast = ForecastAvailable | ForecastUnavailable
+
+
+class ProjectBriefing(BaseModel):
+    computed_at: datetime
+    amber: Decimal
+    red: Decimal
+    project: ProjectMetrics
+    forecast: MilestoneForecast
+
+
 class Velocity(BaseModel):
     sprint_id: UUID
     project_id: UUID

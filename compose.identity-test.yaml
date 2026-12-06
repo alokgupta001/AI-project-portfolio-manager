@@ -7,6 +7,7 @@ services:
       PPM_MIGRATION_DATABASE_URL: postgresql+asyncpg://ppm_owner:${PPM_OWNER_PASSWORD}@postgres:5432/ppm_test
   api:
     environment:
+      PPM_CHAT_OLLAMA_ENABLED: "false"
       PPM_APP_ENV: test
       PPM_MAIL_MODE: local
       PPM_AI_PROVIDER: disabled

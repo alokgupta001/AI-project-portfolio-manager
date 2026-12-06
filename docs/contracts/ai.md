@@ -23,6 +23,31 @@ and `PROVIDER_QUOTA` produce source fallback with no model/provider switch.
 
 ## Authority and API
 
+`GET /api/v1/ai/chat/status` checks the configured local model. `POST
+/api/v1/ai/chat` accepts a free-text question, an optional active project and an
+optional prior turn ID. The API verifies the selected organization, user and
+project scope, then uses a typed read-only tool plan and verifies record
+references against the current session before sending the reply. The model
+selects evidence references and may give guidance. Record facts and forecast
+numbers in the response are formatted from the authorized tool results. Workspace
+queries can compare visible projects. Responses carry ordered cited claims and
+the same milestone forecast contract as the project view. General guidance
+can be answered without fetching records. The 30-minute continuation stores a
+bounded list of prior questions and citation references in Redis, scoped by
+user, organization and project. A fresh transaction reauthorizes evidence
+reads after planning and before returning claims. Chat uses an opt-in, local
+digest-pinned Ollama adapter, shared admission limits and a separate status
+surface. The existing evidence runtime and its budgets remain independent.
+
+`POST /api/v1/ai/project-answer` uses the session's active organization and
+live project scope to route natural-language questions to read-only status,
+health, work, milestone, blocker, forecast, history and baseline checks. It
+uses the same calculations as Command Center and the project briefing. Claims
+carry record references. An optional work item ID supports follow-ups only
+when the referenced item belongs to the current authorized project. The
+response identifies deterministic mode. Unsupported questions return no claims.
+The operation creates no run and makes no provider call.
+
 Existing cookie/session, Origin/CSRF, organization selector and RLS apply. Admin
 alone starts/cancels runs and changes budgets; current PM grants do not include an
 explicit costly-analysis capability. PM/Viewer can read provider-disabled status

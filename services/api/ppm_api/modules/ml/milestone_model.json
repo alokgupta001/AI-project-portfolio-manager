@@ -1,0 +1,22 @@
+{
+  "version": "milestone-miss-demo-v1",
+  "feature_order": [
+    "days_remaining",
+    "overdue_work",
+    "blocked_work",
+    "completion_fraction",
+    "critical"
+  ],
+  "coefficients": [
+    -0.2424749103,
+    1.061021448,
+    0.4156633813,
+    -1.3184728429,
+    0.2375641211
+  ],
+  "intercept": 2.7200208086,
+  "train_size": 250,
+  "test_size": 100,
+  "model_brier": 0.140385,
+  "baseline_brier": 0.239616
+}

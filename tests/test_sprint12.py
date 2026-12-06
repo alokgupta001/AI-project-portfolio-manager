@@ -19,7 +19,7 @@ from ppm_api.modules.ml.pipeline import build_dataset, evaluate
 from ppm_api.modules.ml.schemas import DatasetInput, HistoryInput
 from ppm_api.modules.ml.service import fixture
 from ppm_api.modules.ml.tables import runs
-from test_delivery import change, setup
+from test_delivery import change, create, setup
 from test_identity import identity as identity
 from test_identity import login, send
 from test_jobs import CSV, connection, execute, submit
@@ -61,6 +61,24 @@ def test_cpu_reproduction_and_split_contract(target):
     assert card["result_hash"] == again["result_hash"] and artifacts == second
     assert card["promotion"].startswith("BLOCKED")
     assert len(card["candidates"]) == 3 and card["uncertainty"]["repetitions"] == 200
+
+
+def test_ridge_delay_example_uses_observation_time_and_delay_units():
+    for target in ("delay", "overrun"):
+        example = fixture(uuid4(), target)
+        history = HistoryInput(**example["history"])
+        spec = DatasetInput(history_id=uuid4(), **example["dataset"])
+        manifest, records = build_dataset(history, spec)
+        test_rows = [row for row in records if row["split"] == "test"]
+        # Both rows precede the other held-out records. The earlier one sorts later as text.
+        test_rows[0]["observed_at"] = "2025-07-01T09:00:00+02:00"
+        test_rows[1]["observed_at"] = "2025-07-01T08:00:00+00:00"
+        card, _ = evaluate(manifest, records, "test-digest", comparison="ridge")
+        assert "ridge" in card["candidates"]
+        if target == "delay":
+            assert card["held_out_case"]["entity_id"] == test_rows[0]["entity_id"]
+        else:
+            assert "held_out_case" not in card
 
 
 @pytest.mark.parametrize(
@@ -111,6 +129,19 @@ def test_entity_purge_late_label_incompatible_target_and_missing_behavior():
     card, artifacts = evaluate(manifest, records, "empty")
     assert card["eligibility"] == "insufficient_data" and card["metrics"] == {}
     assert artifacts["tracking"]["status"] == "insufficient_data"
+
+
+def test_observations_at_or_after_cutoff_do_not_change_the_as_of_cohort():
+    example = fixture(uuid4())
+    original = example["history"]
+    spec = DatasetInput(history_id=uuid4(), **example["dataset"])
+    before = build_dataset(HistoryInput(**original), spec)
+    extended = deepcopy(original)
+    for stamp in (spec.cutoff, spec.cutoff + timedelta(days=1)):
+        later = deepcopy(original["records"][0])
+        later.update(observed_at=stamp, feature_asof=stamp, outcome=None)
+        extended["records"].append(later)
+    assert before == build_dataset(HistoryInput(**extended), spec)
 
 
 async def approve(c, integration, revision=0, active=True, **values):
@@ -567,6 +598,84 @@ async def test_ml_archived_project_blocks_lookup_even_when_cancelling(identity, 
 
 
 @pytest.mark.integration
+async def test_project_answer_reauthorizes_scope_after_project_and_tenant_switch(identity):
+    c, _app, _owner, ids, _emails, portfolio, project = await setup(identity)
+    await change(c, project, reported_health="Green")
+    milestone = await create(
+        c,
+        "milestones",
+        project_id=project["id"],
+        name="Unique gate for project A",
+        due_date="2000-01-01",
+        critical=True,
+    )
+    other = await create(c, "projects", portfolio_id=portfolio["id"], currency="INR")
+    path = "/ai/project-answer"
+    question = "Why does this project need attention?"
+    report = await send(c, "POST", path, json={"project_id": project["id"], "question": question})
+    assert report.status_code == 200, report.text
+    result = report.json()
+    assert result["mode"] == "deterministic"
+    assert "One critical milestone is overdue and has no actual finish recorded" in report.text
+    assert "Unique gate for project A was due 2000-01-01" in report.text
+    assert any(s["id"] == milestone["id"] for claim in result["claims"] for s in claim["sources"])
+    alternative = await send(
+        c,
+        "POST",
+        path,
+        json={"project_id": project["id"], "question": "Why is this project flagged?"},
+    )
+    assert alternative.status_code == 200 and alternative.json() == result
+    unsupported = (
+        await send(
+            c,
+            "POST",
+            path,
+            json={
+                "project_id": project["id"],
+                "question": "Who should receive a promotion?",
+            },
+        )
+    ).json()
+    assert unsupported["status"] == "unsupported" and unsupported["claims"] == []
+    work = await create(
+        c,
+        "work_items",
+        project_id=project["id"],
+        due_date="2000-01-01",
+        owner_id=str(ids["pm"]),
+        name="Unique work for project A",
+    )
+    for name in ("Task", "UI"):
+        await create(c, "work_items", project_id=project["id"], name=name)
+    followup = {"question": "Who owns that task?", "work_item_id": work["id"]}
+    for owner_question in (followup["question"], "Who is assigned to build it?"):
+        same = await send(
+            c,
+            "POST",
+            path,
+            json=followup | {"project_id": project["id"], "question": owner_question},
+        )
+        assert same.status_code == 200 and "Unique work for project A is assigned" in same.text
+    foreign = await send(c, "POST", path, json=followup | {"project_id": other["id"]})
+    assert foreign.status_code == 200 and "Unique work for project A" not in foreign.text
+    assert foreign.json()["work_item_id"] is None
+    second = await send(c, "POST", path, json={"project_id": other["id"], "question": question})
+    assert second.status_code == 200
+    assert milestone["id"] not in second.text
+    switched = await send(c, "POST", "/auth/switch", json={"organization_id": str(ids["b"])})
+    assert switched.status_code == 200, switched.text
+    denied = await send(c, "POST", path, json={"project_id": project["id"], "question": question})
+    assert denied.status_code == 404 and milestone["id"] not in denied.text
+    chat_denied = await send(
+        c, "POST", "/ai/chat", json={"project_id": project["id"], "question": question}
+    )
+    assert chat_denied.status_code == 404 and milestone["id"] not in chat_denied.text
+    briefing_denied = await send(c, "GET", f"/command/projects/{project['id']}/briefing")
+    assert briefing_denied.status_code == 404 and milestone["id"] not in briefing_denied.text
+
+
+@pytest.mark.integration
 async def test_history_dataset_baseline_card_reproduction_withdrawal_and_access(identity):
     c, app, owner, ids, emails, portfolio, project = await setup(identity)
     example = fixture(UUID(project["id"]))
@@ -620,6 +729,8 @@ async def test_history_dataset_baseline_card_reproduction_withdrawal_and_access(
     )
     artifact_path = f"/api/v1/ml/runs/{run_id}/artifacts"
     assert (await c.get(artifact_path)).status_code == 200
+    assert dataset_id in {row["id"] for row in (await c.get("/api/v1/ml/datasets")).json()}
+    assert run_id in {row["id"] for row in (await c.get("/api/v1/ml/runs")).json()}
     await login(c, emails, "viewer", org=ids["a"])
     assert (await c.get(artifact_path)).status_code == 403
     assert (await c.get("/api/v1/ml/histories")).status_code == 403
@@ -639,6 +750,10 @@ async def test_history_dataset_baseline_card_reproduction_withdrawal_and_access(
         await send(c, "POST", f"/ml/histories/{history_id}/withdraw", json={})
     ).status_code == 200
     assert (await c.get(artifact_path)).status_code == 409
+    assert dataset_id not in {row["id"] for row in (await c.get("/api/v1/ml/datasets")).json()}
+    assert run_id not in {row["id"] for row in (await c.get("/api/v1/ml/runs")).json()}
+    assert (await c.get(f"/api/v1/ml/datasets/{dataset_id}")).status_code == 409
+    assert (await c.get(f"/api/v1/ml/runs/{run_id}")).status_code == 409
     assert (
         await send(
             c,

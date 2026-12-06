@@ -24,6 +24,7 @@ import { Assessments } from "../../components/assessments";
 import { Capacity } from "../../components/capacity";
 import { Delivery } from "../../components/delivery";
 import { Gallery } from "../../components/gallery";
+import { Presentation } from "../../components/presentation";
 import {
   ConfirmDialog,
   DataTable,
@@ -87,7 +88,11 @@ function checked<T>(result: {
 
 export default function IdentityClient({
   mode,
+  capstone = false,
+  presentationProject,
 }: {
+  capstone?: boolean;
+  presentationProject?: string;
   mode:
     | "signup"
     | "login"
@@ -97,6 +102,7 @@ export default function IdentityClient({
     | "workspace"
     | "gallery"
     | "delivery"
+    | "presentation"
     | "capacity"
     | "assessment"
     | "command"
@@ -111,6 +117,7 @@ export default function IdentityClient({
     "workspace",
     "gallery",
     "delivery",
+    "presentation",
     "capacity",
     "assessment",
     "command",
@@ -176,6 +183,7 @@ export default function IdentityClient({
         "workspace",
         "gallery",
         "delivery",
+        "presentation",
         "capacity",
         "assessment",
         "command",
@@ -246,6 +254,7 @@ export default function IdentityClient({
       {mode !== "workspace" &&
         mode !== "gallery" &&
         mode !== "delivery" &&
+        mode !== "presentation" &&
         mode !== "capacity" &&
         mode !== "assessment" &&
         mode !== "command" &&
@@ -433,6 +442,33 @@ export default function IdentityClient({
             <a href="/login">Sign in</a>
             <a href="/account/reset">Forgot password?</a>
           </nav>
+          {capstone && mode === "login" && (
+            <p>
+              For the demo, sign in as{" "}
+              <strong>walkthrough-priya@example.com</strong>. The initial
+              password is under <code>people.priya</code> in{" "}
+              <code>artifacts/local/capstone/credentials.json</code>.
+            </p>
+          )}
+          {capstone && mode === "reset" && (
+            <>
+              <p>
+                Capstone sends recovery links to its private demo mailbox. Use
+                the email from your demo credentials, then run{" "}
+                <code>
+                  python scripts/capstone.py mailbox --email YOUR_EMAIL
+                </code>{" "}
+                in the capstone worktree and open the link from the terminal.
+              </p>
+              <p>
+                For an account in the original local workspace,{" "}
+                <a href="http://localhost:3000/account/reset">
+                  request a password reset on port 3000
+                </a>
+                .
+              </p>
+            </>
+          )}
         </form>
       )}
       {protectedMode && !loading && !account && (
@@ -522,11 +558,23 @@ export default function IdentityClient({
           client={api()}
         />
       )}
+      {account?.organization_id &&
+        mode === "presentation" &&
+        presentationProject && (
+          <Presentation
+            key={`${account.organization_id}/${presentationProject}`}
+            project={presentationProject}
+            account={account}
+            client={api()}
+            transport={transport}
+          />
+        )}
       {account?.organization_id && mode === "delivery" && (
         <Delivery
           key={account.organization_id}
           account={account}
           client={api()}
+          transport={transport}
         />
       )}
       {account?.organization_id && mode === "account" && (

@@ -411,6 +411,20 @@ async def archive_guard(p: Principal, kind: str, id_: UUID) -> None:
                     fail(409, "Archive dependent active records first")
 
 
+async def person_name(p: Principal, user_id: UUID | None) -> str | None:
+    if user_id is None:
+        return None
+    return await p.conn.scalar(
+        sa.select(users.c.name)
+        .join(memberships, memberships.c.user_id == users.c.id)
+        .where(
+            users.c.id == user_id,
+            memberships.c.organization_id == p.session["organization_id"],
+            memberships.c.active,
+        )
+    )
+
+
 async def people(p: Principal, q: str = "", offset: int = 0, limit: int = 100) -> list[dict]:
     rows = (
         await p.conn.execute(

@@ -48,6 +48,9 @@ def build_dataset(history: HistoryInput, spec: DatasetInput) -> tuple[dict, list
     excluded: Counter[str] = Counter()
     entity_splits: dict[str, set[str]] = {}
     for index, row in enumerate(history.records):
+        # Later observations are outside this as-of cohort, including for entity purging.
+        if row.observed_at >= spec.cutoff:
+            continue
         partition = (
             "train"
             if row.observed_at < spec.train_end
@@ -164,7 +167,9 @@ def build_dataset(history: HistoryInput, spec: DatasetInput) -> tuple[dict, list
     return manifest, records
 
 
-def evaluate(manifest: dict, records: list[dict], digest: str) -> tuple[dict, dict]:
+def evaluate(
+    manifest: dict, records: list[dict], digest: str, comparison: str | None = None
+) -> tuple[dict, dict]:
     """Fit imputation on training only; select on validation, report held-out test once."""
     import numpy as np
     import pandas as pd
@@ -216,6 +221,9 @@ def evaluate(manifest: dict, records: list[dict], digest: str) -> tuple[dict, di
             )
         },
         counts=manifest["split_counts"],
+        exclusions=manifest["excluded"],
+        missing_values=manifest["missing_values"],
+        cohort_hash=fingerprint(records),
         class_balance=manifest["class_balance"],
         missing_data=(
             "Training-median imputation; empty training columns use zero; missing indicators"
@@ -260,6 +268,19 @@ def evaluate(manifest: dict, records: list[dict], digest: str) -> tuple[dict, di
             ),
         }
     )
+    if comparison == "ridge":
+        estimators = {name: estimators[name] for name in ("constant_mean", "ridge")}
+    card["config_hash"] = fingerprint(
+        {
+            "estimators": {name: model.get_params() for name, model in estimators.items()},
+            "seed": SEED,
+            "preprocessing": card["missing_data"] + "; standard scaling",
+            "boundaries": {key: manifest[key] for key in ("train_end", "validation_end", "cutoff")},
+            "horizon_days": manifest["horizon_days"],
+            "features": list(FEATURES),
+            "target": manifest["target"],
+        }
+    )
     models = {}
     predictions = {}
 
@@ -281,26 +302,25 @@ def evaluate(manifest: dict, records: list[dict], digest: str) -> tuple[dict, di
             ],
         )
 
+    def predict(model: Any, idx: Any) -> Any:
+        return (
+            model.predict_proba(frame.iloc[idx])[:, 1]
+            if classification
+            else model.predict(frame.iloc[idx])
+        )
+
+    train = indices["train"]
+    validation = indices["validation"]
     for name, estimator in estimators.items():
         model = make_pipeline(
             SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True),
             StandardScaler(),
             estimator,
         )
-        train = indices["train"]
         model.fit(frame.iloc[train], y[train])
-        results = {}
-        for s in ("validation", "test"):
-            idx = indices[s]
-            pred = (
-                model.predict_proba(frame.iloc[idx])[:, 1]
-                if classification
-                else model.predict(frame.iloc[idx])
-            )
-            results[s] = metrics(y[idx], pred)
-            if s == "test":
-                predictions[name] = pred.tolist()
-        card["candidates"][name] = results
+        card["candidates"][name] = {
+            "validation": metrics(y[validation], predict(model, validation))
+        }
         models[name] = model
     metric = "brier" if classification else "mae"
     selected = min(estimators, key=lambda n: (card["candidates"][n]["validation"][metric], n))
@@ -308,6 +328,11 @@ def evaluate(manifest: dict, records: list[dict], digest: str) -> tuple[dict, di
     card["selection_rule"] = (
         f"Minimum validation {metric}; deterministic name tie-break; test excluded from selection"
     )
+    test = indices["test"]
+    for name, model in models.items():
+        prediction = predict(model, test)
+        card["candidates"][name]["test"] = metrics(y[test], prediction)
+        predictions[name] = prediction.tolist()
     card["metrics"] = card["candidates"][selected]["test"]
     baseline = "constant_prior" if classification else "constant_mean"
     card["baseline_comparison"] = dict(
@@ -326,7 +351,24 @@ def evaluate(manifest: dict, records: list[dict], digest: str) -> tuple[dict, di
         repetitions=200,
         caveat="Descriptive row bootstrap; not population or causal confidence",
     )
-    forest = models["random_forest"][-1]
+    if comparison == "ridge" and manifest["target"] == "delay":
+        # Report the earliest forecast in the held-out split, chosen without inspecting errors.
+        position = min(
+            range(len(test)), key=lambda i: datetime.fromisoformat(records[test[i]]["observed_at"])
+        )
+        row = records[test[position]]
+        card["held_out_case"] = dict(
+            entity_id=row["entity_id"],
+            forecast_date=row["observed_at"],
+            label_available_at=row["label_available_at"],
+            evidence_ref=row["evidence_ref"],
+            features=row["x"],
+            predicted_delay_days=predictions["ridge"][position],
+            baseline_delay_days=predictions["constant_mean"][position],
+            actual_delay_days=row["y"],
+            absolute_error_days=abs(predictions["ridge"][position] - row["y"]),
+        )
+    forest = models.get("random_forest")
     trees = [
         dict(
             children_left=e.tree_.children_left.tolist(),
@@ -335,7 +377,7 @@ def evaluate(manifest: dict, records: list[dict], digest: str) -> tuple[dict, di
             threshold=e.tree_.threshold.tolist(),
             value=e.tree_.value.tolist(),
         )
-        for e in forest.estimators_
+        for e in (forest[-1].estimators_ if forest else ())
     ]
     artifacts = dict(
         predictions=predictions,
@@ -360,7 +402,14 @@ def evaluate(manifest: dict, records: list[dict], digest: str) -> tuple[dict, di
         tracking=dict(
             format="mlflow-compatible-json-v1",
             experiment_id="local-sprint12",
-            params={"seed": SEED, "trees": 32, "max_depth": 4, "n_jobs": 1},
+            params={
+                "seed": SEED,
+                **(
+                    {"ridge_alpha": 1}
+                    if comparison == "ridge"
+                    else {"trees": 32, "max_depth": 4, "n_jobs": 1}
+                ),
+            },
             metrics=card["metrics"],
             tags={"dataset_hash": digest, "code_hash": code_hash, "lineage": manifest["lineage"]},
         ),

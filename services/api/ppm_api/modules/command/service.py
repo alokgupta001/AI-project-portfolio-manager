@@ -15,6 +15,7 @@ from ppm_api.modules.capacity import service as capacity
 from ppm_api.modules.delivery import service as delivery
 from ppm_api.modules.delivery.metrics import alignment_score, budget_usage
 from ppm_api.modules.identity.service import Principal, now
+from ppm_api.modules.ml.milestone import estimate
 from ppm_api.shared.table_registry import TABLES
 
 ZERO = Decimal(0)
@@ -48,8 +49,26 @@ def clamped(value: Decimal) -> Decimal:
     return max(ZERO, min(HUNDRED, value))
 
 
+async def project_briefing(project_id: UUID, request: Request, p: Principal) -> dict:
+    today = now().date()
+    state = await snapshot(today, today + timedelta(days=1), request, p, project_id=project_id)
+    return dict(
+        computed_at=state["computed_at"],
+        amber=state["amber"],
+        red=state["red"],
+        project=state["projects"][0],
+        forecast=estimate(state),
+    )
+
+
 async def snapshot(
-    start: date, end: date, request: Request, p: Principal, portfolio_id: UUID | None = None
+    start: date,
+    end: date,
+    request: Request,
+    p: Principal,
+    portfolio_id: UUID | None = None,
+    *,
+    project_id: UUID | None = None,
 ) -> dict:
     began = perf_counter()
     capacity.bounded(start, end)
@@ -58,6 +77,8 @@ async def snapshot(
     stamp = now()
     if portfolio_id:
         await delivery.get(p, "portfolios", portfolio_id, True)
+    if project_id:
+        await delivery.get(p, "projects", project_id, True)
 
     async def load(kind: str, *where: Any) -> list[dict]:
         t = TABLES[kind]
@@ -89,9 +110,12 @@ async def snapshot(
         if policy
         else (Decimal(30), Decimal(60), 7)
     )
-    projects = await load(
-        "projects", *([TABLES["projects"].c.portfolio_id == portfolio_id] if portfolio_id else [])
-    )
+    project_filters = []
+    if portfolio_id:
+        project_filters.append(TABLES["projects"].c.portfolio_id == portfolio_id)
+    if project_id:
+        project_filters.append(TABLES["projects"].c.id == project_id)
+    projects = await load("projects", *project_filters)
     if len(projects) > 200:
         delivery.fail(422, "Snapshot exceeds 200 projects; select a smaller portfolio")
     ids = [r["id"] for r in projects]
@@ -112,6 +136,10 @@ async def snapshot(
         "allocations",
     ):
         sources[kind] = await load(kind, TABLES[kind].c.project_id.in_(ids))
+    # Work and status evidence is useful for a project briefing, not portfolio rollups.
+    if project_id:
+        for kind in ("work_items", "status_updates"):
+            sources[kind] = await load(kind, TABLES[kind].c.project_id == project_id)
     calendars = {r["id"]: r for r in await load("calendars")}
 
     def freshness(updated: datetime | None) -> str:
@@ -329,6 +357,35 @@ async def snapshot(
             if available
             else None
         )
+        schedule_note = (
+            "Set the project start and target dates, capture a baseline, link a working "
+            "calendar in Metric plans, and record a forecast or actual finish."
+            if schedule is None
+            else "Positive working-day delay divided by frozen baseline duration."
+        )
+        financial_note = (
+            "Add an approved budget above zero and enter forecast cost in Metric plans."
+            if financial is None
+            else "Positive forecast cost overrun divided by approved budget."
+        )
+        if not assigned:
+            capacity_note = "Add a project allocation covering the next 28 days in Resources."
+        elif p.role != "Admin":
+            capacity_note = (
+                "Ask an organization Admin to inspect staffing. Your access covers only "
+                "visible projects, so it cannot establish whole-resource capacity."
+            )
+        elif not capacity_known:
+            capacity_note = (
+                "Add a working calendar and availability for each assigned resource "
+                "covering all of the next 28 days in Resources."
+            )
+        elif not available:
+            capacity_note = (
+                "Review availability and leave. Assigned resources have zero available hours."
+            )
+        else:
+            capacity_note = "Excess planned hours divided by available hours over the next 28 days."
         risk = combined(schedule, financial, staffing)
         health = (
             "Unknown"
@@ -434,24 +491,21 @@ async def snapshot(
                 "Schedule component",
                 schedule,
                 "risk points",
-                "Positive delay / baseline working duration, capped 100",
+                schedule_note,
             ),
             (
                 "financial_risk",
                 "Financial component",
                 financial,
                 "risk points",
-                "Positive forecast overrun / approved budget, capped 100",
+                financial_note,
             ),
             (
                 "capacity_risk",
                 "Capacity component",
                 staffing,
                 "risk points",
-                (
-                    f"Excess / capacity, {today} to {today + timedelta(days=28)}; "
-                    "unknown with insufficient scope"
-                ),
+                capacity_note,
             ),
             (
                 "risk",
@@ -510,7 +564,10 @@ async def snapshot(
                 can_edit=await delivery.can_edit(p, pid),
             )
         )
-        for kind in ("risks", "benefits", "blockers", "dependencies", "milestones"):
+        record_kinds = ["risks", "benefits", "blockers", "dependencies", "milestones"]
+        if project_id:
+            record_kinds.extend(("work_items", "status_updates"))
+        for kind in record_kinds:
             rows = src[kind]
             if kind == "benefits":
                 rows = [r for r in rows if r["period_start"] >= start and r["period_end"] <= end]

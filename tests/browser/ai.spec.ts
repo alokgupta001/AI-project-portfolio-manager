@@ -60,7 +60,7 @@ test("disabled provider, real source fallback, diagnostics, recovery and restric
   await page.goto("/ai");
   await expect(
     page.getByRole("heading", {
-      name: "AI operations & evidence",
+      name: "AI Chat",
       exact: true,
     }),
   ).toBeVisible();

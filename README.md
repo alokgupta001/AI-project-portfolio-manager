@@ -21,6 +21,67 @@ docs/                    Architecture, setup, contracts, guides and evidence
 artifacts/               Generated reports, fixtures and private local outputs
 ```
 
+## Project forecasting and AI Chat
+
+Open a project in the [main local app](http://localhost:3000/projects) to find
+**ML Forecasts**, **AI Chat**, and **Present project**. The [main Docker
+setup](docs/07-setup-and-deployment/LOCAL-DEVELOPMENT.md#project-forecasts-presentation-and-ai-chat)
+includes the private local model profile.
+
+## Run the Northstar capstone
+
+Install Docker Desktop with Compose v2 and Python 3.12. From this checkout,
+start the isolated demo. Docker needs access to pull the locked images and
+scanner signatures on the first run.
+
+```powershell
+python scripts/capstone.py up
+```
+
+Open [the Northstar demo sign-in](http://localhost:3107/login) using **Asha Admin**
+under `people.asha` in `artifacts/local/capstone/credentials.json`. In the
+workspace choose **Projects → Customer Onboarding Portal → Present project**.
+The nine live steps take about six minutes. The demo is fictional and uses its
+own database, uploaded evidence and generated credentials. The setup also
+adds missing fictional records to an older copy of the demo on its next run.
+
+Open **ML Forecasts** on any project to apply the milestone model to its
+current records. Reproduce the fit and evaluation with `python scripts/capstone.py
+model`. **AI Chat** in the sidebar answers general questions and can look up
+authorized records. Prepare the local model and run `chat-up` using the
+[capstone runbook](docs/capstone.md#local-ai-chat-profile). **Offline records
+lookup** also works without a model or provider key.
+The application environment variables are documented in
+[.env.example](.env.example). The capstone script generates its own private
+environment file, selects port 3107, and disables hosted providers.
+
+For verification, use Node 24, npm 11 or 12, and uv 0.11.15. Create the
+locked Python environment, or set `PPM_PYTHON` to an existing Python 3.12
+environment synced to `uv.lock`.
+
+```powershell
+uv sync --frozen
+npm ci
+npx playwright install chromium
+python scripts/capstone.py experiment
+python scripts/capstone.py verify
+npm run check
+```
+
+The experiment command prepares the optional saved historical delay example
+used by existing browser checks. The guided presentation uses the milestone
+model bundled with the app. The documented Docker startup runs the production
+web build. On Windows, a local Webpack build is also available if the default
+CSS worker fails to start.
+
+```powershell
+npm run build --workspace @ppm/web -- --webpack
+```
+
+See the [capstone runbook](docs/capstone.md) and
+[milestone model card](docs/capstone-delay.md). To pause the demo, run
+`python scripts/capstone.py stop`.
+
 ## Understand the code
 
 - [Backend feature map](services/api/ppm_api/modules/README.md): what each feature owns.

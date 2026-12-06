@@ -9,11 +9,13 @@ import asyncio
 import json
 import os
 import secrets
+from tempfile import NamedTemporaryFile
 from uuid import NAMESPACE_URL, uuid5
 
 import httpx
 import sqlalchemy as sa
 from ppm_api.config import load_settings
+from ppm_api.database import FoundationState
 from ppm_api.main import create_app
 from ppm_api.modules.identity.service import now, password_hash
 from ppm_api.modules.identity.tables import memberships, organizations, users
@@ -25,13 +27,28 @@ def ident(key):
     return uuid5(NAMESPACE_URL, "enterprise-ppm/website-training-v1/" + key)
 
 
+def save_json(path, value):
+    # Publish only complete private files so an interrupted seed can resume.
+    with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as temporary:
+        json.dump(value, temporary, indent=2)
+    os.replace(temporary.name, path)
+
+
 async def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--empty", action="store_true", help="Provision identities only")
+    parser.add_argument("--capstone", action="store_true", help="Include disposable evidence")
     args = parser.parse_args()
     config = load_settings()
     owner_url = os.environ["PPM_MIGRATION_DATABASE_URL"]
     database = make_url(owner_url).database
+    if args.capstone and (
+        args.empty
+        or config.app_env != "test"
+        or database != "ppm_test"
+        or os.environ.get("PPM_CAPSTONE") != "1"
+    ):
+        raise SystemExit("--capstone requires the dedicated capstone migration service")
     expected = {"local": "ppm_local", "test": "ppm_test", "demo": "ppm_demo"}
     if database != expected.get(config.app_env):
         raise SystemExit("Refusing seed outside the matching development/test/demo database")
@@ -41,6 +58,7 @@ async def run():
     folder.mkdir(parents=True, exist_ok=True)
     private = folder / "credentials.json"
     manifest_file = folder / "manifest.json"
+    marker = folder / "capstone-ready.json"
     oid = ident("organization")
     people = [
         ("asha", "Asha Admin", "Admin"),
@@ -64,9 +82,9 @@ async def run():
                 for key, name, role in people
             },
         }
-        private.write_text(json.dumps(credentials, indent=2))
-        private.chmod(0o600)
+        save_json(private, credentials)
     manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
+    backfill_briefing = False
     owner = create_async_engine(owner_url)
     try:
         async with owner.begin() as conn:
@@ -126,11 +144,26 @@ async def run():
                         raise RuntimeError(
                             "Reserved identity mismatch; refusing to alter existing data"
                         )
+            if args.capstone:
+                instance_id = str(await conn.scalar(sa.select(FoundationState.instance_id)))
+                if existing and manifest and marker.exists():
+                    if json.loads(marker.read_text()) == instance_id:
+                        from seed_capstone_briefing import GATE
+
+                        if f"milestones:{GATE}" in manifest:
+                            print(
+                                "Capstone walkthrough already provisioned. "
+                                "Account changes preserved."
+                            )
+                            return
+                        backfill_briefing = True
         app = create_app(config)
         async with app.router.lifespan_context(app):
             clients = {}
             try:
                 for key, _, _ in people:
+                    if backfill_briefing and key != "asha":
+                        continue
                     client = httpx.AsyncClient(
                         transport=httpx.ASGITransport(app=app), base_url="https://seed.local"
                     )
@@ -160,7 +193,7 @@ async def run():
                     response = await clients[actor].request(
                         method, "/api/v1" + path, json=body, headers=headers
                     )
-                    if response.status_code not in (200, 201):
+                    if response.status_code not in (200, 201, 202):
                         error = response.json().get("error", {})
                         raise RuntimeError(
                             f"Seed operation {method} {path}: {response.status_code} "
@@ -181,8 +214,29 @@ async def run():
                             key=key,
                         )
                         manifest[key] = record["id"]
-                        manifest_file.write_text(json.dumps(manifest, indent=2))
+                        save_json(manifest_file, manifest)
                     return record["id"]
+
+                async def seed_current_briefing():
+                    from datetime import date
+                    from zoneinfo import ZoneInfo
+
+                    from seed_capstone_briefing import seed_briefing
+
+                    briefing_file = folder / "capstone-briefing-date.json"
+                    saved = json.loads(briefing_file.read_text()) if briefing_file.exists() else {}
+                    if saved.get("instance_id") != instance_id:
+                        saved = {
+                            "instance_id": instance_id,
+                            "date": now().astimezone(ZoneInfo("Asia/Kolkata")).date().isoformat(),
+                        }
+                        save_json(briefing_file, saved)
+                    await seed_briefing(add, manifest, date.fromisoformat(saved["date"]))
+
+                if backfill_briefing:
+                    await seed_current_briefing()
+                    print("Added current fictional project evidence to the existing capstone.")
+                    return
 
                 if not args.empty:
                     await add(
@@ -465,7 +519,7 @@ async def run():
                         "status_updates",
                         "Portal weekly update — 12 October",
                         project_id=project,
-                        reported_health="Amber",
+                        reported_health="Green" if args.capstone else "Amber",
                         description="Fictional requirements review; examples outstanding.",
                     )
                     await add(
@@ -565,7 +619,7 @@ async def run():
                             "asha", "POST", "/assessment/frameworks", body, key="framework"
                         )
                         manifest[framework_key] = framework["id"]
-                        manifest_file.write_text(json.dumps(manifest, indent=2))
+                        save_json(manifest_file, manifest)
                     if "version" not in manifest:
                         frameworks = await command("asha", "GET", "/assessment/frameworks")
                         fw = next(f for f in frameworks if f["id"] == manifest["framework"])
@@ -578,7 +632,7 @@ async def run():
                             key="publish",
                         )
                         manifest["version"] = version["id"]
-                        manifest_file.write_text(json.dumps(manifest, indent=2))
+                        save_json(manifest_file, manifest)
                     if "assessment" not in manifest:
                         assessment = await command(
                             "asha",
@@ -595,7 +649,13 @@ async def run():
                             key="assessment",
                         )
                         manifest["assessment"] = assessment["id"]
-                        manifest_file.write_text(json.dumps(manifest, indent=2))
+                        save_json(manifest_file, manifest)
+                    if args.capstone:
+                        from seed_capstone_evidence import seed_evidence
+
+                        await seed_evidence(add, command, project)
+                        await seed_current_briefing()
+                        save_json(marker, instance_id)
                 print(
                     f"Verified {len(people)} reserved accounts and {len(manifest)} "
                     f"walkthrough records in {database}. Existing edits preserved."
