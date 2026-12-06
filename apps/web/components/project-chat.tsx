@@ -89,6 +89,7 @@ export function ProjectChat({
   const [check, setCheck] = useState(0);
   const [turns, setTurns] = useState<Exchange[]>([]);
   const [draft, setDraft] = useState("");
+  const [failedQuestion, setFailedQuestion] = useState("");
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const [scopeError, setScopeError] = useState("");
@@ -131,6 +132,7 @@ export function ProjectChat({
     setTurns([]);
     setPending("");
     setDraft("");
+    setFailedQuestion("");
     setError("");
     input.current?.focus();
   }
@@ -141,6 +143,7 @@ export function ProjectChat({
     controller.current = attempt;
     setDraft((current) => (current.trim() === question ? "" : current));
     setPending(question);
+    setFailedQuestion("");
     setError("");
     try {
       const response = await transport("/api/v1/ai/chat", {
@@ -165,7 +168,8 @@ export function ProjectChat({
     } catch (cause) {
       if (attempt.signal.aborted) return;
       setError((cause as Error).message);
-      setDraft((current) => current || question);
+      setFailedQuestion(question);
+      setDraft((current) => (current.trim() ? current : question));
     } finally {
       if (!attempt.signal.aborted) setPending("");
     }
@@ -351,8 +355,8 @@ export function ProjectChat({
             <Button
               type="button"
               variant="secondary"
-              onClick={() => void send(draft.trim())}
-              disabled={!!pending || !draft.trim()}
+              onClick={() => void send(failedQuestion || draft.trim())}
+              disabled={!!pending || !(failedQuestion || draft.trim())}
             >
               Retry message
             </Button>

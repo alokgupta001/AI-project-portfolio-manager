@@ -38,6 +38,7 @@ export function ML({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [pollAttempt, setPollAttempt] = useState(0);
   const selection = useRef(0);
   const admin = account.role === "Admin";
   const api = useCallback(
@@ -132,7 +133,7 @@ export function ML({
       current = false;
       clearTimeout(id);
     };
-  }, [active, api]);
+  }, [active, api, pollAttempt]);
   async function action(work: () => Promise<unknown>) {
     setBusy(true);
     setError("");
@@ -479,11 +480,17 @@ export function ML({
               onClick={() =>
                 void action(async () => {
                   const requested = ++selection.current;
-                  const run = await api<Run>("/runs", "POST", {
-                    dataset_id: dataset,
-                  });
-                  if (requested === selection.current) setActive(run);
-                  setNotice("Baseline queued in the existing worker.");
+                  try {
+                    const run = await api<Run>("/runs", "POST", {
+                      dataset_id: dataset,
+                    });
+                    if (requested === selection.current) setActive(run);
+                    setNotice("Baseline queued in the existing worker.");
+                  } catch (err) {
+                    if (requested === selection.current)
+                      setPollAttempt((n) => n + 1);
+                    throw err;
+                  }
                 })
               }
             >
@@ -510,8 +517,14 @@ export function ML({
                     return;
                   }
                   void action(async () => {
-                    const run = await api<Run>(`/runs/${id}`);
-                    if (requested === selection.current) setActive(run);
+                    try {
+                      const run = await api<Run>(`/runs/${id}`);
+                      if (requested === selection.current) setActive(run);
+                    } catch (err) {
+                      if (requested === selection.current)
+                        setPollAttempt((n) => n + 1);
+                      throw err;
+                    }
                   });
                 }}
               >

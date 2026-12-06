@@ -1,12 +1,17 @@
 import json
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import cast
+from uuid import uuid4
 
 import httpx
 import pytest
+from fastapi import Request
 from ppm_api.config import Settings
-from ppm_api.modules.ai import chat_provider
-from ppm_api.modules.ai.chat import Plan
+from ppm_api.modules.ai import chat, chat_provider
+from ppm_api.modules.ai.chat import Plan, PreviousTurn, Reply
+from ppm_api.modules.ai.chat_reads import Tool
+from ppm_api.modules.ai.chat_schemas import ChatInput
 from ppm_api.modules.ai.contracts import ModelFailure
 
 
@@ -55,3 +60,59 @@ async def test_native_chat_uses_pinned_local_model_and_validates_tool_plan():
         settings.chat_ollama_model_digest = "b" * 64
         with pytest.raises(ModelFailure, match="MODEL_NOT_INSTALLED"):
             await chat_provider.require_model(client, settings)
+
+
+@pytest.mark.asyncio
+async def test_turn_merges_distinct_details_for_shared_evidence_ref(monkeypatch):
+    pid = uuid4()
+
+    @asynccontextmanager
+    async def fake_auth(_request):
+        yield object()
+
+    async def noop(*_args, **_kwargs):
+        return {}
+
+    async def fake_complete(_client, _settings, _model, _system, _prompt, schema):
+        if schema is Plan:
+            return Plan(
+                mode="records",
+                tools=[Tool(name="health"), Tool(name="finance"), Tool(name="overview")],
+                use_previous=False,
+            )
+        return Reply(refs=[1])
+
+    async def fake_mentioned_tasks(self, _project_id, _question):
+        return []
+
+    async def fake_run(self, tool):
+        ref = self.source("projects", pid, pid, "Portal")
+        if tool.name == "finance":
+            return {"money": {"ref": ref, "detail": "Finance detail"}, "summary_ref": ref}
+        return {"project": {"ref": ref, "detail": "Health detail"}}
+
+    async def fake_refresh(self, _source):
+        return {}
+
+    monkeypatch.setattr(chat, "authenticated", fake_auth)
+    monkeypatch.setattr(chat.delivery, "get", noop)
+    monkeypatch.setattr(chat_provider, "complete", fake_complete)
+    monkeypatch.setattr(chat.Reads, "mentioned_tasks", fake_mentioned_tasks)
+    monkeypatch.setattr(chat.Reads, "run", fake_run)
+    monkeypatch.setattr(chat.Reads, "refresh", fake_refresh)
+
+    reply, claims, forecasts = await chat.turn(
+        cast(httpx.AsyncClient, None),
+        cast(Settings, None),
+        "qwen3:4b",
+        ChatInput(project_id=pid, question="How are health and finances?"),
+        cast(Request, None),
+        "How are health and finances?",
+        "Portal",
+        PreviousTurn(questions=[], sources=[]),
+    )
+    assert reply == ""
+    assert forecasts == []
+    assert len(claims) == 1
+    assert claims[0].text == "Health detail\nFinance detail"
+    assert claims[0].text.count("Health detail") == 1
