@@ -10,6 +10,7 @@ export function RecordSelect({
   onChange,
   name,
   required = false,
+  emptyLabel = "None",
   refreshKey = 0,
 }: {
   transport: typeof fetch;
@@ -19,6 +20,7 @@ export function RecordSelect({
   onChange?: (value: string) => void;
   name?: string;
   required?: boolean;
+  emptyLabel?: string;
   refreshKey?: number;
 }) {
   const api = usePilotApi(transport);
@@ -88,7 +90,7 @@ export function RecordSelect({
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
         >
-          <option value="">{required ? "Select…" : "None"}</option>
+          <option value="">{required ? "Select…" : emptyLabel}</option>
           {value && !rows.some((r) => r.id === value) && (
             <option value={value}>Current selection</option>
           )}

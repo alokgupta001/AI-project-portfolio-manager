@@ -54,6 +54,13 @@ reviewable, never silent overwrites. Conflict errors retain the existing
 
 ## History and datasets
 
+The project **ML Forecasts** route at `/projects/{id}/forecasts` uses
+`GET /api/v1/command/projects/{id}/briefing`. Unlike the historical delay
+experiment below, this inference uses the current authorized delivery
+snapshot and the versioned milestone-miss artifact. The project, guide and
+chat share the briefing service and its typed available, insufficient-data and
+unavailable results. [Training and evaluation](../capstone-delay.md).
+
 `GET /api/v1/ml/template?project_id=...&target=...` returns a seeded fixture and
 example dataset specification. `GET/POST /histories`, `POST /histories/{id}/withdraw`,
 `GET/POST /datasets`, `GET /datasets/{id}`, `GET/POST /runs`, `GET /runs/{id}` and
@@ -77,7 +84,9 @@ offsets and finite values. Outcome must follow observation, label availability c
 precede outcome, and outcome must fall inside the declared horizon. Labels must be
 available at train/validation/cutoff boundaries. Rows crossing a horizon boundary are
 excluded; an entity occurring in multiple splits is purged entirely. No temporal or
-entity overlap is allowed. The manifest records exclusions and evidence references. Complete-case selection
+entity overlap is allowed. Observations at or after the exclusive cutoff are
+outside the cohort and cannot change its split membership or exclusions.
+The manifest records exclusions and evidence references. Complete-case selection
 inside a horizon can bias results when delayed/censored outcomes are excluded.
 This is not survival analysis; missing outcomes never become negative labels.
 Historical timing is importer-attested and cannot detect falsely backdated facts.
@@ -97,6 +106,11 @@ No external real dataset is accepted by v1 without separate license/target revie
 The internal seeded fixture is CC0-1.0; its lineage remains synthetic.
 
 ## Evaluation and eligibility
+
+An optional `comparison: "ridge"` on regression runs evaluates the training
+mean and Ridge, selects on validation MAE, and saves the earliest test forecast
+as a held-out example. Dataset lists, dataset details, run lists, run details
+and artifact requests all honor history withdrawal.
 
 Minimum 12 training, 4 validation and 4 test rows; classifiers need both classes in
 each. Missing/out-of-horizon/unavailable outcomes yield reasons, not invented labels.

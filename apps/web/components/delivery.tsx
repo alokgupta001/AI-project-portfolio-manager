@@ -4,6 +4,9 @@ import { usePathname } from "next/navigation";
 import { apiError } from "./api-error";
 import { createApiClient } from "@ppm/contracts";
 import type { components } from "@ppm/contracts/schema";
+import { PortfolioDashboard } from "./portfolio-dashboard";
+import { ProjectBriefing } from "./project-briefing";
+import { Icon } from "./icon";
 import {
   Badge,
   Button,
@@ -699,23 +702,44 @@ export function ChangeDetails({
 export function Delivery({
   account,
   client,
+  transport,
+  guided,
 }: {
   account: Account;
   client: Client;
+  transport: typeof fetch;
+  guided?: { id: string; tab?: Kind };
 }) {
   const path = usePathname();
-  const projectId = path.startsWith("/projects/")
-    ? path.split("/")[2]
-    : undefined;
+  const projectId =
+    guided?.id ||
+    (path.startsWith("/projects/") ? path.split("/")[2] : undefined);
+  const forecastView = !!projectId && path.endsWith("/forecasts");
   const top: Kind = path.startsWith("/portfolios")
     ? "portfolios"
     : path.startsWith("/organization")
       ? "settings"
       : "projects";
-  const [kind, setKind] = useState<Kind>(projectId ? "work_items" : top);
+  const [kind, setKind] = useState<Kind>(
+    guided?.tab || (projectId ? "work_items" : top),
+  );
   useEffect(() => {
     const target = new URLSearchParams(window.location.search).get("kind");
-    if (projectId && ["work_items", "risks"].includes(target || ""))
+    if (
+      projectId &&
+      [
+        "work_items",
+        "risks",
+        "milestones",
+        "baselines",
+        "metric_plans",
+        "blockers",
+        "status_updates",
+        "budget_lines",
+        "expenditures",
+        "allocations",
+      ].includes(target || "")
+    )
       setKind(target as Kind);
   }, [projectId]);
   const [rows, setRows] = useState<DeliveryRecord[]>([]);
@@ -726,8 +750,9 @@ export function Delivery({
   const [settings, setSettings] = useState<DeliveryRecord | null>(null);
   const [q, setQ] = useState("");
   useEffect(() => {
-    const target = new URLSearchParams(window.location.search).get("record");
-    if (!projectId || !target) return;
+    const query = new URLSearchParams(window.location.search);
+    const target = query.get("record");
+    if (!projectId || !target || query.get("kind") !== kind) return;
     let live = true;
     void client
       .GET("/api/v1/delivery/{kind}/{id_}", {
@@ -860,10 +885,11 @@ export function Delivery({
     client,
   ]);
   const canWrite =
-    account.role === "Admin" ||
-    (projectId
-      ? Boolean(summary?.can_edit)
-      : kind === "projects" && account.role === "Project Manager");
+    kind !== "allocations" &&
+    (account.role === "Admin" ||
+      (projectId
+        ? Boolean(summary?.can_edit)
+        : kind === "projects" && account.role === "Project Manager"));
   const tabs: Kind[] = projectId
     ? [
         "work_items",
@@ -876,6 +902,7 @@ export function Delivery({
         "dependencies",
         "budget_lines",
         "expenditures",
+        "allocations",
         "status_updates",
         "baselines",
         "alignments",
@@ -916,6 +943,60 @@ export function Delivery({
       setError(e instanceof Error ? e.message : "History unavailable");
     }
   }
+  if (forecastView && projectId) {
+    const match = summary?.project.id === projectId ? summary : null;
+    return (
+      <>
+        <section className="page-heading">
+          <div>
+            <h1>ML Forecasts</h1>
+            {match && <p className="lead">{match.project.data.name}</p>}
+          </div>
+          <nav aria-label="Project navigation" className="actions">
+            <a className="button secondary" href={`/projects/${projectId}`}>
+              Project overview
+            </a>
+            {match && (
+              <>
+                <a
+                  className="button secondary"
+                  href={`/ai?project=${projectId}`}
+                >
+                  AI Chat
+                </a>
+                <a className="button primary" href={`/present/${projectId}`}>
+                  Present project
+                </a>
+              </>
+            )}
+          </nav>
+        </section>
+        {error ? (
+          <StatePanel
+            title="Project unavailable"
+            kind="error"
+            action={
+              <Button onClick={() => setRefresh((v) => v + 1)}>
+                Retry project
+              </Button>
+            }
+          >
+            {error}
+          </StatePanel>
+        ) : match ? (
+          <ProjectBriefing
+            key={projectId}
+            project={projectId}
+            transport={transport}
+            revision={refresh}
+            section="forecast"
+          />
+        ) : (
+          <Skeleton label="Loading project" />
+        )}
+      </>
+    );
+  }
   return (
     <>
       {kind === "grants" && (
@@ -929,36 +1010,62 @@ export function Delivery({
           </p>
         </section>
       )}
-      <section className="page-heading">
-        <div>
-          <p className="eyebrow">PORTFOLIO & DELIVERY</p>
-          <h1>
-            {projectId
-              ? summary?.project.data.name || "Project workspace"
-              : top === "settings"
-                ? "Organization setup"
-                : labels[top]}
-          </h1>
-          <p className="lead">
-            {projectId
-              ? "Manage delivery, preserve plans and trace every change."
-              : "A shared system of record for goals, portfolios and project delivery."}
-          </p>
-        </div>
-        <div className="actions">
-          <a className="button secondary" href="/projects">
-            Projects
-          </a>
-          <a className="button secondary" href="/portfolios">
-            Portfolios
-          </a>
-          {account.role === "Admin" && (
-            <a className="button secondary" href="/organization">
-              Organization setup
+      {top === "portfolios" ? (
+        <PortfolioDashboard transport={transport} />
+      ) : (
+        <section className="page-heading">
+          <div>
+            <p className="eyebrow">PORTFOLIO & DELIVERY</p>
+            <h1>
+              {projectId
+                ? summary?.project.data.name || "Project workspace"
+                : top === "settings"
+                  ? "Organization setup"
+                  : labels[top]}
+            </h1>
+            <p className="lead">
+              {projectId
+                ? "Manage delivery, preserve plans and trace every change."
+                : "A shared system of record for goals, portfolios and project delivery."}
+            </p>
+          </div>
+          <div className="actions">
+            {summary && !guided && (
+              <>
+                <a
+                  className="button primary"
+                  href={`/present/${summary.project.id}`}
+                >
+                  Present project
+                </a>
+                <a
+                  className="button secondary"
+                  href={`/projects/${summary.project.id}/forecasts`}
+                >
+                  ML Forecasts
+                </a>
+                <a
+                  className="button secondary"
+                  href={`/ai?project=${summary.project.id}`}
+                >
+                  AI Chat
+                </a>
+              </>
+            )}
+            <a className="button secondary" href="/projects">
+              Projects
             </a>
-          )}
-        </div>
-      </section>
+            <a className="button secondary" href="/portfolios">
+              Portfolios
+            </a>
+            {account.role === "Admin" && (
+              <a className="button secondary" href="/organization">
+                Organization setup
+              </a>
+            )}
+          </div>
+        </section>
+      )}
       {error && (
         <p role="alert" className="notice error">
           {error}{" "}
@@ -997,7 +1104,7 @@ export function Delivery({
                   ? summary.project.data.reported_health
                   : "Unknown"
               }
-              detail="Human-reported; computed health not available"
+              detail="Status recorded by the project team"
             />
             <MetricCard
               label="Approved budget"
@@ -1031,10 +1138,19 @@ export function Delivery({
             <div>
               <h2>Project overview</h2>
               <p>{summary.project.data.description || "No description yet."}</p>
+              {summary.project.data.kind === "projects" && (
+                <p>
+                  Committed finish{" "}
+                  {summary.project.data.target_end_date || "unknown"} · Forecast
+                  finish {summary.project.data.forecast_end_date || "unknown"} ·
+                  Actual finish{" "}
+                  {summary.project.data.actual_end_date || "unrecorded"}
+                </p>
+              )}
               <p className="muted">
                 Goal alignment:{" "}
                 {summary.alignment_complete
-                  ? `${summary.alignment_percent}%`
+                  ? `${Number(summary.alignment_percent).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`
                   : "Incomplete — link goals with weights totaling 1"}
                 .{" "}
                 {summary.project.data.archived
@@ -1061,6 +1177,36 @@ export function Delivery({
               </Button>
             </div>
           </section>
+          {!guided && (
+            <ProjectBriefing
+              key={summary.project.id}
+              project={summary.project.id}
+              transport={transport}
+              revision={refresh}
+            />
+          )}
+          <nav
+            className="project-destinations"
+            aria-label="Explore this project"
+          >
+            <a href={`/documents?project=${summary.project.id}`}>
+              <Icon name="documents" />
+              <span>Supporting documents</span>
+              <Icon name="arrow" size={16} />
+            </a>
+            <a href={`/ai?project=${summary.project.id}`}>
+              <Icon name="ai" />
+              <span>Ask about this project</span>
+              <Icon name="arrow" size={16} />
+            </a>
+            {account.role === "Admin" && (
+              <a href={`/ml?project=${summary.project.id}`}>
+                <Icon name="command" />
+                <span>Inspect delay research</span>
+                <Icon name="arrow" size={16} />
+              </a>
+            )}
+          </nav>
         </>
       )}
       <nav className="delivery-tabs" aria-label="Delivery sections">
@@ -1206,6 +1352,10 @@ export function Delivery({
                       "amount",
                       "currency",
                       "due_date",
+                      "critical",
+                      ...(r.data.kind === "allocations"
+                        ? ["hours_per_day", "start_date", "end_date"]
+                        : []),
                       "weight",
                       "access",
                     ]
@@ -1215,6 +1365,16 @@ export function Delivery({
                           `${k.replaceAll("_", " ")}: ${String((r.data as unknown as Record<string, unknown>)[k])}`,
                       )
                       .join(" · ") || `Revision ${r.revision}`}
+                    {r.data.kind === "milestones" && (
+                      <small className="record-description">
+                        Actual finish: {r.data.actual_date || "Not recorded"}
+                      </small>
+                    )}
+                    {r.data.kind === "allocations" && (
+                      <small className="record-description">
+                        End date excluded
+                      </small>
+                    )}
                   </span>
                 ),
               },
@@ -1235,6 +1395,9 @@ export function Delivery({
                       <>
                         <a href={`/projects?portfolio=${r.id}`}>
                           View projects
+                        </a>
+                        <a href={`/command-center?portfolio=${r.id}`}>
+                          Open command center
                         </a>
                         <Button
                           variant="secondary"
@@ -1331,7 +1494,13 @@ export function Delivery({
             <p>No baseline captured.</p>
           ) : (
             summary.baselines.map((b) => (
-              <details key={b.id}>
+              <details
+                key={b.id}
+                open={
+                  new URLSearchParams(window.location.search).get("record") ===
+                    b.id || undefined
+                }
+              >
                 <summary>
                   Version {b.version} · {b.reason}
                 </summary>

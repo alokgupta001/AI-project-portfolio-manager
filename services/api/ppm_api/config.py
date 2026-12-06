@@ -77,6 +77,11 @@ class Settings(BaseSettings):
     ai_local_completion_timeout_seconds: int = Field(default=22, ge=1, le=22)
     ai_guided_cloud_timeout_seconds: int = Field(default=60, ge=1, le=60)
     ai_local_embedding_model: str = ""
+    # Independent, opt-in local assistant. The evidence runtime retains its own policy.
+    chat_ollama_enabled: bool = False
+    chat_ollama_base_url: str | None = None
+    chat_ollama_model: str | None = None
+    chat_ollama_model_digest: str = Field(default="", pattern=r"^(?:[a-f0-9]{64})?$")
 
     @model_validator(mode="after")
     def validate_mail(self) -> "Settings":

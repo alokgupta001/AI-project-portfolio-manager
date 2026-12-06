@@ -45,6 +45,46 @@ Default ports are web 3000, API 8000, PostgreSQL 15432 and Redis 16379. Change t
 
 Bootstrap creates random local database credentials and preserves an existing `.env`. Never copy generated values into documentation. `.env.example` is a field reference with placeholders. Do not replace the generated passwords while keeping an initialized database volume; changing environment strings does not automatically rotate existing database users.
 
+## Project forecasts, presentation and AI Chat
+
+On [port 3000](http://localhost:3000), open a project to find **ML Forecasts**,
+**AI Chat** and **Present project**. Forecasts and the guide use the main
+workspace's project records. The guide starts at step one and keeps the
+selected project through all nine steps.
+
+For local model replies in AI Chat, prepare the `enterprise-ppm_local_chat_models`
+Docker volume with the Ollama model, then set these values in the ignored
+`.env`. Use the SHA-256 of that model's installed manifest for the digest.
+
+```dotenv
+PPM_CHAT_OLLAMA_ENABLED=true
+PPM_CHAT_OLLAMA_MODEL=qwen3:1.7b
+PPM_CHAT_OLLAMA_MODEL_DIGEST=<installed manifest SHA-256>
+```
+
+Start the profile with `docker compose --profile local-chat up --build -d --wait`.
+Include the same overlays already used by an existing installation. This
+profile runs Ollama on a private, internal Docker network. **Offline records
+lookup** is available when the local model is disabled or unavailable.
+
+To prepare weights on a fresh machine, use a temporary Ollama container with
+network access and the same named model volume. Stop and remove that
+container after downloading the model. The volume retains the weights.
+
+```powershell
+docker run -d --name ppm-model-setup -e OLLAMA_NO_CLOUD=1 -v enterprise-ppm_local_chat_models:/root/.ollama ollama/ollama:0.13.5
+docker exec ppm-model-setup ollama pull qwen3:1.7b
+docker exec ppm-model-setup sha256sum /root/.ollama/models/manifests/registry.ollama.ai/library/qwen3/1.7b
+docker stop ppm-model-setup
+docker rm ppm-model-setup
+```
+
+The main Compose file defaults to schema `0020_guided_cloud_timeout`, the
+deployed local revision. For upgrades on an established stack, build and
+replace the application containers while retaining its existing database and
+object storage. Use `PPM_LOCAL_SCHEMA_TARGET` only when applying an approved
+schema target.
+
 ## Service responsibilities
 
 | Service | Behavior |

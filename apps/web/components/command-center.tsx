@@ -32,7 +32,9 @@ export function CommandCenter({
   const [end, setEnd] = useState(
     new Date(Date.now() + 28 * 86400000).toISOString().slice(0, 10),
   );
-  const [portfolio, setPortfolio] = useState("");
+  const [portfolio, setPortfolio] = useState(
+    () => new URLSearchParams(window.location.search).get("portfolio") || "",
+  );
   const [dashboard, setDashboard] = useState<Dashboard>("Executive");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [portfolios, setPortfolios] = useState<Row[]>([]);
@@ -752,7 +754,7 @@ export function CommandCenter({
         onClose={() => setEvidence(null)}
       >
         {evidence && (
-          <>
+          <div role="region" aria-label="Source facts" tabIndex={0}>
             <p>
               {number(evidence.value)} {evidence.unit} · {evidence.period}
             </p>
@@ -776,7 +778,7 @@ export function CommandCenter({
                 </li>
               ))}
             </ul>
-          </>
+          </div>
         )}
       </Modal>
       <Modal

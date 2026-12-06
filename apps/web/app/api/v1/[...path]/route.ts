@@ -31,41 +31,33 @@ async function proxy(
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  let body: string | undefined;
-  if (
-    !["GET", "HEAD"].includes(request.method) &&
-    ["integrations", "ml"].includes(path[0])
-  ) {
+  let body: Blob | string | undefined;
+  const upload =
+    request.method === "POST" && path.length === 1 && path[0] === "documents";
+  const hasBody = !["GET", "HEAD"].includes(request.method);
+  if (hasBody && (upload || ["integrations", "ml"].includes(path[0]))) {
+    const limit = upload ? 11_200_000 : 650_000;
+    if (Number(request.headers.get("content-length")) > limit)
+      return new Response(null, { status: 413 });
     const reader = request.body?.getReader();
-    const decoder = new TextDecoder();
+    const chunks: ArrayBuffer[] = [];
     let size = 0;
-    body = "";
     if (reader) {
       while (true) {
         const next = await reader.read();
         if (next.done) break;
         size += next.value.byteLength;
-        if (size > 650000) {
+        if (size > limit) {
           await reader.cancel();
           return new Response(null, { status: 413 });
         }
-        body += decoder.decode(next.value, { stream: true });
+        chunks.push(Uint8Array.from(next.value).buffer);
       }
-      body += decoder.decode();
+      body = new Blob(chunks);
     }
-  } else {
-    body = ["GET", "HEAD"].includes(request.method)
-      ? undefined
-      : await request.text();
-    if (
-      body &&
-      body.length >
-        (path[0] === "assessment"
-          ? 2097152
-          : path[0] === "integrations"
-            ? 650000
-            : 16384)
-    )
+  } else if (hasBody) {
+    body = await request.text();
+    if (body.length > (path[0] === "assessment" ? 2_097_152 : 16_384))
       return new Response(null, { status: 413 });
   }
   try {
@@ -80,7 +72,12 @@ async function proxy(
         signal:
           path.at(-1) === "events"
             ? request.signal
-            : AbortSignal.timeout(15000),
+            : AbortSignal.any([
+                request.signal,
+                AbortSignal.timeout(
+                  path.join("/") === "ai/chat" ? 135_000 : 15_000,
+                ),
+              ]),
       },
     );
     const output = new Headers({
@@ -91,6 +88,7 @@ async function proxy(
       "x-request-id",
       "retry-after",
       "content-disposition",
+      "content-security-policy",
       "x-content-type-options",
     ]) {
       const value = result.headers.get(name);
@@ -98,15 +96,10 @@ async function proxy(
     }
     for (const value of result.headers.getSetCookie())
       output.append("Set-Cookie", value);
-    return new Response(
-      result.headers.get("content-type")?.includes("text/event-stream")
-        ? result.body
-        : await result.text(),
-      {
-        status: result.status,
-        headers: output,
-      },
-    );
+    return new Response(result.body, {
+      status: result.status,
+      headers: output,
+    });
   } catch {
     return Response.json(
       { error: { message: "API unavailable. Try again shortly." } },

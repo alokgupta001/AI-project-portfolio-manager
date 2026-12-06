@@ -25,6 +25,40 @@ class AIRunInput(HybridSelection):
     assessment_id: UUID | None = None
 
 
+class ProjectQuestion(Strict):
+    project_id: UUID
+    question: str = Field(min_length=1, max_length=160)
+    work_item_id: UUID | None = None
+
+
+class ProjectSource(Strict):
+    kind: Literal[
+        "projects",
+        "milestones",
+        "baselines",
+        "metric_plans",
+        "work_items",
+        "blockers",
+        "status_updates",
+    ]
+    id: UUID
+    name: str
+
+
+class ProjectClaim(Strict):
+    text: str
+    sources: list[ProjectSource] = Field(min_length=1)
+
+
+class ProjectAnswer(Strict):
+    mode: Literal["deterministic"] = "deterministic"
+    status: Literal["supported", "unsupported"]
+    project_id: UUID
+    project_name: str
+    claims: list[ProjectClaim]
+    work_item_id: UUID | None = None
+
+
 class AIExcerpt(Strict):
     chunk_id: UUID
     quote: str = Field(min_length=1, max_length=1200)

@@ -1,0 +1,43 @@
+# Applied after the test and document overlays by scripts/capstone.py.
+name: enterprise-ppm-capstone
+x-capstone-backend: &capstone-backend
+  image: enterprise-ppm-capstone-backend:local
+  env_file: !reset []
+services:
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  migrate:
+    <<: *capstone-backend
+    environment:
+      PPM_APP_ENV: test
+      PPM_DATABASE_URL: postgresql+asyncpg://ppm_app:${PPM_APP_PASSWORD}@postgres:5432/ppm_test
+      PPM_REDIS_URL: redis://redis:6379/1
+      PPM_CAPSTONE: "1"
+  api:
+    <<: *capstone-backend
+    environment:
+      PPM_AI_OLLAMA_ENABLED: "false"
+      PPM_AI_CLOUD_ENABLED: "false"
+    ports: !reset []
+  worker:
+    <<: *capstone-backend
+    environment:
+      PPM_AI_OLLAMA_ENABLED: "false"
+      PPM_AI_CLOUD_ENABLED: "false"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    healthcheck:
+      test: [CMD-SHELL, 'celery -A ppm_worker.app:celery_app inspect --timeout 3 --destination "foundation@$${HOSTNAME}" ping']
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 10s
+  dispatcher:
+    <<: *capstone-backend
+  web:
+    environment:
+      PPM_CAPSTONE: "1"
+    ports: !override ["127.0.0.1:3107:3000"]

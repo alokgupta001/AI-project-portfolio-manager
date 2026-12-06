@@ -1,0 +1,67 @@
+# Cached rehearsal of the same capstone volumes. Stop the normal capstone project first.
+services:
+  api:
+    environment:
+      PPM_CHAT_OLLAMA_ENABLED: ${PPM_CAPSTONE_CHAT_ENABLED:-false}
+      PPM_CHAT_OLLAMA_MODEL_DIGEST: ${PPM_CAPSTONE_CHAT_DIGEST:-}
+      PPM_CHAT_OLLAMA_BASE_URL: "http://ollama:11434"
+      PPM_CHAT_OLLAMA_MODEL: ${PPM_CAPSTONE_CHAT_MODEL:-qwen3:4b}
+  ollama:
+    profiles: [chat]
+    image: ollama/ollama:0.13.5@sha256:2c9595c555fd70a28363489ac03bd5bf9e7c5bdf2890373c3a830ffd7252ce6d
+    pull_policy: never
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - chat_models:/root/.ollama
+  web:
+    image: enterprise-ppm-capstone-web:latest
+    ports: !reset []
+  loopback:
+    image: enterprise-ppm-capstone-web:latest
+    user: node
+    command:
+      - node
+      - -e
+      - |
+        const http = require("node:http");
+        http.createServer((from, to) => {
+          const forward = http.request({
+            hostname: "web", port: 3000, method: from.method,
+            path: from.url, headers: from.headers,
+          }, (response) => {
+            to.writeHead(response.statusCode, response.rawHeaders);
+            response.pipe(to);
+          });
+          forward.on("error", () => { to.writeHead(502); to.end("Capstone web unavailable"); });
+          from.on("aborted", () => forward.destroy());
+          from.pipe(forward);
+        }).listen(3000, "0.0.0.0");
+    depends_on:
+      web: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:3107:3000"
+    networks:
+      - default
+      - edge
+networks:
+  default:
+    internal: true
+  edge:
+volumes:
+  chat_models:
+    name: enterprise-ppm-capstone_chat_models
+  postgres_data:
+    external: true
+    name: enterprise-ppm-capstone_postgres_data
+  redis_data:
+    external: true
+    name: enterprise-ppm-capstone_redis_data
+  objects:
+    external: true
+    name: enterprise-ppm-capstone_objects
+  document_signatures:
+    external: true
+    name: enterprise-ppm-capstone_document_signatures

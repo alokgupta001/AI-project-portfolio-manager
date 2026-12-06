@@ -28,9 +28,11 @@ const categories = [
 export function Documents({
   account,
   transport,
+  scopedProject,
 }: {
   account: S["AccountView"];
   transport: typeof fetch;
+  scopedProject?: string;
 }) {
   const [items, setItems] = useState<Doc[]>([]);
   const [selected, setSelected] = useState<Doc | null>(null);
@@ -41,6 +43,10 @@ export function Documents({
   const [references, setReferences] = useState<S["EvidenceReference"][]>([]);
   const [attachment, setAttachment] = useState("");
   const [focusChunk, setFocusChunk] = useState("");
+  const [linked, setLinked] = useState<{
+    title: string;
+    chunk: S["ChunkView"];
+  }>();
   const [orphans, setOrphans] = useState<string[] | null>(null);
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
@@ -50,7 +56,13 @@ export function Documents({
   const [page, setPage] = useState(0);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<(typeof categories)[number]>("SRS");
-  const [project, setProject] = useState("");
+  const [projectFilter] = useState(
+    () =>
+      scopedProject ||
+      new URLSearchParams(window.location.search).get("project") ||
+      "",
+  );
+  const [project, setProject] = useState(projectFilter);
   const [newVersion, setNewVersion] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
@@ -92,13 +104,38 @@ export function Documents({
   const refresh = useCallback(async () => {
     const current = ++generation.current;
     const result = await api<S["DocumentPage"]>(
-      `?${new URLSearchParams({ q, offset: String(offset), limit: "25", deleted: String(deleted) })}`,
+      `?${new URLSearchParams({ q, offset: String(offset), limit: "25", deleted: String(deleted), ...(projectFilter && { project_id: projectFilter }) })}`,
     );
     if (current === generation.current) {
       setItems(result.items);
       setTotal(result.total);
     }
-  }, [api, q, offset, deleted]);
+  }, [api, q, offset, deleted, projectFilter]);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const chunkId = params.get("citation");
+    const documentId = params.get("document");
+    if (scopedProject || !chunkId || !documentId) return;
+    let current = true;
+    void Promise.all([
+      api<S["ChunkView"]>(`/citations/${chunkId}`),
+      api<Doc>(`/${documentId}`),
+    ])
+      .then(([chunk, source]) => {
+        if (
+          source.project_id !== projectFilter ||
+          !source.versions.some((v) => v.id === chunk.version_id)
+        )
+          throw new Error("This citation does not match the selected source.");
+        if (current) setLinked({ title: source.title, chunk });
+      })
+      .catch((e: Error) => {
+        if (current) setError(e.message);
+      });
+    return () => {
+      current = false;
+    };
+  }, [api, projectFilter, scopedProject]);
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -248,6 +285,14 @@ export function Documents({
       {notice && <p role="status">{notice}</p>}
       <section className="panel stack">
         <h2>Find sources</h2>
+        {projectFilter && (
+          <div className="actions">
+            <span>Showing sources for this project.</span>
+            <a className="button secondary" href="/documents">
+              View all permitted sources
+            </a>
+          </div>
+        )}
         <Field label="Filter document titles">
           <input
             value={q}
@@ -456,7 +501,7 @@ export function Documents({
             e.preventDefault();
             void perform(async () => {
               const result = await api<S["Retrieval"]>(
-                `/search?q=${encodeURIComponent(term)}`,
+                `/search?${new URLSearchParams({ q: term, ...(projectFilter && { project_id: projectFilter }) })}`,
               );
               setHits(result.items);
               setNotice(
@@ -511,6 +556,13 @@ export function Documents({
           </article>
         ))}
       </section>
+      {linked && (
+        <section className="panel stack" aria-label="Cited source location">
+          <h2>{linked.title}</h2>
+          <p>{linked.chunk.location}</p>
+          <p className="chat-answer">{linked.chunk.text}</p>
+        </section>
+      )}
       {selected && (
         <section className="panel stack">
           <h2>{selected.title}</h2>

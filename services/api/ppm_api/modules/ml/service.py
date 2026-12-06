@@ -220,12 +220,15 @@ async def withdraw(id_: UUID, request: Request, p: Principal) -> dict:
 
 async def dataset_list(p: Principal) -> list[dict]:
     admin(p)
+    query = (
+        sa.select(datasets)
+        .join(histories, datasets.c.history_id == histories.c.id)
+        .where(~histories.c.withdrawn)
+    )
     return [
         dict(r)
         for r in (
-            await p.conn.execute(
-                sa.select(datasets).order_by(datasets.c.created_at.desc()).limit(100)
-            )
+            await p.conn.execute(query.order_by(datasets.c.created_at.desc()).limit(100))
         ).mappings()
     ]
 
@@ -299,10 +302,16 @@ async def train(body: RunInput, request: Request, p: Principal) -> dict:
 
     await admin_write(p, request)
     dataset = await active_dataset(p, body.dataset_id)
+    if body.comparison == "ridge" and dataset["manifest"]["target"] not in ("delay", "overrun"):
+        delivery.fail(422, "Ridge comparison requires a regression dataset")
     id_ = request_id(p, request, "baseline")
     old = (await p.conn.execute(sa.select(runs).where(runs.c.id == id_))).mappings().first()
     if old:
-        if old["dataset_id"] != body.dataset_id:
+        config = await p.conn.scalar(sa.select(jobs.c.config).where(jobs.c.ml_run_id == id_))
+        if (
+            old["dataset_id"] != body.dataset_id
+            or (config or {}).get("comparison") != body.comparison
+        ):
             delivery.fail(409, "Idempotency key has different input")
         return dict(old)
     pending = await p.conn.scalar(
@@ -335,7 +344,7 @@ async def train(body: RunInput, request: Request, p: Principal) -> dict:
         session_id=p.session["id"],
         key=f"ml:{id_}",
         request_hash=fingerprint(str(body.dataset_id)),
-        config={},
+        config={"comparison": body.comparison} if body.comparison else {},
         input={},
         status="queued",
         attempt=0,
@@ -417,7 +426,11 @@ async def ml_worker(engine: Any, id_: UUID, oid: UUID, uid: UUID) -> bool:
             await stage(conn, job, "training_baseline")
             dataset = await active_dataset(p, run["dataset_id"])
             card, output = await asyncio.to_thread(
-                evaluate, dataset["manifest"], dataset["records"], dataset["digest"]
+                evaluate,
+                dataset["manifest"],
+                dataset["records"],
+                dataset["digest"],
+                job["config"].get("comparison"),
             )
             previous = (
                 await conn.execute(
@@ -426,6 +439,7 @@ async def ml_worker(engine: Any, id_: UUID, oid: UUID, uid: UUID) -> bool:
                         runs.c.dataset_id == run["dataset_id"],
                         runs.c.id != run["id"],
                         runs.c.status == "succeeded",
+                        runs.c.card["config_hash"].as_string() == card.get("config_hash"),
                     )
                     .order_by(runs.c.created_at.desc())
                     .limit(1)

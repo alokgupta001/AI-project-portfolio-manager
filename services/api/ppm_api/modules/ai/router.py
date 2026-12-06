@@ -5,7 +5,9 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
+from ppm_api.modules.ai import chat, project_questions
 from ppm_api.modules.ai import service as _operations
+from ppm_api.modules.ai.chat_schemas import ChatAnswer, ChatInput, ChatStatus
 from ppm_api.modules.ai.schemas import (
     AIBudgetInput,
     AIDiagnostics,
@@ -14,11 +16,29 @@ from ppm_api.modules.ai.schemas import (
     AIProviderStatus,
     AIRunInput,
     AIRunView,
+    ProjectAnswer,
+    ProjectQuestion,
 )
 from ppm_api.modules.identity.service import Auth
 from ppm_api.modules.integrations.schemas import StageView
 
 router = APIRouter(prefix="/api/v1/ai", tags=["AI runtime"])
+
+
+@router.get("/chat/status", response_model=ChatStatus)
+async def chat_status(request: Request, p: Auth) -> dict:
+    return await chat.status(request)
+
+
+@router.post("/chat", response_model=ChatAnswer)
+async def chat_answer(body: ChatInput, request: Request) -> ChatAnswer:
+    return await chat.answer(body, request)
+
+
+@router.post("/project-answer", response_model=ProjectAnswer)
+async def project_answer(body: ProjectQuestion, request: Request, p: Auth) -> ProjectAnswer:
+    """Answer a bounded project question using current authorized records."""
+    return await project_questions.answer(body, request, p)
 
 
 @router.get("/status", response_model=AIProviderStatus)
