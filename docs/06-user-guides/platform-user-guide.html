@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise PPM — Interactive User Guide &amp; Glossary</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8f7f4;
+      --content: #f1efe9;
+      --card: #ffffff;
+      --border: #dcd7cc;
+      --card-border: #e6e2d8;
+      --foreground: #1b1d21;
+      --muted-foreground: #5b616e;
+      --code-foreground: #1f2937;
+      --primary: #b45309;
+      --primary-foreground: #ffffff;
+      --link: #0369a1;
+      --chart-1: #2563eb;
+      --chart-2: #b45309;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #121417;
+        --content: #1a1d22;
+        --card: #1f2329;
+        --border: #303640;
+        --card-border: #2a2f38;
+        --foreground: #f1f3f5;
+        --muted-foreground: #a0a7b4;
+        --code-foreground: #e5e7eb;
+        --primary: #f59e0b;
+        --primary-foreground: #111315;
+        --link: #38bdf8;
+        --chart-1: #60a5fa;
+        --chart-2: #fbbf24;
+      }
+    }
+    .kw-term {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      margin: 0 1px;
+      border-radius: 5px;
+      border-bottom: 1.5px dashed var(--primary);
+      background: color-mix(in srgb, var(--primary) 10%, transparent);
+      color: var(--foreground);
+      font-weight: 600;
+      font-size: 0.92em;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
+      vertical-align: baseline;
+      text-align: left;
+    }
+    .kw-term:hover,
+    .kw-term:focus-visible {
+      background: color-mix(in srgb, var(--primary) 22%, transparent);
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+    }
+    .kw-pm {
+      border-bottom-color: var(--chart-2);
+      background: color-mix(in srgb, var(--chart-2) 12%, transparent);
+    }
+    .kw-pm:hover,
+    .kw-pm:focus-visible {
+      background: color-mix(in srgb, var(--chart-2) 24%, transparent);
+      outline-color: var(--chart-2);
+    }
+    .kw-se {
+      border-bottom-color: var(--chart-1);
+      background: color-mix(in srgb, var(--chart-1) 12%, transparent);
+    }
+    .kw-se:hover,
+    .kw-se:focus-visible {
+      background: color-mix(in srgb, var(--chart-1) 24%, transparent);
+      outline-color: var(--chart-1);
+    }
+    .tooltip-card {
+      position: fixed;
+      z-index: 60;
+      max-width: 340px;
+      pointer-events: none;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+    }
+    pre.sample-code {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-6 space-y-3">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Enterprise PPM Intelligence Platform · Plain-English Guide
+          </p>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">
+            How Every Tab Works, Connects &amp; Solves Real PMO Problems
+          </h1>
+          <p class="text-sm text-[var(--muted-foreground)] max-w-3xl">
+            A complete guide you can use yourself or walk through with any stakeholder.
+            <strong>Hover</strong> over any highlighted keyword to preview its meaning, or
+            <strong>click</strong> it to open the full explanation (What it means · Why it exists · What it does here).
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--card-border)] bg-[var(--content)]">
+            <span class="w-2 h-2 rounded-full bg-[var(--chart-2)]"></span>
+            Project Management Term
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--card-border)] bg-[var(--content)]">
+            <span class="w-2 h-2 rounded-full bg-[var(--chart-1)]"></span>
+            Software Engineering Term
+          </span>
+        </div>
+      </div>
+
+      <!-- Primary View Switcher -->
+      <nav aria-label="Guide sections" class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pt-2 border-t border-[var(--card-border)] text-xs font-semibold">
+        <button data-view="overview" class="view-btn px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">
+          1. Big Picture &amp; Connections
+        </button>
+        <button data-view="workflows" class="view-btn px-3 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)]">
+          2. Step-by-Step Task Workflows
+        </button>
+        <button data-view="tabs" class="view-btn px-3 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)]">
+          3. Every Tab + Example Data
+        </button>
+        <button data-view="glossary" class="view-btn px-3 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)]">
+          4. Keyword Dictionary (A–Z)
+        </button>
+      </nav>
+    </header>
+
+    <!-- VIEW 1: BIG PICTURE & CONNECTIONS -->
+    <section id="view-overview" class="view-panel space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-2">
+          <h2 class="text-base font-bold">What Problem Does This Platform Solve?</h2>
+          <p class="text-sm text-[var(--muted-foreground)] leading-relaxed">
+            In many companies, project status lives in scattered spreadsheets, someone says a project is "Green" even though tasks are late, budgets are overspent, or staff are double-booked, and AI tools invent answers without proof.
+          </p>
+          <p class="text-sm leading-relaxed">
+            <strong>Enterprise PPM solves this by tying every claim to verified evidence:</strong>
+            it computes project health mathematically from real tasks, budgets, and staff schedules, checks uploaded documents and maturity reviews, isolates every company's data using <span data-kw="rls"></span>, and keeps all AI features strictly read-only and source-cited.
+          </p>
+        </article>
+
+        <article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-2">
+          <h2 class="text-base font-bold">The 3 Core Pillars (How Tabs Group Together)</h2>
+          <ul class="text-sm space-y-2">
+            <li>
+              <strong>1. Plan &amp; Deliver:</strong> Set up <span data-kw="portfolio"></span> groups, run <span data-kw="project"></span> schedules, balance people in <span data-kw="allocation"></span>, run formal <span data-kw="assessment"></span> reviews, and monitor <span data-kw="computed-health"></span> in Command Center.
+            </li>
+            <li>
+              <strong>2. Evidence &amp; Intelligence:</strong> Upload scanned PDFs/CSVs to Document Library, import external work via Integrations, ask questions in AI Chat, review read-only Specialist Agents, and train/audit offline ML models safely.
+            </li>
+            <li>
+              <strong>3. Workspace &amp; Security:</strong> Configure organization defaults, invite team members, assign explicit <span data-kw="grant"></span> permissions, and manage your session security.
+            </li>
+          </ul>
+        </article>
+      </div>
+
+      <!-- Visual Data Flow Map -->
+      <article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold">How Everything Connects (End-to-End Flow)</h2>
+          <span class="text-xs text-[var(--muted-foreground)]">Click any step below to jump to that tab's full guide</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <button onclick="openTab('organization')" class="text-left p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] space-y-1">
+            <div class="font-bold text-[var(--primary)]">Step 1 · Setup &amp; Access</div>
+            <div class="font-semibold">Organization, Account &amp; Members</div>
+            <p class="text-[var(--muted-foreground)]">Creates tenant, timezone, currency, members, and explicit project/portfolio grants.</p>
+          </button>
+          <button onclick="openTab('portfolios')" class="text-left p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] space-y-1">
+            <div class="font-bold text-[var(--primary)]">Step 2 · Structure &amp; Delivery</div>
+            <div class="font-semibold">Portfolios &amp; Projects</div>
+            <p class="text-[var(--muted-foreground)]">Holds work items, milestones, blockers, budgets, spend, baselines, and metric plans.</p>
+          </button>
+          <button onclick="openTab('resources')" class="text-left p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] space-y-1">
+            <div class="font-bold text-[var(--primary)]">Step 3 · Staffing &amp; Evidence</div>
+            <div class="font-semibold">Resources, Docs &amp; Integrations</div>
+            <p class="text-[var(--muted-foreground)]">Adds working calendars, allocations, virus-scanned PDFs/DOCX, and CSV imports.</p>
+          </button>
+          <button onclick="openTab('command-center')" class="text-left p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] space-y-1">
+            <div class="font-bold text-[var(--primary)]">Step 4 · Intelligence &amp; Control</div>
+            <div class="font-semibold">Assessments, Command, AI &amp; ML</div>
+            <p class="text-[var(--muted-foreground)]">Computes health, highlights discrepancies, answers cited questions, and evaluates ML readiness.</p>
+          </button>
+        </div>
+
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-xs space-y-1.5">
+          <div class="font-bold">Why Roles &amp; Grants Matter Everywhere</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            There are three roles: <strong>Admin</strong> (organization setup, member invites, grants, AI/ML controls), <strong>Project Manager</strong> (delivery, staffing, and assessments on explicitly granted projects/portfolios), and <strong>Viewer</strong> (read-only access on granted projects). Simply creating or owning a record never bypasses <span data-kw="grant"></span> checks or <span data-kw="rls"></span>.
+          </p>
+        </div>
+      </article>
+    </section>
+
+    <!-- VIEW 2: STEP-BY-STEP TASK WORKFLOWS -->
+    <section id="view-workflows" class="view-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-2">
+        <h2 class="text-base font-bold">How Real Tasks Flow Across Tabs</h2>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Because each tab owns one part of the truth, completing a real business task connects 3 to 5 tabs in sequence. Here are the three most common workflows.
+        </p>
+      </div>
+
+      <!-- Workflow A -->
+      <article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold">Workflow A: Launch a New Project, Track Money &amp; Catch Health Discrepancies</h3>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)]">Admin + Project Manager</span>
+        </div>
+        <ol class="space-y-2 text-sm list-decimal list-inside">
+          <li><strong>Organization setup (Admin):</strong> Confirm operating settings (timezone e.g. <code>Asia/Kolkata</code>, currency e.g. <code>INR</code>) and metric thresholds (<code>amber = 30</code>, <code>red = 60</code>).</li>
+          <li><strong>Account &amp; access (Admin):</strong> Invite or verify your PM, then create a <span data-kw="grant"></span> giving the PM <code>manage</code> access on the target portfolio.</li>
+          <li><strong>Portfolios → Projects:</strong> Create a <span data-kw="portfolio"></span> (e.g. <em>Digital Banking</em>), then create a <span data-kw="project"></span> inside it with start/finish dates and currency.</li>
+          <li><strong>Inside Project Details:</strong> Add <span data-kw="milestone"></span> dates (mark key ones <em>Critical</em>), <span data-kw="work-item"></span> tasks, <span data-kw="budget-line"></span> entries, <span data-kw="expenditure"></span> records, and freeze a <span data-kw="baseline"></span>.</li>
+          <li><strong>Command Center &amp; Workspace Overview:</strong> Open Command Center. If the PM reports <em>Green</em> in Status Updates while milestones slip or spend exceeds budget, the platform computes <em>Red</em> or <em>Amber</em> and flags a <strong>Discrepancy</strong> with exact clickable source evidence.</li>
+          <li><strong>Project Forecasts &amp; Present Project:</strong> Open <em>ML Forecasts</em> to check the milestone miss probability, or <em>Present project</em> for a slide-by-slide executive briefing.</li>
+        </ol>
+      </article>
+
+      <!-- Workflow B -->
+      <article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold">Workflow B: Staff People, Attach Document Evidence &amp; Run a Maturity Review</h3>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)]">Admin + PM + Independent Reviewer</span>
+        </div>
+        <ol class="space-y-2 text-sm list-decimal list-inside">
+          <li><strong>Resource planning:</strong> Create a <span data-kw="calendar"></span> (8 hrs Mon–Fri), create a <em>Resource profile</em> (workforce person), link dated <em>Availability</em>, add any <em>Approved time off</em>, and add project <span data-kw="allocation"></span> hours/day. Check for over-allocation warnings.</li>
+          <li><strong>Document library:</strong> Upload a charter or review PDF (up to 8 MiB). Wait for the <span data-kw="celery"></span> worker and <span data-kw="clamav"></span> virus scan to move status from <code>queued</code> → <code>ready</code>, then copy a verified <span data-kw="citation"></span> link.</li>
+          <li><strong>Maturity assessments:</strong> Admin publishes a <span data-kw="framework"></span> version and assigns a PM as <em>Respondent</em> and a <strong>different</strong> PM/Admin as <em>Independent Reviewer</em> (enforcing <span data-kw="sod"></span>).</li>
+          <li><strong>Assess &amp; Review:</strong> Respondent fills answers, links document evidence, and submits. Reviewer inspects evidence, records any score adjustments with mandatory reasons, and completes the assessment.</li>
+          <li><strong>Agents &amp; recommendations (optional):</strong> Run a read-only <span data-kw="specialist-agent"></span> analysis on the project/assessment and accept or reject suggestions individually—nothing auto-writes to your project.</li>
+        </ol>
+      </article>
+
+      <!-- Workflow C -->
+      <article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold">Workflow C: Import External Tasks, Ask AI Chat &amp; Audit ML Baselines</h3>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)]">Admin / Data Operator</span>
+        </div>
+        <ol class="space-y-2 text-sm list-decimal list-inside">
+          <li><strong>Integrations &amp; jobs:</strong> Paste or upload CSV rows, map columns (<code>external_id</code>, <code>name</code>, <code>source_updated_at</code>, <code>status</code>), run <em>Preview</em>, then run the durable sync job via the background worker.</li>
+          <li><strong>AI Chat:</strong> Select a project (or Workspace), ask a question like <em>"Which open tasks are overdue and what is the approved budget?"</em>. The local model chooses read-only tools and displays answers strictly backed by live record links.</li>
+          <li><strong>History &amp; baselines (/ml):</strong> Import dated project history JSON (or load the built-in synthetic sample), freeze an <span data-kw="as-of-dataset"></span> with train/validation/cutoff dates, and run the deterministic CPU baseline (<span data-kw="ridge"></span> &amp; <span data-kw="random-forest"></span>).</li>
+          <li><strong>Model registry (/ml/registry, Sprint 13 branch):</strong> Inspect registered model <span data-kw="sha256"></span> evidence digests, check eligibility blockers (models stay <code>models_disabled</code> until qualified), and log actual outcomes in <span data-kw="ground-truth"></span> for <span data-kw="drift"></span> monitoring.</li>
+        </ol>
+      </article>
+    </section>
+
+    <!-- VIEW 3: EVERY TAB + EXAMPLE DATA -->
+    <section id="view-tabs" class="view-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold">Choose a Tab to Inspect</h2>
+          <input id="tab-filter" type="search" placeholder="Filter tabs (e.g. budget, chat, registry)…" class="px-2.5 py-1 text-xs rounded-md bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)] w-full sm:w-64" />
+        </div>
+        <div id="tab-pills" class="flex flex-wrap gap-1.5 text-xs"></div>
+      </div>
+
+      <div id="tab-detail" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-6 space-y-4"></div>
+    </section>
+
+    <!-- VIEW 4: SEPARATE KEYWORD GLOSSARY -->
+    <section id="view-glossary" class="view-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">Separate Keyword Dictionary (Project Management &amp; Software Engineering)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Every technical or PMO term used across the app, explained in simple English with why it matters and what it does.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select id="glossary-cat" class="px-2.5 py-1.5 rounded-md bg-[var(--content)] border border-[var(--card-border)]">
+              <option value="all">All Categories</option>
+              <option value="pm">Project Management Terms</option>
+              <option value="se">Software Engineering Terms</option>
+            </select>
+            <input id="glossary-search" type="search" placeholder="Search keyword…" class="px-2.5 py-1.5 rounded-md bg-[var(--content)] border border-[var(--card-border)] w-48" />
+          </div>
+        </div>
+      </div>
+      <div id="glossary-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- Pinned Clicked Keyword Panel -->
+    <aside id="pinned-kw" class="hidden fixed bottom-3 right-3 left-3 sm:left-auto sm:w-96 z-50 bg-[var(--card)] border-2 border-[var(--primary)] rounded-xl p-4 shadow-xl space-y-2">
+      <div class="flex items-start justify-between gap-2">
+        <div class="space-y-0.5">
+          <span id="pinned-cat" class="text-xs font-bold uppercase tracking-wider"></span>
+          <h3 id="pinned-title" class="text-base font-bold"></h3>
+        </div>
+        <button id="pinned-close" class="text-xs px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)]">Close ✕</button>
+      </div>
+      <div class="text-xs space-y-2 leading-relaxed">
+        <p><strong>What it means:</strong> <span id="pinned-meaning"></span></p>
+        <p><strong>Why we use it:</strong> <span id="pinned-why"></span></p>
+        <p><strong>What it does here:</strong> <span id="pinned-does"></span></p>
+      </div>
+    </aside>
+
+    <!-- Hover Tooltip -->
+    <div id="hover-tip" class="tooltip-card hidden bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 text-xs space-y-1">
+      <div class="flex items-center justify-between gap-2">
+        <strong id="tip-title" class="text-sm"></strong>
+        <span id="tip-cat" class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--card-border)]"></span>
+      </div>
+      <p id="tip-meaning" class="text-[var(--foreground)]"></p>
+      <p id="tip-does" class="text-[var(--muted-foreground)]"></p>
+      <p class="text-[var(--link)] font-semibold pt-0.5">Click term to pin full answer + why</p>
+    </div>
+
+  </div>
+
+  <script>
+    const KEYWORDS = {
+      "portfolio": {
+        title: "Portfolio",
+        cat: "pm",
+        meaning: "A high-level folder or bucket that groups related projects (and optional programs) under shared leadership and strategy.",
+        why: "Executives need to see overall health across multiple projects at once, and organizations with 200+ projects need scoped snapshots.",
+        does: "In Portfolios and Command Center, selecting a portfolio filters dashboards, budgets, and project health totals to just that portfolio."
+      },
+      "project": {
+        title: "Project",
+        cat: "pm",
+        meaning: "A temporary effort with planned start/end dates, a budget, tasks, milestones, and an owner to deliver a specific result.",
+        why: "It is the main container where work, money, risks, documents, and forecasts are tracked.",
+        does: "Each project has its own detail page (/projects/<id>), forecast page (/projects/<id>/forecasts), and slide presentation (/present/<id>)."
+      },
+      "work-item": {
+        title: "Work Item (Task / Bug / Story)",
+        cat: "pm",
+        meaning: "An individual unit of work inside a project—such as a task, bug, story, or feature—with status, owner, priority, and due date.",
+        why: "Breaking a project into trackable items makes overdue work, blocked work, and completion percentage measurable.",
+        does: "Feeds project completion %, overdue counts, Command Center schedule risk, AI Chat answers, and ML delay forecast features."
+      },
+      "milestone": {
+        title: "Milestone & Critical Milestone",
+        cat: "pm",
+        meaning: "A key checkpoint date in a project (for example, 'Pilot readiness review'). Marking it 'Critical' means slipping it threatens the whole release.",
+        why: "Tasks show daily work, while milestones show whether major business commitments are on time.",
+        does: "Drives Command Center overdue-critical counts and serves as the prediction target for the ML Milestone Delay Forecast."
+      },
+      "baseline": {
+        title: "Plan Baseline",
+        cat: "pm",
+        meaning: "A frozen, uneditable snapshot of a project's original planned dates and schedule saved at a point in time.",
+        why: "Without a frozen baseline, teams could keep shifting target dates forward and pretend a late project was never delayed.",
+        does: "Stored immutably in Delivery; Metric Plans and AI Chat compare current forecast finish against frozen baseline target dates."
+      },
+      "budget-line": {
+        title: "Budget Line vs. Expenditure",
+        cat: "pm",
+        meaning: "Budget Lines record how much money was approved; Expenditures record actual money spent (immutable ledger entries, corrected only via reversal).",
+        why: "Separating approved money from actual spend prevents silent budget overruns and preserves audit trails.",
+        does: "Command Center sums approved budgets vs. recorded spend (and warns if 'Expenditure ledger is complete' is unchecked as a partial ledger)."
+      },
+      "expenditure": {
+        title: "Immutable Expenditure & Reversal",
+        cat: "pm",
+        meaning: "An accounting rule where spent amounts cannot be edited or deleted after saving; mistakes are fixed by posting a negative reversal linked to the original entry.",
+        why: "Financial records must never silently vanish or be rewritten after reporting.",
+        does: "Expenditures are marked immutable in the UI; negative amounts are accepted only when referencing an existing expenditure."
+      },
+      "computed-health": {
+        title: "Computed vs. Reported Health",
+        cat: "pm",
+        meaning: "Reported Health is what the manager says (Green/Amber/Red); Computed Health is calculated mathematically from schedule, cost, capacity, and critical milestones.",
+        why: "Exposes 'watermelon projects' (reported Green on the outside, actually Red inside) before surprises happen.",
+        does: "Command Center and Workspace Dashboard compare both and flag a Discrepancy whenever reported health looks healthier than computed health."
+      },
+      "allocation": {
+        title: "Availability vs. Allocation",
+        cat: "pm",
+        meaning: "Availability is how many hours a person can work based on their calendar minus approved time off; Allocation is how many hours they are assigned to projects.",
+        why: "Assigning someone 12 hours/day when they only have 8 available hours causes burnout and missed deadlines.",
+        does: "Resource Planning calculates available vs. allocated vs. excess hours per day and warns on capacity risk."
+      },
+      "calendar": {
+        title: "Working Calendar (Immutable Version)",
+        cat: "pm",
+        meaning: "A schedule rule defining timezone, working hours per weekday (e.g. 8h Mon–Fri, 0h Sat–Sun), and ISO holiday dates.",
+        why: "Different regions and teams work different days and holidays; changing past calendars would corrupt historical capacity math.",
+        does: "Once created in Resource Planning, calendars are immutable; updates create a new version referenced by Availability records."
+      },
+      "assessment": {
+        title: "Maturity Assessment",
+        cat: "pm",
+        meaning: "A structured questionnaire scoring how mature a project or team's practices are against a published standard framework.",
+        why: "Provides an auditable quality check beyond raw task counts.",
+        does: "Follows a controlled workflow: Draft -> Assigned -> Submitted -> Reviewed -> Completed, with mandatory reasons for reviewer score changes."
+      },
+      "framework": {
+        title: "Framework & Published Version",
+        cat: "pm",
+        meaning: "A reusable template of dimensions, weighted questions, answer types (boolean/scale/text), and rubric rules.",
+        why: "If a question changed mid-assessment, old scores would become meaningless.",
+        does: "Admins edit a draft framework and publish an immutable version; assessments bind permanently to that published version."
+      },
+      "sod": {
+        title: "Separation of Duties (Independent Reviewer)",
+        cat: "pm",
+        meaning: "A governance rule requiring that the person who fills out an assessment cannot be the same person who approves/reviews it.",
+        why: "Prevents self-approval bias and ensures independent quality sign-off.",
+        does: "Enforced at both the database policy level and API: assigned respondent, submitter, and reviewer must be distinct users."
+      },
+      "grant": {
+        title: "Explicit Access Grant (read / edit / manage)",
+        cat: "pm",
+        meaning: "A permission record giving a specific member read, edit, or manage rights on a specific portfolio or project.",
+        why: "Being a Project Manager in an organization should not automatically let you edit every confidential project.",
+        does: "Checked on every API read/write; without a grant, Viewers and PMs only see items they were explicitly granted."
+      },
+      "rls": {
+        title: "Row-Level Security (RLS) & Tenant Isolation",
+        cat: "se",
+        meaning: "A PostgreSQL database rule that filters every table row at the database engine level using the active organization ID and user role.",
+        why: "Even if application code forgot a WHERE clause, the database blocks one company from ever reading another company's rows.",
+        does: "Every API transaction sets ppm.organization_id, ppm.user_id, and ppm.role inside PostgreSQL before executing queries."
+      },
+      "csrf": {
+        title: "Double-Submit CSRF & Origin Validation",
+        cat: "se",
+        meaning: "A web security check requiring every write request (POST/PATCH/DELETE) to prove it came from the real app origin and carry a matching token in both a cookie and a header.",
+        why: "Stops malicious third-party websites from silently submitting actions using your browser's cookies.",
+        does: "Frontend reads the ppm_csrf cookie, sends X-CSRF-Token on writes, and the API rejects mismatched Origin headers (like 127.0.0.1 when set to localhost)."
+      },
+      "optimistic-concurrency": {
+        title: "Optimistic Concurrency (Revision / If-Match)",
+        cat: "se",
+        meaning: "Every editable record carries a version number (revision). When saving, the app sends If-Match with the revision you loaded.",
+        why: "Prevents two people editing the same project at the same time from silently overwriting each other's changes.",
+        does: "If someone else updated the record first, the API returns HTTP 412/428 and asks you to reload before saving."
+      },
+      "idempotency": {
+        title: "Idempotency Key",
+        cat: "se",
+        meaning: "A unique UUID sent with create/upload/import actions so retrying a slow or dropped network request never creates duplicate records.",
+        why: "If a user double-clicks Submit or a browser retries after a timeout, you want one budget line or one document—not two.",
+        does: "Frontend sends an Idempotency-Key header on mutations; the API stores the key and payload fingerprint and safely replays or rejects conflicts (409)."
+      },
+      "sha256": {
+        title: "SHA-256 Cryptographic Digest",
+        cat: "se",
+        meaning: "A unique 64-character mathematical fingerprint computed from a file's bytes, dataset rows, or model artifact.",
+        why: "Changing even one character changes the entire digest, proving a document, dataset, or AI model has not been tampered with.",
+        does: "Used for uploaded document integrity, dataset provenance, Ollama model pinning, and Model Registry evidence locking."
+      },
+      "celery": {
+        title: "Celery Worker & Redis Queue",
+        cat: "se",
+        meaning: "A background task system where Redis holds a queue of slow jobs and Python Celery workers execute them outside the web request.",
+        why: "Virus scanning PDFs, OCR text extraction, CSV imports, and ML training take seconds—doing them inside an HTTP request would freeze the UI.",
+        does: "API immediately returns 202 Queued with a job ID; the worker processes it and updates progress while the UI polls."
+      },
+      "clamav": {
+        title: "ClamAV Malware Scanner & Quarantine",
+        cat: "se",
+        meaning: "An antivirus daemon running in Docker that scans every uploaded file before any user or AI feature can read it.",
+        why: "Protects users and servers from infected PDFs or Office documents.",
+        does: "If ClamAV finds malware or is offline, the document is marked quarantined and blocked from preview, search, AI, or download."
+      },
+      "citation": {
+        title: "Document Chunk & Verified Citation",
+        cat: "se",
+        meaning: "Uploaded documents are split into indexed text chunks with exact character offsets and page locations so links jump directly to the quoted passage.",
+        why: "Instead of trusting an AI summary blindly, readers can verify the exact source sentence.",
+        does: "Document Library, AI Chat, and Specialist Agents link claims to /documents?project=...&citation=...&document=..."
+      },
+      "specialist-agent": {
+        title: "Read-Only Specialist Agent",
+        cat: "se",
+        meaning: "A bounded AI reviewer role (e.g., risk, financial, delivery) that reads frozen metrics/documents and proposes findings without write access.",
+        why: "Keeps AI helpful while guaranteeing it can never corrupt project data or invent ungrounded numbers.",
+        does: "Runs via /agents; every finding cites exact sources and requires explicit human Accept/Reject decisions."
+      },
+      "as-of-dataset": {
+        title: "As-Of Dataset & Temporal Split",
+        cat: "se",
+        meaning: "A training dataset built strictly using facts known before a chosen cutoff date, split chronologically into Train -> Validation -> Test without entity overlap.",
+        why: "Prevents 'data leakage' (cheating by using future information that wouldn't be known when making a real prediction).",
+        does: "History & Baselines (/ml) enforces train_end < validation_end < cutoff and purges entities spanning splits."
+      },
+      "ridge": {
+        title: "Ridge Regression & Constant Baseline",
+        cat: "se",
+        meaning: "A regularized linear regression model compared against a simple training-average baseline to test if features truly improve predictions.",
+        why: "If a complex model cannot beat a simple average on unseen test rows, it shouldn't be trusted.",
+        does: "Powers the /ml comparison table and the milestone delay forecast model."
+      },
+      "random-forest": {
+        title: "Random Forest (32-Tree Ensemble)",
+        cat: "se",
+        meaning: "A machine-learning model that averages 32 decision trees trained on project history features.",
+        why: "Captures non-linear interactions (e.g. overdue tasks + blocked items + short days remaining) better than a straight line.",
+        does: "Trained offline on CPU inside the worker in /ml alongside Constant and Ridge candidates."
+      },
+      "ground-truth": {
+        title: "Ground-Truth Feedback",
+        cat: "se",
+        meaning: "Recording what actually happened after a project or milestone finished (for example, actual_delay_days = 11).",
+        why: "Predictions mean nothing unless you compare them against real outcomes later.",
+        does: "Admins log actual outcomes in Model Registry (/ml/registry on the Sprint 13 branch) to calculate prediction error and detect model drift."
+      },
+      "drift": {
+        title: "Model Drift & Eligibility Gate",
+        cat: "se",
+        meaning: "Drift measures whether live prediction accuracy is degrading over time; Eligibility Gates block unsafe/unqualified models from serving.",
+        why: "Project patterns change; stale models must be caught and blocked rather than silently giving bad advice.",
+        does: "Model Registry tracks eligibility blockers (models_disabled) and compares predictions vs. ground-truth actuals."
+      },
+      "aof": {
+        title: "Redis AOF (Append-Only File)",
+        cat: "se",
+        meaning: "A durability log where Redis writes every state change to disk so queued jobs and chat turn state survive container restarts.",
+        why: "In-memory caches normally lose everything when Docker restarts.",
+        does: "Used by enterprise-ppm-redis-1; if interrupted mid-write, redis-check-aof --fix repairs the incomplete tail cleanly."
+      }
+    };
+
+    const TABS = [
+      {
+        id: "overview",
+        group: "Plan & deliver",
+        name: "Workspace overview",
+        route: "/",
+        purpose: "Your starting home screen. Shows your active organization, tasks assigned directly to you ('My work'), persistent notifications, and organization overview.",
+        how: "On sign-in, loads your identity (/auth/me), organization list, assigned tasks/blockers/risks, recent notifications (30-day retention), and workspace summary.",
+        dataNeeded: "An authenticated account belonging to at least one organization. Data displayed here comes from Projects, Resources, and Notifications.",
+        exampleTitle: "Example checks to run on /",
+        example: `1. Switch Organization using the top selector (Admin/PM/Viewer).\n2. Press Ctrl+K (or Cmd+K) anywhere to open Command Palette and search "Onboarding".\n3. Check "My work" for items where owner_id is assigned to your user.`,
+        connects: "Pulls tasks from Projects, capacity alerts from Resources, and health counts from Command Center.",
+        keywords: ["portfolio", "computed-health", "grant", "rls"]
+      },
+      {
+        id: "projects",
+        group: "Plan & deliver",
+        name: "Projects (+ Details, Forecasts & Present)",
+        route: "/projects · /projects/[id] · /projects/[id]/forecasts · /present/[id]",
+        purpose: "Where day-to-day delivery happens: create projects, manage tasks, milestones, blockers, dependencies, budgets, expenditures, status updates, and frozen baselines. Also includes ML Forecasts and Present Project mode.",
+        how: "List/create projects at /projects (requires Portfolio manage grant or Admin). Click a project to open its workspace tabs, ML Forecasts (milestone miss probability), or Present project (keyboard-navigable executive slides).",
+        dataNeeded: "Project name, Portfolio ID, Status (draft/active/on_hold/completed/cancelled), Currency (3-letter ISO code like INR or USD), Start/Planned/Forecast dates, plus child records.",
+        exampleTitle: "Sample Project & Child Records to Enter",
+        example: `Project:\n  Name: Customer Onboarding Portal\n  Portfolio: Digital Delivery\n  Status: active | Reported health: Amber | Currency: INR\n  Start: 2026-11-07 | Planned finish: 2027-02-15\n\nMilestone:\n  Name: Pilot readiness review | Due date: 2026-12-20 | Critical: true\n\nWork item:\n  Name: Verify SSO login | Status: in_progress | Priority: high | Due: 2026-12-12\n\nBudget line & Expenditure:\n  Budget line: 200000 INR (Approved: checked)\n  Expenditure: 20000 INR on 2026-12-01`,
+        connects: "Feeds Command Center metrics, Project Forecasts, Present Project slides, AI Chat answers, and Document Library project filters.",
+        keywords: ["project", "work-item", "milestone", "baseline", "budget-line", "expenditure", "optimistic-concurrency"]
+      },
+      {
+        id: "portfolios",
+        group: "Plan & deliver",
+        name: "Portfolios",
+        route: "/portfolios",
+        purpose: "Executive health dashboard grouping projects by Computed Health (On track / Watch closely / At risk / Unknown) plus an interactive portfolio selector.",
+        how: "Loads a Command Center snapshot for either All portfolios or one selected portfolio (useful if an org has >200 active projects), plots the health chart, and lists attention projects with discrepancies.",
+        dataNeeded: "At least one Portfolio record and permitted Projects inside it.",
+        exampleTitle: "Sample Portfolio + Filter Test",
+        example: `1. Create Portfolio: Name = "Digital Banking Transformation"\n2. Select "Digital Banking Transformation" in Dashboard portfolio dropdown.\n3. Click "At risk" or "Watch closely" to filter the attention queue, then click any project name to open its briefing.`,
+        connects: "Reads snapshots from Command Center; links directly to /projects/<id> and /command-center.",
+        keywords: ["portfolio", "computed-health", "grant"]
+      },
+      {
+        id: "resources",
+        group: "Plan & deliver",
+        name: "Resource planning",
+        route: "/resources",
+        purpose: "Manages workforce profiles (separate from login accounts), working calendars, availability windows, approved time off, project allocations, and actual effort.",
+        how: "Calculates deterministic capacity per day: Available hours (from Calendar minus Time off) vs. Allocated hours across projects. Flags over-allocated days or Unknown when a calendar/availability window is missing.",
+        dataNeeded: "Resource profile name -> Working calendar (timezone, weekday hours, holidays) -> Availability (date range + calendar) -> Project Allocation (hours/day).",
+        exampleTitle: "Sample Capacity Setup (Copy/Enter in Order)",
+        example: `1. Working calendar:\n   Name: India weekday calendar v1 | Timezone: Asia/Kolkata\n   Mon-Fri: 8 | Sat-Sun: 0 | Holidays: 2026-12-25\n2. Resource profile:\n   Name: Priya delivery capacity | Login member: (optional)\n3. Availability:\n   Resource: Priya delivery capacity | Start: 2026-12-01 | End (excluded): 2027-03-01\n4. Allocation:\n   Resource: Priya delivery capacity | Project: Customer Onboarding Portal | Hours/day: 6`,
+        connects: "Feeds Command Center capacity_risk score and AI Chat staffing answers.",
+        keywords: ["allocation", "calendar", "optimistic-concurrency"]
+      },
+      {
+        id: "assessments",
+        group: "Plan & deliver",
+        name: "Maturity assessments",
+        route: "/assessments",
+        purpose: "Creates versioned maturity frameworks and conducts independent, evidence-backed project maturity evaluations with full audit history.",
+        how: "Admin builds a Framework -> Publishes an immutable Version -> Assigns a Respondent and a separate Independent Reviewer -> Respondent saves answers + links Documents -> Submits -> Reviewer approves or adjusts scores with reasons.",
+        dataNeeded: "Framework dimensions & questions (boolean/scale/text, weights), two different active Admin/PM users (Respondent vs. Reviewer), and optional document citations.",
+        exampleTitle: "Sample Framework & Assessment Flow",
+        example: `Framework: "Delivery Readiness Check" (category: custom)\n  Dimension 1: "Schedule & Risk Control" (weight: 1)\n  Question 1: "Is a frozen baseline saved?" (type: boolean, required: true)\n  Question 2: "Risk mitigation coverage" (type: scale 1-5)\n\nAssignment:\n  Project: Customer Onboarding Portal\n  Respondent: PM User A | Reviewer: PM User B (must differ from A!)`,
+        connects: "Links evidence from Document Library; Completed assessments can be analyzed by Agents & Recommendations.",
+        keywords: ["assessment", "framework", "sod", "citation"]
+      },
+      {
+        id: "command-center",
+        group: "Plan & deliver",
+        name: "Command center",
+        route: "/command-center",
+        purpose: "The deterministic control tower. Computes project health, schedule risk, financial risk, capacity risk, and critical milestones—showing the exact math and source drawer behind every number.",
+        how: "Select a Portfolio, date window (start/end), and dashboard view (Executive/Delivery/Risk/Resource). Click any metric card to inspect the formula, coverage/Unknown warnings, and clickable source links.",
+        dataNeeded: "Projects with dates, milestones, budgets/expenditures, status updates, and Metric Policies (default Amber=30, Red=60, Stale=7 days).",
+        exampleTitle: "How to Trigger & Verify a Discrepancy",
+        example: `1. On your Project, set Reported health = "Green" via Status updates.\n2. Add a Critical milestone with Due date in the past (e.g. 2026-11-15) and Actual finish = blank.\n3. Open Command Center for that project: Computed health becomes Amber/Red and a Discrepancy alert appears with the exact overdue milestone source.`,
+        connects: "Aggregates Projects, Resources, and Metric Policies; feeds Portfolios and AI Chat health tool.",
+        keywords: ["computed-health", "budget-line", "milestone", "portfolio"]
+      },
+      {
+        id: "documents",
+        group: "Evidence & intelligence",
+        name: "Document library",
+        route: "/documents",
+        purpose: "Stores versioned project evidence files with virus scanning, text extraction/OCR, keyword search, and deep-link citations.",
+        how: "Admin or PM (with project edit/manage) uploads a file (max 8 MiB). Celery queues ClamAV malware scan + PyPDF/DOCX/OCR text extraction. Once 'ready', users can preview pages, search keywords, copy citation URLs, or append new versions.",
+        dataNeeded: "File up to 8 MiB in PDF, DOCX, TXT, CSV, XLSX, PNG, or JPEG; document title, category, and project ID.",
+        exampleTitle: "Supported Formats & Sample Test",
+        example: `Allowed types: .pdf, .docx, .txt, .csv, .xlsx, .png, .jpg (1 byte to 8 MiB)\nSample TXT file content ("release-review.txt"):\n  "Pilot readiness review confirmed SSO tested. Remaining risk: mobile VPN latency under load."\n\nAfter upload status = "ready":\n  1. Search "VPN" -> opens matching chunk.\n  2. Click citation link -> opens /documents?project=...&citation=...&document=...`,
+        connects: "Provides verified evidence links for Assessments, AI Chat document tool, and Specialist Agents.",
+        keywords: ["clamav", "celery", "sha256", "citation", "idempotency"]
+      },
+      {
+        id: "integrations",
+        group: "Evidence & intelligence",
+        name: "Integrations & jobs",
+        route: "/integrations",
+        purpose: "Imports external work items (CSV today, plus adapter structure for GitHub/Jira) via previewable, durable, idempotent background jobs.",
+        how: "Choose/create a connection, enter column mappings and status mappings, paste CSV rows, click Preview to catch validation errors without writing, then Run Sync to queue a Celery job and inspect live stage logs.",
+        dataNeeded: "Authorized Project ID, provider ('csv'), JSON column mapping, and CSV text with header + rows.",
+        exampleTitle: "Copy-Paste Sample CSV & Column Mapping",
+        example: `Column Mapping JSON:\n{"external_id":"id","name":"name","source_updated_at":"updated_at","status":"status"}\n\nStatus Mapping JSON:\n{"todo":"backlog","doing":"in_progress","done":"done"}\n\nSample CSV Source:\nid,name,updated_at,status\nJIRA-101,Migrate auth cookies,2026-12-01T10:00:00Z,doing\nJIRA-102,Verify audit export,2026-12-02T14:30:00Z,todo`,
+        connects: "Writes mapped Work Items into Projects and tracks job progress via Redis + Celery.",
+        keywords: ["celery", "idempotency", "work-item"]
+      },
+      {
+        id: "ai",
+        group: "Evidence & intelligence",
+        name: "AI Chat (+ AI Operations)",
+        route: "/ai",
+        purpose: "Lets users ask natural-language questions about projects, tasks, budgets, documents, and milestone forecasts—answered strictly from authorized live records with clickable citations.",
+        how: "Two-stage grounded flow: (1) local model (Ollama, e.g. qwen3:1.7b) picks bounded read-only tools (health, finance, tasks, forecast, documents); (2) API fetches authorized data and displays factual claims + source links (model cannot fabricate numbers).",
+        dataNeeded: "Any project with tasks, milestones, budgets, or ready documents. Requires local Ollama service enabled (PPM_CHAT_OLLAMA_ENABLED=true) for chat replies.",
+        exampleTitle: "Sample Questions to Try in AI Chat",
+        example: `1. Project scope ("Customer Onboarding Portal"):\n   - "What is our approved budget vs recorded spend?"\n   - "Which tasks are overdue and who owns the first one?"\n   - "Will the upcoming milestone slip?"\n2. Workspace scope:\n   - "Which of my projects has the closest upcoming milestone?"\n   - "What is a plan baseline?" (general knowledge mode)`,
+        connects: "Reads live data from Projects, Command Center, Document Library, and Milestone Forecast.",
+        keywords: ["citation", "rls", "sha256", "aof"]
+      },
+      {
+        id: "agents",
+        group: "Evidence & intelligence",
+        name: "Agents & recommendations",
+        route: "/agents",
+        purpose: "Runs bounded, read-only Specialist Agents (financial, risk, delivery, etc.) against frozen project metrics and documents, producing evidence-cited findings for human approval.",
+        how: "Choose a Project (and optional Assessment), select analysis mode and agent roles, queue the run. Once finished, inspect each finding's exact document offset/metric proof and record Accept or Reject with a reason.",
+        dataNeeded: "Permitted project, optional assessment, and configured provider policy (or local/guided evaluation settings).",
+        exampleTitle: "Sample Review Decision",
+        example: `1. Select Project -> select Mode ("metrics" or "guided").\n2. Queue run -> wait for status "succeeded" (or "partially_succeeded").\n3. Click a finding -> inspect cited source.\n4. Enter Reason: "Verified against Q4 budget line; mitigation added to risk register." -> Accept or Reject.`,
+        connects: "Reads frozen Command Center snapshots, Documents, and Assessments; never edits project records automatically.",
+        keywords: ["specialist-agent", "citation", "assessment", "optimistic-concurrency"]
+      },
+      {
+        id: "ml",
+        group: "Evidence & intelligence",
+        name: "History & baselines",
+        route: "/ml",
+        purpose: "Offline ML research lab (Admin-only). Imports dated project snapshots, freezes leak-free chronological datasets, and trains deterministic CPU models (Constant, Ridge, 32-tree Random Forest).",
+        how: "Step 1: Import History JSON (or synthetic sample). Step 2: Freeze As-Of Dataset with train_end < validation_end < cutoff and horizon_days. Step 3: Run CPU baseline in Celery and inspect MAE/Brier metrics & bootstrap confidence bounds.",
+        dataNeeded: "Admin role + JSON history records containing entity_id, observed_at (ISO UTC), label_available_at, features (x), and actual outcome (y).",
+        exampleTitle: "How to Test /ml",
+        example: `1. Sign in as Admin and open /ml.\n2. Load the built-in synthetic delay example.\n3. Freeze the As-Of dataset, click "Run CPU baseline", and compare Constant vs Ridge vs Random Forest test MAE and the held-out case card.`,
+        connects: "Trains offline models that connect to the milestone forecast pipeline and (on the Sprint 13 branch) Model Registry.",
+        keywords: ["as-of-dataset", "ridge", "random-forest", "sha256", "celery"]
+      },
+      {
+        id: "ml-registry",
+        group: "Evidence & intelligence",
+        name: "Model registry (Sprint 13 branch / optional 0021+)",
+        route: "/ml/registry",
+        purpose: "ML governance and safety gate dashboard (available on the Sprint 13 registry branch when optional migration 0021+ is applied). Inspects registered model artifacts, eligibility blockers, state transitions, and Admin ground-truth feedback.",
+        how: "Models stay strictly blocked ('models_disabled') until formal qualification and optional migration 0021 are satisfied. Admins can inspect model UUIDs, trigger 'Evaluate' transition checks, and submit actual post-delivery metric values.",
+        dataNeeded: "Lookup requires a Model UUID; Ground-Truth Feedback requires Project UUID, Metric Name, Actual Value (number), and optional Inference ID.",
+        exampleTitle: "Sample Ground-Truth Feedback Entry (Admin)",
+        example: `Project ID: <paste UUID from /projects URL>\nInference ID: (leave blank or paste inference UUID)\nMetric Name: actual_delay_days\nActual Value: 11`,
+        connects: "Governs models trained in /ml and monitors accuracy of milestone forecasts over time.",
+        keywords: ["ground-truth", "drift", "sha256", "optimistic-concurrency", "idempotency"]
+      },
+      {
+        id: "organization",
+        group: "Workspace",
+        name: "Organization setup",
+        route: "/organization (Admin only)",
+        purpose: "Configures organization-level defaults: organization profile, default IANA timezone, default 3-letter currency, and Metric Policy risk thresholds.",
+        how: "Admins update organization metadata and save operating settings/metric thresholds with optimistic revision checks.",
+        dataNeeded: "Organization name, optional website/description, valid IANA timezone (e.g. Asia/Kolkata, UTC), currency (e.g. INR, USD), and Amber/Red/Stale thresholds.",
+        exampleTitle: "Recommended Initial Org Settings",
+        example: `Organization name: Northstar Delivery\nTimezone: Asia/Kolkata\nCurrency: INR\nMetric policy:\n  Amber risk threshold: 30\n  Red risk threshold: 60\n  Source stale after days: 7`,
+        connects: "Timezone and currency govern dates/money across Projects, Resources, AI Chat, and Command Center.",
+        keywords: ["rls", "optimistic-concurrency", "computed-health"]
+      },
+      {
+        id: "account",
+        group: "Workspace",
+        name: "Account & access / Organization members",
+        route: "/account · /account#members",
+        purpose: "Manages your profile, active sessions, organization switching, member invitations, role changes (Admin / Project Manager / Viewer), and explicit project/portfolio grants.",
+        how: "Users switch active organization or change password; Admins invite members by email, activate/deactivate accounts, change roles, and grant project/portfolio access.",
+        dataNeeded: "Member email + Role for invitations; User + Project/Portfolio + Access level (read/edit/manage) for grants.",
+        exampleTitle: "Sample Member Invite & Grant Setup",
+        example: `1. Invite member:\n   Email: pm@company.example | Role: Project Manager\n2. Grant access (under Delivery/Grants):\n   Member: pm@company.example | Portfolio: Digital Banking | Access: manage\n   (Or Project-level: Access = edit)`,
+        connects: "Controls who can see or edit every other tab in the workspace.",
+        keywords: ["grant", "csrf", "rls"]
+      },
+      {
+        id: "design-system",
+        group: "Workspace",
+        name: "Component gallery",
+        route: "/design-system",
+        purpose: "Living UI reference showing standard buttons, badges, tables, dialogs, charts, and accessibility states used across the platform.",
+        how: "Read-only gallery verifying consistent theme colors (light/dark), focus rings, and reusable UI primitives.",
+        dataNeeded: "None—signed-in session only.",
+        exampleTitle: "What to Check Here",
+        example: `Toggle Light/Dark theme in the sidebar and verify contrast, keyboard Tab navigation, and modal focus trapping.`,
+        connects: "Shared visual design system behind all workspace pages.",
+        keywords: ["csrf"]
+      }
+    ];
+
+    function makeKwButton(id) {
+      const k = KEYWORDS[id];
+      if (!k) return id;
+      const cls = k.cat === "pm" ? "kw-pm" : "kw-se";
+      return `<button type="button" class="kw-term ${cls}" data-kw="${id}">${k.title}</button>`;
+    }
+
+    function hydrateInlineKeywords(root = document) {
+      root.querySelectorAll("[data-kw]").forEach((el) => {
+        if (el.tagName === "BUTTON") return;
+        const id = el.getAttribute("data-kw");
+        const k = KEYWORDS[id];
+        if (!k) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `kw-term ${k.cat === "pm" ? "kw-pm" : "kw-se"}`;
+        btn.setAttribute("data-kw", id);
+        btn.textContent = k.title;
+        el.replaceWith(btn);
+      });
+    }
+
+    // --- Tooltip & Pinned Card Logic ---
+    const tip = document.getElementById("hover-tip");
+    const tipTitle = document.getElementById("tip-title");
+    const tipCat = document.getElementById("tip-cat");
+    const tipMeaning = document.getElementById("tip-meaning");
+    const tipDoes = document.getElementById("tip-does");
+
+    const pinned = document.getElementById("pinned-kw");
+    const pinnedCat = document.getElementById("pinned-cat");
+    const pinnedTitle = document.getElementById("pinned-title");
+    const pinnedMeaning = document.getElementById("pinned-meaning");
+    const pinnedWhy = document.getElementById("pinned-why");
+    const pinnedDoes = document.getElementById("pinned-does");
+
+    function showTooltip(btn) {
+      const k = KEYWORDS[btn.dataset.kw];
+      if (!k) return;
+      tipTitle.textContent = k.title;
+      tipCat.textContent = k.cat === "pm" ? "Project Management" : "Software Engineering";
+      tipMeaning.textContent = k.meaning;
+      tipDoes.textContent = "In this app: " + k.does;
+      tip.classList.remove("hidden");
+
+      const rect = btn.getBoundingClientRect();
+      const tipRect = tip.getBoundingClientRect();
+      let top = rect.bottom + 8;
+      if (top + tipRect.height > window.innerHeight - 12) {
+        top = Math.max(12, rect.top - tipRect.height - 8);
+      }
+      let left = Math.min(rect.left, window.innerWidth - tipRect.width - 12);
+      left = Math.max(12, left);
+      tip.style.top = `${top}px`;
+      tip.style.left = `${left}px`;
+    }
+
+    function hideTooltip() {
+      tip.classList.add("hidden");
+    }
+
+    function openPinnedKeyword(id) {
+      const k = KEYWORDS[id];
+      if (!k) return;
+      pinnedCat.textContent = k.cat === "pm" ? "Project Management Term" : "Software Engineering Term";
+      pinnedCat.className = `text-xs font-bold uppercase tracking-wider ${k.cat === "pm" ? "text-[var(--chart-2)]" : "text-[var(--chart-1)]"}`;
+      pinnedTitle.textContent = k.title;
+      pinnedMeaning.textContent = k.meaning;
+      pinnedWhy.textContent = k.why;
+      pinnedDoes.textContent = k.does;
+      pinned.classList.remove("hidden");
+    }
+
+    document.getElementById("pinned-close").addEventListener("click", () => {
+      pinned.classList.add("hidden");
+    });
+
+    document.addEventListener("mouseover", (e) => {
+      const btn = e.target.closest("button.kw-term");
+      if (btn) showTooltip(btn);
+    });
+    document.addEventListener("mouseout", (e) => {
+      const btn = e.target.closest("button.kw-term");
+      if (btn) hideTooltip();
+    });
+    document.addEventListener("focusin", (e) => {
+      const btn = e.target.closest("button.kw-term");
+      if (btn) showTooltip(btn);
+    });
+    document.addEventListener("focusout", (e) => {
+      const btn = e.target.closest("button.kw-term");
+      if (btn) hideTooltip();
+    });
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("button.kw-term");
+      if (btn) {
+        hideTooltip();
+        openPinnedKeyword(btn.dataset.kw);
+      }
+    });
+
+    // --- View Navigation ---
+    const viewButtons = document.querySelectorAll(".view-btn");
+    const viewPanels = document.querySelectorAll(".view-panel");
+
+    function switchView(name) {
+      viewPanels.forEach((p) => {
+        p.classList.toggle("hidden", p.id !== `view-${name}`);
+      });
+      viewButtons.forEach((b) => {
+        const active = b.dataset.view === name;
+        b.className = active
+          ? "view-btn px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]"
+          : "view-btn px-3 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-[var(--foreground)]";
+      });
+    }
+
+    viewButtons.forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
+
+    // --- Tabs Explorer ---
+    let activeTabId = TABS[0].id;
+    const tabPills = document.getElementById("tab-pills");
+    const tabDetail = document.getElementById("tab-detail");
+    const tabFilter = document.getElementById("tab-filter");
+
+    function renderTabs() {
+      const q = tabFilter.value.trim().toLowerCase();
+      const filtered = TABS.filter((t) =>
+        !q ||
+        t.name.toLowerCase().includes(q) ||
+        t.route.toLowerCase().includes(q) ||
+        t.purpose.toLowerCase().includes(q) ||
+        t.dataNeeded.toLowerCase().includes(q)
+      );
+      tabPills.innerHTML = filtered
+        .map((t) => {
+          const isAct = t.id === activeTabId;
+          return `<button type="button" data-tab="${t.id}" class="px-2.5 py-1 rounded-md border ${
+            isAct
+              ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold"
+              : "bg-[var(--content)] text-[var(--foreground)] border-[var(--card-border)]"
+          }">${t.name}</button>`;
+        })
+        .join("") || `<span class="text-xs text-[var(--muted-foreground)]">No matching tabs.</span>`;
+
+      tabPills.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeTabId = btn.dataset.tab;
+          renderTabs();
+        });
+      });
+
+      const tab = TABS.find((t) => t.id === activeTabId) || filtered[0];
+      if (!tab) {
+        tabDetail.innerHTML = `<p class="text-sm text-[var(--muted-foreground)]">Select a tab above.</p>`;
+        return;
+      }
+      const kwHtml = tab.keywords.map((id) => makeKwButton(id)).join(" ");
+      tabDetail.innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--card-border)]">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">${tab.group}</span>
+            <h3 class="text-lg font-bold">${tab.name}</h3>
+            <code class="text-xs text-[var(--muted-foreground)]">${tab.route}</code>
+          </div>
+          <div class="flex flex-wrap gap-1 items-center text-xs">
+            <span class="text-[var(--muted-foreground)] mr-1">Key terms:</span>${kwHtml}
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+          <div class="space-y-1.5">
+            <h4 class="font-bold text-xs uppercase tracking-wider text-[var(--muted-foreground)]">What It Is For</h4>
+            <p class="leading-relaxed">${tab.purpose}</p>
+          </div>
+          <div class="space-y-1.5">
+            <h4 class="font-bold text-xs uppercase tracking-wider text-[var(--muted-foreground)]">How It Works</h4>
+            <p class="leading-relaxed">${tab.how}</p>
+          </div>
+          <div class="space-y-1.5">
+            <h4 class="font-bold text-xs uppercase tracking-wider text-[var(--muted-foreground)]">Data Required</h4>
+            <p class="leading-relaxed">${tab.dataNeeded}</p>
+          </div>
+          <div class="space-y-1.5">
+            <h4 class="font-bold text-xs uppercase tracking-wider text-[var(--muted-foreground)]">How It Connects</h4>
+            <p class="leading-relaxed">${tab.connects}</p>
+          </div>
+        </div>
+        <div class="rounded-lg bg-[var(--content)] border border-[var(--card-border)] p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold">${tab.exampleTitle}</span>
+            <button type="button" id="copy-example" class="text-xs px-2.5 py-1 rounded bg-[var(--card)] border border-[var(--card-border)] hover:border-[var(--primary)]">
+              Copy example
+            </button>
+          </div>
+          <pre id="example-pre" class="sample-code text-xs font-mono text-[var(--code-foreground)] m-0"></pre>
+        </div>
+      `;
+      document.getElementById("example-pre").textContent = tab.example;
+      document.getElementById("copy-example").addEventListener("click", async (e) => {
+        try {
+          await navigator.clipboard.writeText(tab.example);
+          e.target.textContent = "Copied ✓";
+          setTimeout(() => (e.target.textContent = "Copy example"), 1500);
+        } catch {
+          e.target.textContent = "Select & copy text";
+        }
+      });
+    }
+
+    window.openTab = function (id) {
+      activeTabId = id;
+      switchView("tabs");
+      renderTabs();
+    };
+
+    tabFilter.addEventListener("input", renderTabs);
+
+    // --- Glossary Renderer ---
+    const glossaryCat = document.getElementById("glossary-cat");
+    const glossarySearch = document.getElementById("glossary-search");
+    const glossaryGrid = document.getElementById("glossary-grid");
+
+    function renderGlossary() {
+      const cat = glossaryCat.value;
+      const q = glossarySearch.value.trim().toLowerCase();
+      const entries = Object.entries(KEYWORDS)
+        .filter(([, v]) => (cat === "all" || v.cat === cat))
+        .filter(([, v]) =>
+          !q ||
+          v.title.toLowerCase().includes(q) ||
+          v.meaning.toLowerCase().includes(q) ||
+          v.why.toLowerCase().includes(q) ||
+          v.does.toLowerCase().includes(q)
+        )
+        .sort((a, b) => a[1].title.localeCompare(b[1].title));
+
+      glossaryGrid.innerHTML = entries
+        .map(([id, v]) => {
+          const isPm = v.cat === "pm";
+          return `
+            <article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="text-sm font-bold">${v.title}</h3>
+                <span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--content)] font-semibold ${
+                  isPm ? "text-[var(--chart-2)]" : "text-[var(--chart-1)]"
+                }">${isPm ? "Project Mgmt" : "Software Eng"}</span>
+              </div>
+              <p><strong>What it means:</strong> ${v.meaning}</p>
+              <p class="text-[var(--muted-foreground)]"><strong>Why we need it:</strong> ${v.why}</p>
+              <p><strong>What it does here:</strong> ${v.does}</p>
+            </article>
+          `;
+        })
+        .join("") || `<p class="text-sm text-[var(--muted-foreground)]">No matching keywords found.</p>`;
+    }
+
+    glossaryCat.addEventListener("change", renderGlossary);
+    glossarySearch.addEventListener("input", renderGlossary);
+
+    hydrateInlineKeywords(document);
+    renderTabs();
+    renderGlossary();
+  </script>
+</body>
+</html>
