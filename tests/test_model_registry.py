@@ -287,6 +287,35 @@ async def act(c, row, action, key=None, **extra):
     )
 
 
+async def test_registry_access_accepts_0021_and_0022_and_blocks_0020(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from fastapi import Request
+    from ppm_api.errors import DomainError
+    from ppm_api.schemas import (
+        FEEDBACK_SCHEMA_REVISION,
+        REGISTRY_SCHEMA_REVISION,
+        SCHEMA_REVISION,
+        SUPPORTED_SCHEMA_REVISIONS,
+    )
+
+    assert SUPPORTED_SCHEMA_REVISIONS == (
+        SCHEMA_REVISION,
+        REGISTRY_SCHEMA_REVISION,
+        FEEDBACK_SCHEMA_REVISION,
+    )
+    monkeypatch.setattr(operations, "admin_write", AsyncMock())
+    request = Request({"type": "http", "headers": []})
+    for allowed in (REGISTRY_SCHEMA_REVISION, FEEDBACK_SCHEMA_REVISION):
+        principal = SimpleNamespace(conn=SimpleNamespace(scalar=AsyncMock(return_value=allowed)))
+        await operations.registry_access(principal, request)
+    blocked = SimpleNamespace(conn=SimpleNamespace(scalar=AsyncMock(return_value=SCHEMA_REVISION)))
+    with pytest.raises(DomainError) as exc:
+        await operations.registry_access(blocked, request)
+    assert exc.value.status_code == 503
+
+
 @pytest.mark.integration
 async def test_registry_disabled_audit_replay_authorization_and_rls(identity):
     c, app, owner, ids, emails, portfolio, project = await setup(identity)
@@ -316,10 +345,15 @@ async def test_registry_disabled_audit_replay_authorization_and_rls(identity):
     assert evaluated.json()["state"] == "rejected"
     assert (await act(c, row, "evaluate")).status_code == 412
     path = f"/api/v1/ml/registry/{row['id']}"
+    listed = await c.get("/api/v1/ml/registry")
+    assert listed.status_code == 200 and [item["id"] for item in listed.json()] == [row["id"]]
     events = (await c.get(path + "/events")).json()
     assert len(events) == 2 and events[0]["actor_id"] == str(ids["admin"])
     for who, org, status in [("viewer", "a", 403), ("pm", "a", 403), ("other", "b", 404)]:
         await login(c, emails, who, org=ids[org])
+        assert (await c.get("/api/v1/ml/registry")).status_code == (200 if who == "other" else 403)
+        if who == "other":
+            assert (await c.get("/api/v1/ml/registry")).json() == []
         assert (await c.get(path)).status_code == status
         assert (await act(c, row, "rollback")).status_code == status
         async with app.state.engine.begin() as conn:

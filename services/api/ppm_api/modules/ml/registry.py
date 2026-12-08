@@ -38,13 +38,13 @@ from ppm_api.modules.ml.tables import (
     registry_heads,
     runs,
 )
-from ppm_api.schemas import REGISTRY_SCHEMA_REVISION
+from ppm_api.schemas import FEEDBACK_SCHEMA_REVISION, REGISTRY_SCHEMA_REVISION
 
 
 async def registry_access(p: Principal, request: Request) -> None:
     await admin_write(p, request)
     revision = await p.conn.scalar(sa.text("SELECT version_num FROM alembic_version"))
-    if revision != REGISTRY_SCHEMA_REVISION:
+    if revision not in (REGISTRY_SCHEMA_REVISION, FEEDBACK_SCHEMA_REVISION):
         delivery.fail(503, "registry_schema_unavailable: optional 0021 migration is not applied")
 
 
@@ -258,6 +258,20 @@ async def register(body: RegistryInput, request: Request, p: Principal) -> Regis
         p, request, "ml_registry", {k: v for k, v in row.items() if k != "evidence"}, None
     )
     return await view(p, row)
+
+
+async def list_registered(request: Request, p: Principal) -> list[RegistryView]:
+    await registry_access(p, request)
+    rows = (
+        (
+            await p.conn.execute(
+                sa.select(registry).order_by(registry.c.created_at.desc(), registry.c.id).limit(100)
+            )
+        )
+        .mappings()
+        .all()
+    )
+    return [await view(p, dict(row)) for row in rows]
 
 
 async def detail(id_: UUID, request: Request, p: Principal) -> RegistryView:

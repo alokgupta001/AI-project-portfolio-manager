@@ -338,7 +338,7 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 
 - `scope_rows` — line 15
 - `sync` — line 45
-- `main` — line 79
+- `main` — line 81
 
 ## scripts/verify_gemini_runtime.py
 
@@ -542,17 +542,27 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `upgrade` — line 98
 - `downgrade` — line 136
 
+## services/api/migrations/versions/0022_inference_feedback.py
+
+[Source](../../services/api/migrations/versions/0022_inference_feedback.py)
+
+- `tenant_table` — line 14
+- `project_table` — line 26
+- `_rls_clause` — line 71
+- `upgrade` — line 84
+- `downgrade` — line 101
+
 ## services/api/ppm_api/config.py
 
 [Source](../../services/api/ppm_api/config.py)
 
 - `Settings` — line 22
-- `validate_mail` — line 82
-- `validate_key` — line 106
-- `validate_origin` — line 114
-- `validate_database` — line 129
-- `validate_redis` — line 141
-- `load_settings` — line 151
+- `validate_mail` — line 87
+- `validate_key` — line 111
+- `validate_origin` — line 119
+- `validate_database` — line 134
+- `validate_redis` — line 146
+- `load_settings` — line 156
 
 ## services/api/ppm_api/database.py
 
@@ -783,6 +793,67 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `ollama_result` — line 577
 - `gemini_result` — line 604
 
+## services/api/ppm_api/modules/ai/chat.py
+
+[Source](../../services/api/ppm_api/modules/ai/chat.py)
+
+- `Plan` — line 77
+- `GeneralAnswer` — line 83
+- `Reply` — line 87
+- `PreviousTurn` — line 93
+- `status` — line 98
+- `answer` — line 120
+- `turn` — line 209
+- `gather` — line 365
+
+## services/api/ppm_api/modules/ai/chat_provider.py
+
+[Source](../../services/api/ppm_api/modules/ai/chat_provider.py)
+
+- `ChatTarget` — line 23
+- `to_option` — line 32
+- `local_origin` — line 42
+- `local_model` — line 58
+- `read` — line 71
+- `require_model` — line 88
+- `grammar` — line 101
+- `cloud_schema` — line 115
+- `expand` — line 120
+- `_cloud_credential_ok` — line 148
+- `_provider_label` — line 177
+- `discover_targets` — line 189
+- `resolve_target` — line 272
+- `complete` — line 286
+- `complete_target` — line 314
+
+## services/api/ppm_api/modules/ai/chat_reads.py
+
+[Source](../../services/api/ppm_api/modules/ai/chat_reads.py)
+
+- `Tool` — line 23
+- `Reads` — line 76
+- `__init__` — line 77
+- `source` — line 83
+- `record` — line 96
+- `mentioned_tasks` — line 117
+- `for_project` — line 128
+- `upcoming` — line 151
+- `run` — line 184
+- `is_open` — line 350
+- `refresh` — line 356
+
+## services/api/ppm_api/modules/ai/chat_schemas.py
+
+[Source](../../services/api/ppm_api/modules/ai/chat_schemas.py)
+
+- `ChatModelOption` — line 15
+- `ChatInput` — line 23
+- `ChatStatus` — line 30
+- `ChatSource` — line 37
+- `ChatClaim` — line 45
+- `ChatForecast` — line 50
+- `ChatAnswer` — line 55
+
 ## services/api/ppm_api/modules/ai/contracts.py
 
 [Source](../../services/api/ppm_api/modules/ai/contracts.py)
@@ -829,6 +900,26 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `RouteRequirements` — line 17
 - `eligibility` — line 27
 - `candidates` — line 125
+
+## services/api/ppm_api/modules/ai/project_questions.py
+
+[Source](../../services/api/ppm_api/modules/ai/project_questions.py)
+
+- `source` — line 18
+- `record_source` — line 22
+- `intent` — line 26
+- `answer` — line 51
+- `claim` — line 63
+- `attention` — line 66
+- `health` — line 90
+- `work` — line 114
+- `blockers` — line 151
+- `milestone` — line 164
+- `forecast` — line 196
+- `summary` — line 218
+- `history` — line 231
+- `baseline` — line 280
+- `owner` — line 315
 
 ## services/api/ppm_api/modules/ai/provider.py
 
@@ -919,33 +1010,40 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 
 [Source](../../services/api/ppm_api/modules/ai/router.py)
 
-- `status` — line 25
-- `listing` — line 31
-- `detail` — line 39
-- `evaluation` — line 45
-- `operations` — line 51
-- `configure` — line 57
-- `create` — line 63
-- `cancel` — line 69
-- `progress` — line 75
-- `stages` — line 81
-- `diagnostics` — line 87
+- `chat_status` — line 29
+- `chat_answer` — line 34
+- `project_answer` — line 39
+- `status` — line 45
+- `listing` — line 51
+- `detail` — line 59
+- `evaluation` — line 65
+- `operations` — line 71
+- `configure` — line 77
+- `create` — line 83
+- `cancel` — line 89
+- `progress` — line 95
+- `stages` — line 101
+- `diagnostics` — line 107
 
 ## services/api/ppm_api/modules/ai/schemas.py
 
 [Source](../../services/api/ppm_api/modules/ai/schemas.py)
 
 - `AIRunInput` — line 19
-- `AIExcerpt` — line 28
-- `AIOutput` — line 33
-- `AIEvidence` — line 38
-- `AIRunView` — line 47
-- `AIBudgetInput` — line 78
-- `AIProviderStatus` — line 83
-- `AIOperations` — line 92
-- `AICallView` — line 105
-- `AIDiagnostics` — line 117
-- `AIEvaluation` — line 128
+- `ProjectQuestion` — line 28
+- `ProjectSource` — line 34
+- `ProjectClaim` — line 48
+- `ProjectAnswer` — line 53
+- `AIExcerpt` — line 62
+- `AIOutput` — line 67
+- `AIEvidence` — line 72
+- `AIRunView` — line 81
+- `AIBudgetInput` — line 112
+- `AIProviderStatus` — line 117
+- `AIOperations` — line 126
+- `AICallView` — line 139
+- `AIDiagnostics` — line 151
+- `AIEvaluation` — line 162
 
 ## services/api/ppm_api/modules/ai/service.py
 
@@ -1218,7 +1316,8 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 
 [Source](../../services/api/ppm_api/modules/command/router.py)
 
-- `snapshot` — line 17
+- `briefing` — line 17
+- `snapshot` — line 23
 
 ## services/api/ppm_api/modules/command/schemas.py
 
@@ -1227,23 +1326,27 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `Fact` — line 14
 - `Metric` — line 22
 - `ProjectMetrics` — line 37
-- `Velocity` — line 48
-- `ResourceMetric` — line 61
-- `TeamMetric` — line 67
-- `CommandSnapshot` — line 72
+- `ForecastAvailable` — line 48
+- `ForecastUnavailable` — line 63
+- `ProjectBriefing` — line 71
+- `Velocity` — line 79
+- `ResourceMetric` — line 92
+- `TeamMetric` — line 98
+- `CommandSnapshot` — line 103
 
 ## services/api/ppm_api/modules/command/service.py
 
 [Source](../../services/api/ppm_api/modules/command/service.py)
 
-- `workdays` — line 25
-- `combined` — line 39
-- `clamped` — line 47
-- `snapshot` — line 51
-- `load` — line 62
-- `freshness` — line 117
-- `fact` — line 126
-- `metric` — line 131
+- `workdays` — line 26
+- `combined` — line 40
+- `clamped` — line 48
+- `project_briefing` — line 52
+- `snapshot` — line 64
+- `load` — line 83
+- `freshness` — line 145
+- `fact` — line 154
+- `metric` — line 159
 
 ## services/api/ppm_api/modules/delivery/metrics.py
 
@@ -1324,15 +1427,16 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `audit_change` — line 335
 - `snapshot` — line 370
 - `archive_guard` — line 396
-- `people` — line 414
-- `history` — line 435
-- `portfolio_summary` — line 448
-- `summary` — line 486
-- `listing` — line 561
-- `detail` — line 624
-- `write` — line 628
-- `create` — line 919
-- `update` — line 962
+- `person_name` — line 414
+- `people` — line 428
+- `history` — line 449
+- `portfolio_summary` — line 462
+- `summary` — line 500
+- `listing` — line 575
+- `detail` — line 638
+- `write` — line 642
+- `create` — line 933
+- `update` — line 976
 
 ## services/api/ppm_api/modules/documents/access.py
 
@@ -1713,6 +1817,15 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `RegistryView` — line 266
 - `TransitionResult` — line 279
 
+## services/api/ppm_api/modules/ml/milestone.py
+
+[Source](../../services/api/ppm_api/modules/ml/milestone.py)
+
+- `MilestoneModel` — line 17
+- `probability` — line 27
+- `estimate` — line 35
+- `feature_values` — line 87
+
 ## services/api/ppm_api/modules/ml/pipeline.py
 
 [Source](../../services/api/ppm_api/modules/ml/pipeline.py)
@@ -1734,30 +1847,35 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `revalidate` — line 157
 - `view` — line 191
 - `register` — line 207
-- `detail` — line 263
-- `control` — line 268
-- `events` — line 377
-- `guard_use` — line 393
+- `list_registered` — line 263
+- `detail` — line 277
+- `control` — line 282
+- `events` — line 391
+- `guard_use` — line 407
 
 ## services/api/ppm_api/modules/ml/router.py
 
 [Source](../../services/api/ppm_api/modules/ml/router.py)
 
-- `template` — line 27
-- `history_list` — line 32
-- `import_history` — line 37
-- `withdraw` — line 42
-- `dataset_list` — line 47
-- `create_dataset` — line 52
-- `dataset_detail` — line 57
-- `run_list` — line 62
-- `train` — line 67
-- `run_detail` — line 72
-- `artifacts` — line 77
-- `register_model` — line 82
-- `registry_detail` — line 87
-- `registry_control` — line 92
-- `registry_events` — line 99
+- `template` — line 32
+- `history_list` — line 37
+- `import_history` — line 42
+- `withdraw` — line 47
+- `dataset_list` — line 52
+- `create_dataset` — line 57
+- `dataset_detail` — line 62
+- `run_list` — line 67
+- `train` — line 72
+- `run_detail` — line 77
+- `artifacts` — line 82
+- `registry_list` — line 87
+- `register_model` — line 92
+- `registry_detail` — line 97
+- `registry_control` — line 102
+- `registry_events` — line 109
+- `log_inference_route` — line 114
+- `record_feedback_route` — line 119
+- `model_drift` — line 126
 
 ## services/api/ppm_api/modules/ml/schemas.py
 
@@ -1779,29 +1897,37 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `RunView` — line 172
 - `RegistryInput` — line 181
 - `RegistryAction` — line 186
+- `InferenceLogRequest` — line 193
+- `InferenceLogResponse` — line 203
+- `GroundTruthFeedbackRequest` — line 212
+- `GroundTruthFeedbackResponse` — line 219
+- `ModelDriftMetrics` — line 228
 
 ## services/api/ppm_api/modules/ml/service.py
 
 [Source](../../services/api/ppm_api/modules/ml/service.py)
 
-- `admin` — line 27
-- `get` — line 33
-- `active_dataset` — line 42
-- `access_run` — line 50
-- `request_id` — line 56
-- `fixture` — line 63
-- `template` — line 127
-- `history_list` — line 133
-- `import_history` — line 145
-- `withdraw` — line 208
-- `dataset_list` — line 221
-- `create_dataset` — line 233
-- `dataset_detail` — line 276
-- `run_list` — line 280
-- `train` — line 297
-- `run_detail` — line 373
-- `artifacts` — line 377
-- `ml_worker` — line 382
+- `admin` — line 29
+- `get` — line 35
+- `active_dataset` — line 44
+- `access_run` — line 52
+- `request_id` — line 58
+- `fixture` — line 65
+- `template` — line 129
+- `history_list` — line 135
+- `import_history` — line 147
+- `withdraw` — line 210
+- `dataset_list` — line 223
+- `create_dataset` — line 235
+- `dataset_detail` — line 278
+- `run_list` — line 282
+- `train` — line 299
+- `run_detail` — line 375
+- `artifacts` — line 379
+- `ml_worker` — line 384
+- `log_inference` — line 490
+- `record_feedback` — line 526
+- `get_model_drift_metrics` — line 560
 
 ## services/api/ppm_api/modules/ml/tables.py
 
@@ -1911,13 +2037,13 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 
 [Source](../../services/api/ppm_api/schemas.py)
 
-- `ErrorDetail` — line 12
-- `ErrorBody` — line 17
-- `ErrorResponse` — line 24
-- `HealthResponse` — line 28
-- `DependencyStatus` — line 33
-- `ReadyResponse` — line 38
-- `FoundationResponse` — line 43
+- `ErrorDetail` — line 17
+- `ErrorBody` — line 22
+- `ErrorResponse` — line 29
+- `HealthResponse` — line 33
+- `DependencyStatus` — line 38
+- `ReadyResponse` — line 43
+- `FoundationResponse` — line 48
 
 ## services/api/ppm_api/shared/record_schemas.py
 
@@ -2447,6 +2573,19 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `test_session_expiry_foreign_session_and_revocation` — line 556
 - `test_controlled_operator_bootstrap_activation` — line 584
 
+## tests/test_inference_history.py
+
+[Source](../../tests/test_inference_history.py)
+
+- `test_inference_and_feedback_schema_validation` — line 25
+- `test_model_drift_metrics_schema` — line 83
+- `test_log_inference_and_feedback_roundtrip` — line 96
+- `test_drift_calculation_multi_sample` — line 158
+- `test_cross_tenant_inference_isolation` — line 212
+- `test_invalid_foreign_keys_rejected` — line 262
+- `test_migration_0022_upgrade_downgrade_lifecycle` — line 298
+- `cycle` — line 306
+
 ## tests/test_ingestion_mapping.py
 
 [Source](../../tests/test_ingestion_mapping.py)
@@ -2482,6 +2621,13 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `test_import_atomic_replay_partial_recovery_revision_conflict_and_sse` — line 425
 - `test_signed_webhook_replay_cancellation_and_tenant_rls` — line 528
 - `test_github_jira_contract_fixtures_and_sprint_ingestion` — line 588
+
+## tests/test_milestone_forecast.py
+
+[Source](../../tests/test_milestone_forecast.py)
+
+- `test_model_is_abstaining_until_inputs_are_complete` — line 8
+- `test_inclusive_horizon_and_next_eligible_record_use_organization_date` — line 39
 
 ## tests/test_model_deadlines.py
 
@@ -2524,21 +2670,22 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `test_absent_self_revoked_and_stale_approval_and_integrity` — line 205
 - `create_registry` — line 229
 - `act` — line 274
-- `test_registry_disabled_audit_replay_authorization_and_rls` — line 291
-- `test_insufficient_history_and_tampered_lineage` — line 362
-- `test_synthetic_disposable_atomic_promotion_rollback_and_concurrency` — line 436
-- `simulated_decision` — line 460
-- `revoked` — line 487
-- `test_registry_forward_migration_preserves_all_prior_tables` — line 530
-- `hashes` — line 549
-- `cycle` — line 562
-- `test_queued_cached_binding_rechecks_withdrawal_session_and_revision` — line 572
-- `guard` — line 586
-- `test_registry_audit_failure_rolls_back_state_and_event` — line 621
-- `fail_audit` — line 625
-- `test_optional_registry_migration_keeps_0020_ready` — line 650
-- `migrate` — line 654
-- `apply` — line 658
+- `test_registry_access_accepts_0021_and_0022_and_blocks_0020` — line 290
+- `test_registry_disabled_audit_replay_authorization_and_rls` — line 320
+- `test_insufficient_history_and_tampered_lineage` — line 396
+- `test_synthetic_disposable_atomic_promotion_rollback_and_concurrency` — line 470
+- `simulated_decision` — line 494
+- `revoked` — line 521
+- `test_registry_forward_migration_preserves_all_prior_tables` — line 564
+- `hashes` — line 583
+- `cycle` — line 596
+- `test_queued_cached_binding_rechecks_withdrawal_session_and_revision` — line 606
+- `guard` — line 620
+- `test_registry_audit_failure_rolls_back_state_and_event` — line 655
+- `fail_audit` — line 659
+- `test_optional_registry_migration_keeps_0020_ready` — line 684
+- `migrate` — line 688
+- `apply` — line 692
 
 ## tests/test_model_routing.py
 
@@ -2589,6 +2736,15 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `ConnectedRequest` — line 511
 - `is_disconnected` — line 512
 - `response` — line 515
+
+## tests/test_project_chat_provider.py
+
+[Source](../../tests/test_project_chat_provider.py)
+
+- `test_native_chat_uses_pinned_local_model_and_validates_tool_plan` — line 14
+- `serve` — line 36
+- `test_discover_and_complete_cloud_chat_targets` — line 61
+- `serve` — line 145
 
 ## tests/test_provider_setup.py
 

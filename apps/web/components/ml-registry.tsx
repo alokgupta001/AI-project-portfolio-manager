@@ -6,6 +6,8 @@ import { apiError } from "./api-error";
 
 type S = components["schemas"];
 export type RegistryView = S["RegistryView"];
+export type RunView = S["RunView"];
+export type RegistryEntity = S["RegistryInput"]["entity"];
 export type GroundTruthFeedbackRequest = S["GroundTruthFeedbackRequest"];
 export type GroundTruthFeedbackResponse = S["GroundTruthFeedbackResponse"];
 
@@ -89,21 +91,17 @@ export function EvaluationCard({
     <div
       role="region"
       aria-label="Model evaluation card"
-      className="p-5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm mt-4 space-y-4"
+      className="panel space-y-4"
     >
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3">
-          <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+          <h3 className="text-base font-semibold ">
             Evaluation Details · {model.id.slice(0, 8)}
           </h3>
           <StateBadge state={model.state} />
         </div>
         {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-xs text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
-          >
+          <button type="button" onClick={onClose} className="text-xs muted">
             Close ✕
           </button>
         )}
@@ -119,26 +117,22 @@ export function EvaluationCard({
             BLOCKED ✗
           </div>
         )}
-        <span className="text-xs text-zinc-500 dark:text-zinc-400">
+        <span className="text-xs muted">
           Revision: <strong>r{model.revision}</strong> (Head: r
           {model.head_revision})
         </span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-        <div className="p-3 rounded bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-100 dark:border-zinc-800">
-          <span className="text-zinc-500 dark:text-zinc-400 block mb-1 font-medium">
-            Evidence Digest:
-          </span>
-          <code className="text-zinc-800 dark:text-zinc-200 break-all">
-            {truncatedDigest}
-          </code>
+        <div className="registry-fact">
+          <span className="muted block mb-1 font-medium">Evidence Digest:</span>
+          <code className=" break-all">{truncatedDigest}</code>
         </div>
-        <div className="p-3 rounded bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-100 dark:border-zinc-800">
-          <span className="text-zinc-500 dark:text-zinc-400 block mb-1 font-medium">
+        <div className="registry-fact">
+          <span className="muted block mb-1 font-medium">
             Run Lineage / Target:
           </span>
-          <span className="text-zinc-800 dark:text-zinc-200">
+          <span>
             {model.evidence?.lineage || "standard"} ·{" "}
             {model.evidence?.target || "delay"}
           </span>
@@ -146,20 +140,17 @@ export function EvaluationCard({
       </div>
 
       <div>
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
+        <h4 className="text-xs font-semibold uppercase tracking-wider muted mb-2">
           Eligibility Reasons
         </h4>
         {reasons.length === 0 ? (
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 italic">
+          <p className="text-xs muted italic">
             No blockers or reasons reported.
           </p>
         ) : (
           <ul className="space-y-1 text-xs">
             {reasons.map((reason, idx) => (
-              <li
-                key={idx}
-                className="flex items-start gap-2 text-zinc-700 dark:text-zinc-300"
-              >
+              <li key={idx} className="flex items-start gap-2 ">
                 <span className="text-rose-500 dark:text-rose-400 mt-0.5">
                   •
                 </span>
@@ -183,9 +174,13 @@ export function ModelRegistryTable({
   onSelectModel?: (model: ModelItem) => void;
 }) {
   const [models, setModels] = useState<ModelItem[]>([]);
+  const [runs, setRuns] = useState<RunView[]>([]);
+  const [selectedRunId, setSelectedRunId] = useState("");
+  const [entity, setEntity] = useState<RegistryEntity>("project");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [lookupId, setLookupId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [registering, setRegistering] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -204,29 +199,100 @@ export function ModelRegistryTable({
     setLoading(true);
     setError("");
     try {
-      const res = await executeFetch("/api/v1/ml/registry");
-      if (res.ok) {
-        const data = (await res.json()) as unknown;
+      const [regRes, runsRes] = await Promise.all([
+        executeFetch("/api/v1/ml/registry"),
+        account?.role === "Admin"
+          ? executeFetch("/api/v1/ml/runs")
+          : Promise.resolve(null),
+      ]);
+      if (runsRes?.ok) {
+        const allRuns = (await runsRes.json()) as RunView[];
+        const finished = allRuns.filter((r) =>
+          [
+            "succeeded",
+            "insufficient_data",
+            "failed",
+            "blocked",
+            "cancelled",
+          ].includes(r.status),
+        );
+        setRuns(finished);
+        if (finished.length > 0) {
+          setSelectedRunId((prev) => {
+            const current = finished.find((r) => r.id === prev) || finished[0];
+            if (!prev) {
+              setEntity(
+                current.card?.target === "sentiment" ? "team" : "project",
+              );
+            }
+            return current.id;
+          });
+        }
+      }
+      if (regRes.ok) {
+        const data = (await regRes.json()) as unknown;
         const list: ModelItem[] = Array.isArray(data)
           ? (data as ModelItem[])
-          : // Type assertion for unexpected single or wrapped response
-            (data as { items?: ModelItem[] }).items || [data as ModelItem];
+          : (data as { items?: ModelItem[] }).items || [data as ModelItem];
         setModels(list);
       } else {
-        // GET /api/v1/ml/registry list endpoint may not exist yet on backend
+        const errPayload = await regRes.json().catch(() => null);
         setModels([]);
+        setError(apiError(errPayload, regRes.status));
       }
-    } catch {
-      // Gracefully handle missing list endpoint or network disconnect
+    } catch (err) {
       setModels([]);
+      setError(
+        err instanceof Error ? err.message : "Failed to load model registry",
+      );
     } finally {
       setLoading(false);
     }
-  }, [executeFetch]);
+  }, [account?.role, executeFetch]);
 
   useEffect(() => {
     void loadRegistry();
   }, [loadRegistry]);
+
+  const handleRegister = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedRunId) return;
+    setRegistering(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await executeFetch("/api/v1/ml/registry", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "idempotency-key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({ run_id: selectedRunId, entity }),
+      });
+      if (!res.ok) {
+        const errPayload = await res.json().catch(() => null);
+        throw new Error(apiError(errPayload, res.status));
+      }
+      const created = (await res.json()) as ModelItem;
+      setModels((prev) => {
+        const exists = prev.some((m) => m.id === created.id);
+        return exists
+          ? prev.map((m) => (m.id === created.id ? created : m))
+          : [created, ...prev];
+      });
+      setSelectedId(created.id);
+      if (onSelectModel) onSelectModel(created);
+      setNotice(
+        `Registered candidate ${created.id.slice(0, 8)} (${created.state}).`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to register model run",
+      );
+    } finally {
+      setRegistering(false);
+    }
+  };
 
   const handleLookup = async (e: FormEvent) => {
     e.preventDefault();
@@ -321,13 +387,11 @@ export function ModelRegistryTable({
   const selectedModel = models.find((m) => m.id === selectedId) || null;
 
   return (
-    <section className="space-y-4">
+    <section className="panel space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-            Registered Models
-          </h2>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <h2 className="text-lg font-semibold ">Registered Models</h2>
+          <p className="text-xs muted">
             View model candidates, slot allocations, and evaluate promotion
             eligibility.
           </p>
@@ -342,12 +406,11 @@ export function ModelRegistryTable({
             onChange={(e) => setLookupId(e.target.value)}
             placeholder="Inspect model UUID…"
             aria-label="Inspect model UUID"
-            className="text-xs px-3 py-1.5 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
           />
           <button
             type="submit"
             disabled={loading || !lookupId.trim()}
-            className="text-xs px-3 py-1.5 rounded font-medium bg-zinc-800 text-white hover:bg-zinc-700 dark:bg-zinc-700 dark:hover:bg-zinc-600 disabled:opacity-50"
+            className="button secondary"
           >
             Inspect
           </button>
@@ -372,35 +435,88 @@ export function ModelRegistryTable({
         </p>
       )}
 
-      {loading && models.length === 0 ? (
-        <p
-          role="status"
-          className="text-xs text-zinc-500 dark:text-zinc-400 py-6 text-center"
+      {account?.role === "Admin" && runs.length > 0 && (
+        <form
+          onSubmit={(e) => void handleRegister(e)}
+          className="flex flex-wrap items-end gap-3 p-3 rounded border border-zinc-200 dark:border-zinc-800"
         >
+          <label className="text-xs font-medium space-y-1 flex-1 min-w-[220px]">
+            <span>Trained Run</span>
+            <select
+              value={selectedRunId}
+              disabled={registering}
+              onChange={(e) => {
+                const runId = e.target.value;
+                setSelectedRunId(runId);
+                const run = runs.find((r) => r.id === runId);
+                if (run) {
+                  setEntity(
+                    run.card?.target === "sentiment" ? "team" : "project",
+                  );
+                }
+              }}
+            >
+              {runs.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.id.slice(0, 8)} · {String(r.card?.target || "unknown")} ·{" "}
+                  {String(r.card?.lineage || "unknown")} · {r.status}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-medium space-y-1">
+            <span>Entity</span>
+            <select
+              value={entity}
+              disabled={registering}
+              onChange={(e) => setEntity(e.target.value as RegistryEntity)}
+            >
+              {["project", "milestone", "sprint", "team"].map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="submit"
+            disabled={registering || !selectedRunId}
+            className="button secondary"
+          >
+            {registering ? "Registering…" : "Register candidate"}
+          </button>
+        </form>
+      )}
+
+      {loading && models.length === 0 ? (
+        <p role="status" className="text-xs muted py-6 text-center">
           Loading model registry…
         </p>
       ) : models.length === 0 ? (
-        <div className="text-center py-10 px-4 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-900/50 space-y-2">
-          <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-            No models registered yet
-          </p>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
+        <div className="panel text-center py-10 space-y-2">
+          <p className="text-sm font-medium ">No models registered yet</p>
+          <p className="text-xs muted max-w-md mx-auto">
             Once baseline models are trained in the History & Baselines lab,
             candidates can be registered here for promotion qualification.
           </p>
           <div className="pt-2">
             <a
               href="/ml"
-              className="text-xs inline-flex items-center gap-1 font-medium text-blue-600 dark:text-blue-400 hover:underline"
+              className="text-xs inline-flex items-center gap-1 font-medium "
             >
               Go to History & baseline lab →
             </a>
           </div>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800 shadow-sm">
-          <table className="w-full text-left text-xs text-zinc-700 dark:text-zinc-300 divide-y divide-zinc-200 dark:divide-zinc-800">
-            <thead className="bg-zinc-50 dark:bg-zinc-800/60 text-zinc-500 dark:text-zinc-400 uppercase font-semibold">
+        <div
+          className="table-scroll"
+          role="region"
+          aria-label="Registered models"
+          tabIndex={0}
+        >
+          <table className="w-full text-left">
+            <thead className="font-semibold">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Model ID
@@ -422,7 +538,7 @@ export function ModelRegistryTable({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800 bg-white dark:bg-zinc-900">
+            <tbody>
               {models.map((m) => {
                 const isSelected = m.id === selectedId;
                 const slotDisplay =
@@ -439,11 +555,11 @@ export function ModelRegistryTable({
                       setSelectedId(next);
                       if (onSelectModel && next) onSelectModel(m);
                     }}
-                    className={`cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors ${
+                    className={`cursor-pointer registry-row ${
                       isSelected ? "bg-blue-50/50 dark:bg-blue-950/20" : ""
                     }`}
                   >
-                    <td className="px-4 py-3 font-mono font-medium text-zinc-900 dark:text-zinc-100">
+                    <td className="px-4 py-3 font-mono font-medium ">
                       <span title={m.id}>{m.id.slice(0, 8)}…</span>
                     </td>
                     <td className="px-4 py-3">{slotDisplay}</td>
@@ -451,7 +567,7 @@ export function ModelRegistryTable({
                       <StateBadge state={m.state} />
                     </td>
                     <td className="px-4 py-3 font-mono">r{m.revision}</td>
-                    <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
+                    <td className="px-4 py-3 muted">
                       {new Date(m.created_at).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -464,7 +580,7 @@ export function ModelRegistryTable({
                           e.stopPropagation();
                           void handleEvaluate(m);
                         }}
-                        className="text-xs px-2.5 py-1 rounded font-medium bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-40 transition-colors"
+                        className="button secondary"
                       >
                         {actionBusy === m.id ? "Evaluating…" : "Evaluate"}
                       </button>
@@ -579,13 +695,11 @@ export function GroundTruthForm({
     <section
       role="region"
       aria-label="Ground truth feedback entry"
-      className="p-5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm mt-8 space-y-4"
+      className="panel space-y-4"
     >
       <div>
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-          Record Ground-Truth Feedback
-        </h2>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+        <h2 className="text-lg font-semibold ">Record Ground-Truth Feedback</h2>
+        <p className="text-xs muted">
           Submit verified post-delivery observations and actual metric values
           for drift monitoring and model calibration. Admin role required.
         </p>
@@ -611,7 +725,7 @@ export function GroundTruthForm({
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 space-y-1">
+          <label className="block text-xs font-medium  space-y-1">
             <span>Project ID (UUID) *</span>
             <input
               type="text"
@@ -619,22 +733,20 @@ export function GroundTruthForm({
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
               placeholder="e.g. 00000000-0000-0000-0000-000000000000"
-              className="w-full px-3 py-2 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </label>
 
-          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 space-y-1">
+          <label className="block text-xs font-medium  space-y-1">
             <span>Inference ID (Optional UUID)</span>
             <input
               type="text"
               value={inferenceId}
               onChange={(e) => setInferenceId(e.target.value)}
               placeholder="Inference log UUID if linked to prediction"
-              className="w-full px-3 py-2 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </label>
 
-          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 space-y-1">
+          <label className="block text-xs font-medium  space-y-1">
             <span>Metric Name *</span>
             <input
               type="text"
@@ -643,11 +755,10 @@ export function GroundTruthForm({
               value={metricName}
               onChange={(e) => setMetricName(e.target.value)}
               placeholder="e.g. actual_delay_days, actual_cost_overrun"
-              className="w-full px-3 py-2 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </label>
 
-          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 space-y-1">
+          <label className="block text-xs font-medium  space-y-1">
             <span>Actual Value *</span>
             <input
               type="number"
@@ -656,7 +767,6 @@ export function GroundTruthForm({
               value={actualValue}
               onChange={(e) => setActualValue(e.target.value)}
               placeholder="e.g. 14.5 or 0.85"
-              className="w-full px-3 py-2 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </label>
         </div>

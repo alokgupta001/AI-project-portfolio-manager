@@ -138,6 +138,7 @@ disabled registry slice. **No qualified model, promotion or serving is enabled.*
 
 | Route relative to /api/v1/ml | Contract |
 | --- | --- |
+| GET /registry | Admin lists latest 100 registered candidates in active org/projects with live eligibility |
 | POST /registry | Admin registers a finished run and exact source entity kind; Idempotency-Key required; returns immutable evidence, candidate state and live eligibility |
 | GET /registry/{id} | Current Admin/project access and source integrity rechecked; persisted state is historical, eligibility is recomputed |
 | POST /registry/{id}/transitions | evaluate/promote/rollback/retire with If-Match, Idempotency-Key, exact evidence_digest, head_revision and reason |

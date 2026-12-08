@@ -83,6 +83,11 @@ async def artifacts(id_: UUID, p: Auth) -> dict:
     return await _operations.artifacts(id_=id_, p=p)
 
 
+@router.get("/registry", response_model=list[RegistryView])
+async def registry_list(request: Request, p: Auth) -> list[RegistryView]:
+    return await _registry.list_registered(request=request, p=p)
+
+
 @router.post("/registry", response_model=RegistryView, status_code=201)
 async def register_model(body: RegistryInput, request: Request, p: Auth) -> RegistryView:
     return await _registry.register(body=body, request=request, p=p)

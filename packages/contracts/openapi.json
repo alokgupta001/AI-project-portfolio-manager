@@ -3710,6 +3710,367 @@
         "title": "Card",
         "type": "object"
       },
+      "ChatAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ChatClaim"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "forecasts": {
+            "items": {
+              "$ref": "#/components/schemas/ChatForecast"
+            },
+            "title": "Forecasts",
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "provider": {
+            "default": "ollama",
+            "enum": [
+              "ollama",
+              "gemini",
+              "groq",
+              "puter",
+              "openrouter",
+              "mistral"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "turn": {
+            "format": "uuid",
+            "title": "Turn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn",
+          "model",
+          "project_name",
+          "answer",
+          "claims",
+          "forecasts"
+        ],
+        "title": "ChatAnswer",
+        "type": "object"
+      },
+      "ChatClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ChatSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "sources"
+        ],
+        "title": "ChatClaim",
+        "type": "object"
+      },
+      "ChatForecast": {
+        "additionalProperties": false,
+        "properties": {
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastAvailable"
+              },
+              {
+                "$ref": "#/components/schemas/ForecastUnavailable"
+              }
+            ],
+            "title": "Forecast"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "forecast"
+        ],
+        "title": "ChatForecast",
+        "type": "object"
+      },
+      "ChatInput": {
+        "additionalProperties": false,
+        "properties": {
+          "model_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "previous_turn": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Turn"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "question": {
+            "maxLength": 1500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "ChatInput",
+        "type": "object"
+      },
+      "ChatModelOption": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "local",
+              "cloud"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "ollama",
+              "gemini",
+              "groq",
+              "puter",
+              "openrouter",
+              "mistral"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "model",
+          "label",
+          "mode"
+        ],
+        "title": "ChatModelOption",
+        "type": "object"
+      },
+      "ChatSource": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "risks",
+                  "benefits",
+                  "metric_plans",
+                  "metric_policies",
+                  "saved_views",
+                  "resources",
+                  "calendars",
+                  "availability",
+                  "resource_teams",
+                  "resource_skills",
+                  "time_off",
+                  "allocations",
+                  "resource_access",
+                  "effort",
+                  "effort_coverage",
+                  "capacity_snapshots",
+                  "settings",
+                  "departments",
+                  "teams",
+                  "goals",
+                  "portfolios",
+                  "programs",
+                  "projects",
+                  "grants",
+                  "team_members",
+                  "sprints",
+                  "work_items",
+                  "milestones",
+                  "blockers",
+                  "dependencies",
+                  "budget_lines",
+                  "expenditures",
+                  "status_updates",
+                  "baselines",
+                  "alignments"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "document_citation",
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "project_id",
+          "id",
+          "name"
+        ],
+        "title": "ChatSource",
+        "type": "object"
+      },
+      "ChatStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "default_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Model Id"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ChatModelOption"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "disabled",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "model"
+        ],
+        "title": "ChatStatus",
+        "type": "object"
+      },
       "Checklist": {
         "additionalProperties": false,
         "properties": {
@@ -5892,6 +6253,104 @@
         "title": "FindingView",
         "type": "object"
       },
+      "ForecastAvailable": {
+        "properties": {
+          "baseline_brier": {
+            "title": "Baseline Brier",
+            "type": "number"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "features": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Features",
+            "type": "object"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "milestone_id": {
+            "format": "uuid",
+            "title": "Milestone Id",
+            "type": "string"
+          },
+          "milestone_name": {
+            "title": "Milestone Name",
+            "type": "string"
+          },
+          "model_brier": {
+            "title": "Model Brier",
+            "type": "number"
+          },
+          "model_version": {
+            "const": "milestone-miss-demo-v1",
+            "title": "Model Version",
+            "type": "string"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          },
+          "status": {
+            "const": "available",
+            "title": "Status",
+            "type": "string"
+          },
+          "test_size": {
+            "title": "Test Size",
+            "type": "integer"
+          },
+          "train_size": {
+            "title": "Train Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "generated_at",
+          "milestone_id",
+          "milestone_name",
+          "due_date",
+          "probability",
+          "features",
+          "model_version",
+          "model_brier",
+          "baseline_brier",
+          "train_size",
+          "test_size"
+        ],
+        "title": "ForecastAvailable",
+        "type": "object"
+      },
+      "ForecastUnavailable": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "insufficient",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason"
+        ],
+        "title": "ForecastUnavailable",
+        "type": "object"
+      },
       "FoundationResponse": {
         "properties": {
           "environment": {
@@ -5917,7 +6376,8 @@
             "default": "0020_guided_cloud_timeout",
             "enum": [
               "0020_guided_cloud_timeout",
-              "0021_model_registry"
+              "0021_model_registry",
+              "0022_inference_feedback"
             ],
             "title": "Schema Revision",
             "type": "string"
@@ -8657,6 +9117,126 @@
         "title": "ProgramInput",
         "type": "object"
       },
+      "ProjectAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectClaim"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "mode": {
+            "const": "deterministic",
+            "default": "deterministic",
+            "title": "Mode",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "supported",
+              "unsupported"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "work_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Item Id"
+          }
+        },
+        "required": [
+          "status",
+          "project_id",
+          "project_name",
+          "claims"
+        ],
+        "title": "ProjectAnswer",
+        "type": "object"
+      },
+      "ProjectBriefing": {
+        "properties": {
+          "amber": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amber",
+            "type": "string"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastAvailable"
+              },
+              {
+                "$ref": "#/components/schemas/ForecastUnavailable"
+              }
+            ],
+            "title": "Forecast"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectMetrics"
+          },
+          "red": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Red",
+            "type": "string"
+          }
+        },
+        "required": [
+          "computed_at",
+          "amber",
+          "red",
+          "project",
+          "forecast"
+        ],
+        "title": "ProjectBriefing",
+        "type": "object"
+      },
+      "ProjectClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectSource"
+            },
+            "minItems": 1,
+            "title": "Sources",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "sources"
+        ],
+        "title": "ProjectClaim",
+        "type": "object"
+      },
       "ProjectInput": {
         "additionalProperties": false,
         "properties": {
@@ -8975,6 +9555,74 @@
           "metrics"
         ],
         "title": "ProjectMetrics",
+        "type": "object"
+      },
+      "ProjectQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "work_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Item Id"
+          }
+        },
+        "required": [
+          "project_id",
+          "question"
+        ],
+        "title": "ProjectQuestion",
+        "type": "object"
+      },
+      "ProjectSource": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "projects",
+              "milestones",
+              "baselines",
+              "metric_plans",
+              "work_items",
+              "blockers",
+              "status_updates"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "ProjectSource",
         "type": "object"
       },
       "ProtocolCase": {
@@ -13049,6 +13697,97 @@
         ]
       }
     },
+    "/api/v1/ai/chat": {
+      "post": {
+        "operationId": "chat_answer_api_v1_ai_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Answer",
+        "tags": [
+          "AI runtime"
+        ]
+      }
+    },
+    "/api/v1/ai/chat/status": {
+      "get": {
+        "operationId": "chat_status_api_v1_ai_chat_status_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat Status",
+        "tags": [
+          "AI runtime"
+        ]
+      }
+    },
     "/api/v1/ai/evaluation": {
       "get": {
         "description": "Run the deterministic offline evaluation suite for an administrator.",
@@ -13146,6 +13885,67 @@
           }
         },
         "summary": "Operations",
+        "tags": [
+          "AI runtime"
+        ]
+      }
+    },
+    "/api/v1/ai/project-answer": {
+      "post": {
+        "description": "Answer a bounded project question using current authorized records.",
+        "operationId": "project_answer_api_v1_ai_project_answer_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Answer",
         "tags": [
           "AI runtime"
         ]
@@ -15736,6 +16536,67 @@
         "summary": "Team Summary",
         "tags": [
           "Capacity"
+        ]
+      }
+    },
+    "/api/v1/command/projects/{project_id}/briefing": {
+      "get": {
+        "description": "Read current health evidence and an as-of estimate for one visible project.",
+        "operationId": "briefing_api_v1_command_projects__project_id__briefing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectBriefing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Briefing",
+        "tags": [
+          "Command center"
         ]
       }
     },
@@ -19870,6 +20731,58 @@
       }
     },
     "/api/v1/ml/registry": {
+      "get": {
+        "operationId": "registry_list_api_v1_ml_registry_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-organization-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Organization-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RegistryView"
+                  },
+                  "title": "Response Registry List Api V1 Ml Registry Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registry List",
+        "tags": [
+          "Local datasets and baselines"
+        ]
+      },
       "post": {
         "operationId": "register_model_api_v1_ml_registry_post",
         "parameters": [

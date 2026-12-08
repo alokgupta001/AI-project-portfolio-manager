@@ -132,6 +132,13 @@ export function ML({
         <a href="/integrations">
           Review connections, source history & conflicts →
         </a>
+        {admin && (
+          <p>
+            <a className="button secondary" href="/ml/delay">
+              Try delay prediction
+            </a>
+          </p>
+        )}
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {loading && <p role="status">Loading local research…</p>}
@@ -517,26 +524,58 @@ export function ML({
                     {JSON.stringify(active.card, null, 2)}
                   </pre>
                 </details>
-                <button
-                  disabled={busy || active.status === "queued"}
-                  onClick={() =>
-                    void action(async () => {
-                      const output = await api(`/runs/${active.id}/artifacts`);
-                      const url = URL.createObjectURL(
-                        new Blob([JSON.stringify(output, null, 2)], {
-                          type: "application/json",
-                        }),
-                      );
-                      const link = document.createElement("a");
-                      link.href = url;
-                      link.download = `baseline-${active.id}.json`;
-                      link.click();
-                      URL.revokeObjectURL(url);
-                    })
-                  }
-                >
-                  Download model card & artifacts
-                </button>
+                <div className="actions">
+                  <button
+                    disabled={busy || active.status === "queued"}
+                    onClick={() =>
+                      void action(async () => {
+                        const output = await api(
+                          `/runs/${active.id}/artifacts`,
+                        );
+                        const url = URL.createObjectURL(
+                          new Blob([JSON.stringify(output, null, 2)], {
+                            type: "application/json",
+                          }),
+                        );
+                        const link = document.createElement("a");
+                        link.href = url;
+                        link.download = `baseline-${active.id}.json`;
+                        link.click();
+                        URL.revokeObjectURL(url);
+                      })
+                    }
+                  >
+                    Download model card & artifacts
+                  </button>
+                  {!["queued", "running"].includes(active.status) && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        void action(async () => {
+                          const entity =
+                            active.card.target === "sentiment"
+                              ? "team"
+                              : "project";
+                          const registered = await api<{
+                            id: string;
+                            state: string;
+                          }>("/registry", "POST", {
+                            run_id: active.id,
+                            entity,
+                          });
+                          setNotice(
+                            `Registered candidate ${registered.id.slice(0, 8)} (${registered.state}). Open Model registry to inspect.`,
+                          );
+                        })
+                      }
+                    >
+                      Register in Model Registry
+                    </button>
+                  )}
+                  <a className="button secondary" href="/ml/registry">
+                    Open Model Registry
+                  </a>
+                </div>
               </div>
             )}
           </section>

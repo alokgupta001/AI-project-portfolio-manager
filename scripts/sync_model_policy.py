@@ -59,6 +59,8 @@ async def sync(policy: ModelPolicy) -> None:
                 "0018_csv_source_namespaces",
                 "0019_selection_pilot",
                 "0020_guided_cloud_timeout",
+                "0021_model_registry",
+                "0022_inference_feedback",
             }:
                 raise ValueError
             for row in scope_rows(policy):

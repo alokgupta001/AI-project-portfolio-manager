@@ -6,7 +6,12 @@ from pydantic import BaseModel, Field
 
 SCHEMA_REVISION: Final = "0020_guided_cloud_timeout"
 REGISTRY_SCHEMA_REVISION: Final = "0021_model_registry"
-SUPPORTED_SCHEMA_REVISIONS: Final = (SCHEMA_REVISION, REGISTRY_SCHEMA_REVISION)
+FEEDBACK_SCHEMA_REVISION: Final = "0022_inference_feedback"
+SUPPORTED_SCHEMA_REVISIONS: Final = (
+    SCHEMA_REVISION,
+    REGISTRY_SCHEMA_REVISION,
+    FEEDBACK_SCHEMA_REVISION,
+)
 
 
 class ErrorDetail(BaseModel):
@@ -43,5 +48,7 @@ class ReadyResponse(BaseModel):
 class FoundationResponse(BaseModel):
     instance_id: UUID
     initialized_at: datetime
-    schema_revision: Literal["0020_guided_cloud_timeout", "0021_model_registry"] = SCHEMA_REVISION
+    schema_revision: Literal[
+        "0020_guided_cloud_timeout", "0021_model_registry", "0022_inference_feedback"
+    ] = SCHEMA_REVISION
     environment: Literal["local", "test", "demo"]

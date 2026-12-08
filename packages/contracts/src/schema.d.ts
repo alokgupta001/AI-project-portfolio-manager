@@ -208,6 +208,40 @@ export interface paths {
         patch: operations["configure_api_v1_ai_budget_patch"];
         trace?: never;
     };
+    "/api/v1/ai/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat Answer */
+        post: operations["chat_answer_api_v1_ai_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/chat/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chat Status */
+        get: operations["chat_status_api_v1_ai_chat_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/evaluation": {
         parameters: {
             query?: never;
@@ -242,6 +276,26 @@ export interface paths {
         get: operations["operations_api_v1_ai_operations_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/project-answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project Answer
+         * @description Answer a bounded project question using current authorized records.
+         */
+        post: operations["project_answer_api_v1_ai_project_answer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -916,6 +970,26 @@ export interface paths {
         };
         /** Team Summary */
         get: operations["team_summary_api_v1_capacity_teams__tid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/command/projects/{project_id}/briefing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Briefing
+         * @description Read current health evidence and an as-of estimate for one visible project.
+         */
+        get: operations["briefing_api_v1_command_projects__project_id__briefing_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1753,7 +1827,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Registry List */
+        get: operations["registry_list_api_v1_ml_registry_get"];
         put?: never;
         /** Register Model */
         post: operations["register_model_api_v1_ml_registry_post"];
@@ -3595,6 +3670,112 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** ChatAnswer */
+        ChatAnswer: {
+            /** Answer */
+            answer: string;
+            /** Claims */
+            claims: components["schemas"]["ChatClaim"][];
+            /** Forecasts */
+            forecasts: components["schemas"]["ChatForecast"][];
+            /** Model */
+            model: string;
+            /** Model Id */
+            model_id?: string | null;
+            /** Project Name */
+            project_name: string | null;
+            /**
+             * Provider
+             * @default ollama
+             * @enum {string}
+             */
+            provider: "ollama" | "gemini" | "groq" | "puter" | "openrouter" | "mistral";
+            /**
+             * Turn
+             * Format: uuid
+             */
+            turn: string;
+        };
+        /** ChatClaim */
+        ChatClaim: {
+            /** Sources */
+            sources: components["schemas"]["ChatSource"][];
+            /** Text */
+            text: string;
+        };
+        /** ChatForecast */
+        ChatForecast: {
+            /** Forecast */
+            forecast: components["schemas"]["ForecastAvailable"] | components["schemas"]["ForecastUnavailable"];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+        };
+        /** ChatInput */
+        ChatInput: {
+            /** Model Id */
+            model_id?: string | null;
+            /** Previous Turn */
+            previous_turn?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Question */
+            question: string;
+        };
+        /** ChatModelOption */
+        ChatModelOption: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "local" | "cloud";
+            /** Model */
+            model: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "ollama" | "gemini" | "groq" | "puter" | "openrouter" | "mistral";
+        };
+        /** ChatSource */
+        ChatSource: {
+            /** Document Id */
+            document_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: ("risks" | "benefits" | "metric_plans" | "metric_policies" | "saved_views" | "resources" | "calendars" | "availability" | "resource_teams" | "resource_skills" | "time_off" | "allocations" | "resource_access" | "effort" | "effort_coverage" | "capacity_snapshots" | "settings" | "departments" | "teams" | "goals" | "portfolios" | "programs" | "projects" | "grants" | "team_members" | "sprints" | "work_items" | "milestones" | "blockers" | "dependencies" | "budget_lines" | "expenditures" | "status_updates" | "baselines" | "alignments") | "document_citation";
+            /** Name */
+            name: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+        };
+        /** ChatStatus */
+        ChatStatus: {
+            /** Default Model Id */
+            default_model_id?: string | null;
+            /** Model */
+            model: string | null;
+            /** Models */
+            models?: components["schemas"]["ChatModelOption"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "disabled" | "unavailable";
+        };
         /** Checklist */
         Checklist: {
             /** Action */
@@ -4604,6 +4785,60 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ForecastAvailable */
+        ForecastAvailable: {
+            /** Baseline Brier */
+            baseline_brier: number;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Features */
+            features: {
+                [key: string]: number;
+            };
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /**
+             * Milestone Id
+             * Format: uuid
+             */
+            milestone_id: string;
+            /** Milestone Name */
+            milestone_name: string;
+            /** Model Brier */
+            model_brier: number;
+            /**
+             * Model Version
+             * @constant
+             */
+            model_version: "milestone-miss-demo-v1";
+            /** Probability */
+            probability: number;
+            /**
+             * Status
+             * @constant
+             */
+            status: "available";
+            /** Test Size */
+            test_size: number;
+            /** Train Size */
+            train_size: number;
+        };
+        /** ForecastUnavailable */
+        ForecastUnavailable: {
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "insufficient" | "unavailable";
+        };
         /** FoundationResponse */
         FoundationResponse: {
             /**
@@ -4626,7 +4861,7 @@ export interface components {
              * @default 0020_guided_cloud_timeout
              * @enum {string}
              */
-            schema_revision: "0020_guided_cloud_timeout" | "0021_model_registry";
+            schema_revision: "0020_guided_cloud_timeout" | "0021_model_registry" | "0022_inference_feedback";
         };
         /** FrameworkInput */
         "FrameworkInput-Input": {
@@ -5815,6 +6050,53 @@ export interface components {
              */
             portfolio_id: string;
         };
+        /** ProjectAnswer */
+        ProjectAnswer: {
+            /** Claims */
+            claims: components["schemas"]["ProjectClaim"][];
+            /**
+             * Mode
+             * @default deterministic
+             * @constant
+             */
+            mode: "deterministic";
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "supported" | "unsupported";
+            /** Work Item Id */
+            work_item_id?: string | null;
+        };
+        /** ProjectBriefing */
+        ProjectBriefing: {
+            /** Amber */
+            amber: string;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Forecast */
+            forecast: components["schemas"]["ForecastAvailable"] | components["schemas"]["ForecastUnavailable"];
+            project: components["schemas"]["ProjectMetrics"];
+            /** Red */
+            red: string;
+        };
+        /** ProjectClaim */
+        ProjectClaim: {
+            /** Sources */
+            sources: components["schemas"]["ProjectSource"][];
+            /** Text */
+            text: string;
+        };
         /** ProjectInput */
         ProjectInput: {
             /** Actual End Date */
@@ -5911,6 +6193,33 @@ export interface components {
             portfolio_id: string;
             /** Reported Health */
             reported_health: string;
+        };
+        /** ProjectQuestion */
+        ProjectQuestion: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Question */
+            question: string;
+            /** Work Item Id */
+            work_item_id?: string | null;
+        };
+        /** ProjectSource */
+        ProjectSource: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "projects" | "milestones" | "baselines" | "metric_plans" | "work_items" | "blockers" | "status_updates";
+            /** Name */
+            name: string;
         };
         /** ProtocolCase */
         ProtocolCase: {
@@ -7773,6 +8082,70 @@ export interface operations {
             };
         };
     };
+    chat_answer_api_v1_ai_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_status_api_v1_ai_chat_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-organization-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     evaluation_api_v1_ai_evaluation_get: {
         parameters: {
             query?: never;
@@ -7822,6 +8195,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AIOperations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_answer_api_v1_ai_project_answer_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-organization-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectAnswer"];
                 };
             };
             /** @description Validation Error */
@@ -9258,6 +9666,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamCapacityView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    briefing_api_v1_command_projects__project_id__briefing_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-organization-id"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBriefing"];
                 };
             };
             /** @description Validation Error */
@@ -11126,6 +11567,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InferenceLogResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registry_list_api_v1_ml_registry_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-organization-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistryView"][];
                 };
             };
             /** @description Validation Error */

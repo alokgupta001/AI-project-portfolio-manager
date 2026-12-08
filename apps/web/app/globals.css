@@ -57,24 +57,24 @@
   --z-toast: 200;
   --z-tutorial: 300;
   color-scheme: light;
-  --background: #f5f7f5;
-  --surface: #ffffff;
-  --surface-alt: #edf2ee;
-  --text: #1b2926;
-  --muted: #576761;
-  --line: #d9e2dc;
-  --accent: #17644f;
-  --accent-soft: #e6f1eb;
-  --on-accent: #fff;
+  --background: #f4f1e9;
+  --surface: #fffdf7;
+  --surface-alt: #f0ede4;
+  --text: #23231e;
+  --muted: #59564d;
+  --line: #ded8cb;
+  --accent: #62450a;
+  --accent-soft: #f7eac5;
+  --on-accent: #fffdf6;
   --success: #146244;
   --success-bg: #e6f5ed;
   --warning: #775112;
   --warning-bg: #fff4d9;
   --danger: #ad2841;
   --danger-bg: #fff0f2;
-  --focus: #17644f;
-  --shadow: 0 2px 6px #142b2004;
-  --radius: 10px;
+  --focus: #845914;
+  --shadow: 0 6px 20px #47371808;
+  --radius: 20px;
   --space: 24px;
   --duration: 140ms;
   --duration-panel: 200ms;
@@ -82,22 +82,22 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #101d18;
-  --surface: #172720;
-  --surface-alt: #20372c;
-  --text: #edf4ef;
-  --muted: #adc1b5;
-  --line: #3d5648;
-  --accent: #8cdbb6;
-  --accent-soft: #234536;
-  --on-accent: #112c20;
+  --background: #181815;
+  --surface: #24231f;
+  --surface-alt: #302e27;
+  --text: #faf5e9;
+  --muted: #c9c1b1;
+  --line: #494437;
+  --accent: #f1cb71;
+  --accent-soft: #40361d;
+  --on-accent: #231c11;
   --success: #9ae0bf;
   --success-bg: #173e33;
   --warning: #f2d28b;
   --warning-bg: #44351c;
   --danger: #ffb5c3;
   --danger-bg: #4b2430;
-  --focus: #8cdbb6;
+  --focus: #f1cb71;
   --shadow: 0 8px 28px #0002;
 }
 * {
@@ -2320,4 +2320,148 @@ body > main > footer {
     flex-direction: column;
     gap: 12px;
   }
+}
+
+.project-briefing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.project-briefing h2,
+.presentation-guide h1 {
+  margin: 0;
+}
+
+.briefing-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.8rem;
+  margin: 0;
+}
+
+.briefing-facts div {
+  padding-block: 0.4rem;
+}
+
+.briefing-facts dt,
+.presentation-guide dt {
+  font-weight: 650;
+}
+
+.briefing-facts dd,
+.presentation-guide dd {
+  margin-inline-start: 0;
+}
+
+.forecast-estimate strong:first-child {
+  font-size: 1.7em;
+  font-variant-numeric: tabular-nums;
+}
+
+.presentation-flow,
+.presentation-live {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.presentation-guide {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.presentation-guide > p {
+  margin: 0;
+}
+
+.presentation-guide dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.assistant-prompts .button {
+  white-space: normal;
+  text-align: start;
+}
+
+.chat-turns,
+.chat-facts {
+  display: grid;
+  gap: 0.85rem;
+}
+.chat-turns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chat-turns > li {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.chat-user,
+.chat-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-user strong {
+  margin-inline-end: 0.45rem;
+}
+.health-cause {
+  max-width: 360px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.health-cause strong {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.health-cause small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.diagnosis-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.diagnosis-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.diagnosis-section h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.diagnosis-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.diagnosis-item {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.diagnosis-item dt {
+  font-size: 13px;
+}
+.diagnosis-item dd {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.diagnosis-claims {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
 }

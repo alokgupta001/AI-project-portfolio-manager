@@ -1,0 +1,214 @@
+import json
+from types import SimpleNamespace
+from typing import cast
+
+import httpx
+import pytest
+from ppm_api.config import Settings
+from ppm_api.modules.ai import chat_provider
+from ppm_api.modules.ai.chat import Plan
+from ppm_api.modules.ai.contracts import ModelFailure
+
+
+@pytest.mark.asyncio
+async def test_native_chat_uses_pinned_local_model_and_validates_tool_plan():
+    digest = "a" * 64
+    settings = cast(
+        Settings,
+        SimpleNamespace(
+            chat_ollama_enabled=True,
+            chat_ollama_model_digest=digest,
+            ai_execution_mode="local_only",
+            chat_ollama_base_url="http://ollama:11434",
+            chat_ollama_model="qwen3:4b",
+            ai_ollama_base_url="http://127.0.0.1:11434",
+            ai_ollama_model="legacy-model",
+            ai_ollama_keep_alive=60,
+            ai_ollama_num_ctx=4096,
+        ),
+    )
+    model_reply = {
+        "mode": "records",
+        "tools": [{"name": "tasks", "open_only": True}],
+        "use_previous": False,
+    }
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "ollama"
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "qwen3:4b", "digest": digest}]})
+        data = json.loads(request.content)
+        assert data["model"] == "qwen3:4b"
+        assert data["think"] is data["stream"] is False
+        assert "maxLength" not in json.dumps(data["format"])
+        return httpx.Response(200, json={"message": {"content": json.dumps(model_reply)}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+        model = await chat_provider.require_model(client, settings)
+        result = await chat_provider.complete(
+            client, settings, model, "Plan only", "question", Plan
+        )
+        assert result.tools[0].open_only
+        model_reply["tools"][0]["name"] = "write_project"
+        with pytest.raises(ModelFailure, match="INVALID_OUTPUT"):
+            await chat_provider.complete(client, settings, model, "Plan only", "question", Plan)
+        settings.chat_ollama_model_digest = "b" * 64
+        with pytest.raises(ModelFailure, match="MODEL_NOT_INSTALLED"):
+            await chat_provider.require_model(client, settings)
+
+
+@pytest.mark.asyncio
+async def test_discover_and_complete_cloud_chat_targets(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from ppm_api.modules.ai.provider import GEMINI_COMPLETION_MODEL
+
+    policy_file = tmp_path / "policy.json"
+    groq_key = "test-groq-secret"
+    gemini_key = "test-gemini-secret"
+    import hashlib
+
+    policy_file.write_text(
+        json.dumps(
+            {
+                "schema_version": "model-policy-v1",
+                "profiles": [
+                    {
+                        "id": "groq-test",
+                        "provider": "groq",
+                        "model": "openai/gpt-oss-20b",
+                        "enabled": True,
+                        "billing_class": "verified_free",
+                        "quota_scope": "groq:test",
+                        "credential_ref": "PPM_TEST_GROQ_KEY",
+                        "credential_sha256": hashlib.sha256(groq_key.encode()).hexdigest(),
+                        "free_tier_confirmed": True,
+                        "data_policy_confirmed": True,
+                        "requests_per_minute": 1,
+                        "requests_per_day": 10,
+                        "tokens_per_minute": 8000,
+                    },
+                    {
+                        "id": "gemini-test",
+                        "provider": "gemini",
+                        "model": GEMINI_COMPLETION_MODEL,
+                        "enabled": True,
+                        "billing_class": "verified_free",
+                        "quota_scope": "gemini:test",
+                        "credential_ref": "PPM_AI_API_KEY",
+                        "credential_sha256": hashlib.sha256(gemini_key.encode()).hexdigest(),
+                        "free_tier_confirmed": True,
+                        "data_policy_confirmed": True,
+                        "requests_per_minute": 1,
+                        "requests_per_day": 10,
+                        "tokens_per_minute": 8000,
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PPM_TEST_GROQ_KEY", groq_key)
+    monkeypatch.setenv("PPM_AI_API_KEY", gemini_key)
+    settings = cast(
+        Settings,
+        SimpleNamespace(
+            storage_root=tmp_path / "objects",
+            chat_ollama_enabled=False,
+            chat_ollama_model_digest="",
+            chat_ollama_base_url=None,
+            chat_ollama_model=None,
+            ai_ollama_base_url="http://127.0.0.1:11434",
+            ai_ollama_model="qwen3:1.7b",
+            ai_ollama_keep_alive=60,
+            ai_ollama_num_ctx=4096,
+            ai_execution_mode="hybrid",
+            ai_cloud_enabled=True,
+            ai_real_calls_authorized=True,
+            ai_provider="gemini",
+            ai_completion_model=GEMINI_COMPLETION_MODEL,
+            ai_embedding_model="gemini-embedding-2",
+            ai_api_key=SimpleNamespace(get_secret_value=lambda: gemini_key),
+            ai_spend_limit_usd=Decimal("0"),
+            ai_input_usd_per_million=Decimal("0"),
+            ai_output_usd_per_million=Decimal("0"),
+            ai_embedding_usd_per_million=Decimal("0"),
+            ai_gemini_free_tier_project="test-proj",
+            ai_gemini_free_tier_confirmed_at=datetime.now(UTC),
+            ai_gemini_free_tier_key_sha256=hashlib.sha256(gemini_key.encode()).hexdigest(),
+            ai_gemini_daily_call_limit=20,
+            ai_model_registry_path=policy_file,
+        ),
+    )
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.groq.com":
+            body = json.loads(request.content)
+            assert "$defs" not in json.dumps(body["response_format"])
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "content": json.dumps(
+                                    {
+                                        "mode": "records",
+                                        "tools": [{"name": "health"}],
+                                        "use_previous": False,
+                                    }
+                                )
+                            }
+                        }
+                    ]
+                },
+            )
+        if request.url.host == "generativelanguage.googleapis.com":
+            body = json.loads(request.content)
+            assert "$defs" not in json.dumps(body["generationConfig"]["responseJsonSchema"])
+            return httpx.Response(
+                200,
+                json={
+                    "candidates": [
+                        {
+                            "content": {
+                                "parts": [
+                                    {
+                                        "text": json.dumps(
+                                            {
+                                                "mode": "records",
+                                                "tools": [{"name": "forecast"}],
+                                                "use_previous": False,
+                                            }
+                                        )
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+            )
+        raise AssertionError(f"Unexpected URL {request.url}")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+        targets, configured = await chat_provider.discover_targets(client, settings)
+        assert configured is True
+        assert [t.id for t in targets] == [
+            "groq:openai/gpt-oss-20b",
+            f"gemini:{GEMINI_COMPLETION_MODEL}",
+        ]
+        groq_target = await chat_provider.resolve_target(
+            client, settings, "groq:openai/gpt-oss-20b"
+        )
+        groq_plan = await chat_provider.complete_target(
+            client, settings, groq_target, "Plan only", "health?", Plan
+        )
+        assert groq_plan.tools[0].name == "health"
+        gemini_target = await chat_provider.resolve_target(
+            client, settings, f"gemini:{GEMINI_COMPLETION_MODEL}"
+        )
+        gemini_plan = await chat_provider.complete_target(
+            client, settings, gemini_target, "Plan only", "forecast?", Plan
+        )
+        assert gemini_plan.tools[0].name == "forecast"
