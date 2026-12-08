@@ -827,21 +827,22 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 
 [Source](../../services/api/ppm_api/modules/ai/chat_provider.py)
 
-- `ChatTarget` — line 23
-- `to_option` — line 32
-- `local_origin` — line 42
-- `local_model` — line 58
-- `read` — line 70
-- `require_model` — line 87
-- `grammar` — line 100
-- `cloud_schema` — line 114
-- `expand` — line 119
-- `_cloud_credential_ok` — line 147
-- `_provider_label` — line 176
-- `discover_targets` — line 188
-- `resolve_target` — line 271
-- `complete` — line 285
-- `complete_target` — line 313
+- `ChatTarget` — line 24
+- `to_option` — line 33
+- `local_origin` — line 43
+- `local_model` — line 59
+- `read` — line 71
+- `require_model` — line 88
+- `grammar` — line 101
+- `cloud_schema` — line 115
+- `expand` — line 120
+- `_cloud_credential_ok` — line 150
+- `_check_openrouter_price` — line 186
+- `_provider_label` — line 212
+- `discover_targets` — line 224
+- `resolve_target` — line 307
+- `complete` — line 321
+- `complete_target` — line 349
 
 ## services/api/ppm_api/modules/ai/chat_reads.py
 
@@ -2674,6 +2675,8 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `fake_refresh` — line 94
 - `test_discover_and_complete_cloud_chat_targets` — line 122
 - `serve` — line 206
+- `test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter` — line 279
+- `paid_endpoint` — line 364
 
 ## tests/test_provider_setup.py
 

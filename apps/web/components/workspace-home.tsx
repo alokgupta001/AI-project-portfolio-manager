@@ -554,8 +554,12 @@ export function WorkspaceHome({
                 key: "diagnosis",
                 label: "AI / ML",
                 render: (p) => (
-                  <Button variant="secondary" onClick={() => setDiagnosing(p)}>
-                    Diagnose<span className="sr-only"> {p.name}</span>
+                  <Button
+                    variant="secondary"
+                    aria-label={`Diagnose ${p.name}`}
+                    onClick={() => setDiagnosing(p)}
+                  >
+                    Diagnose
                   </Button>
                 ),
               },
