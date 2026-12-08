@@ -9,7 +9,7 @@ state; dated evidence retains the scope in which it was recorded.
 | --- | --- |
 | Understand the code | [Project map](01-architecture/PROJECT_MAP.md), [backend file guides](../services/api/ppm_api/modules/README.md) |
 | Install or operate locally | [Local development](07-setup-and-deployment/LOCAL-DEVELOPMENT.md) |
-| Use the application | [User guide](06-user-guides/USER_GUIDE.md) |
+| Use the application | [Interactive platform user guide & glossary](06-user-guides/platform-user-guide.html), [User guide](06-user-guides/USER_GUIDE.md), [Presentation guide](06-user-guides/PROJECT_PRESENTATION_GUIDE.md) |
 | Read API/domain rules | [Contracts](contracts), [API reference](01-architecture/18-api-contracts.md) |
 | Understand data | [Database dictionary](01-architecture/DATABASE-DICTIONARY.md) |
 | See actual structure checks | [Current verification](04-testing/BACKEND_STRUCTURE_STEP_32.md) |

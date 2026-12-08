@@ -47,10 +47,22 @@ Bootstrap creates random local database credentials and preserves an existing `.
 
 ## Project forecasts, presentation and AI Chat
 
-On [port 3000](http://localhost:3000), open a project to find **ML Forecasts**,
+On [port 3000](http://localhost:3000), **Workspace overview** (`/`) shows inline
+**Cause & solution** health reasons and a **Diagnose** drawer (3-pillar
+Schedule/Financial/Capacity breakdown, live ML milestone forecast, and AI
+diagnosis with model selector). Open any project to find **ML Forecasts**,
 **AI Chat** and **Present project**. Forecasts and the guide use the main
 workspace's project records. The guide starts at step one and keeps the
 selected project through all nine steps.
+
+AI Chat and the **Diagnose** drawer also support policy-authorized `$0`
+free-tier cloud models alongside local Ollama via an **AI model** dropdown
+(`/api/v1/ai/chat/status`). Set `PPM_AI_EXECUTION_MODE=hybrid`,
+`PPM_AI_CLOUD_ENABLED=true`, `PPM_AI_REAL_CALLS_AUTHORIZED=true`, and
+`PPM_AI_SPEND_LIMIT_USD=0` with reviewed policy settings (`PPM_AI_MODEL_REGISTRY_PATH`
+and/or verified Gemini free-tier confirmation via `PPM_AI_PROVIDER=gemini`) to
+expose eligible cloud models (`Gemini`, `Groq`, `Puter`, `OpenRouter :free`,
+`Mistral`) alongside Ollama. Never store real API keys in tracked files or docs.
 
 For local model replies in AI Chat, prepare the `enterprise-ppm_local_chat_models`
 Docker volume with the Ollama model, then set these values in the ignored

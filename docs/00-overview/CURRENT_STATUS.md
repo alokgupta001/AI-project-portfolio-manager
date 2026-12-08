@@ -1,5 +1,11 @@
 # Current implementation and acceptance
 
+## Latest workspace baseline — diagnosis drawer, forecasts & multi-model AI Chat
+
+- **Workspace overview (`/`):** Displays interactive **Portfolio overview** KPIs, health bars, **Cause & solution** explanations inside **Projects in focus**, and the slide-over **Diagnose** drawer combining 3-pillar Schedule (`40%`) / Financial (`35%`) / Capacity (`25%`) evidence breakdowns, live **ML milestone forecast**, and selectable **AI diagnosis**.
+- **Project forecasts & presentation:** `/projects/[id]/forecasts` surfaces live milestone miss probability and feature inputs from the bundled synthetic milestone model; `/present/[id]` provides the 9-step guided live walkthrough.
+- **Multi-model AI Chat (`/ai` & Diagnose drawer):** Supports digest-pinned local **Ollama** and policy-authorized `$0` free-tier cloud models (`Gemini`, `Groq`, `Puter`, `OpenRouter :free`, `Mistral`), alongside deterministic **Offline records lookup** (`Deterministic · no model call`) when models are unavailable or disabled. Normal database schema remains **0020**. Use [the interactive user guide](../06-user-guides/platform-user-guide.html) and [current user guide](../06-user-guides/USER_GUIDE.md) for usage steps.
+
 ## 30 October 2026 — ordinary guided cloud timeout
 
 [Approved timeout follow-up](../03-sprints/active/sprint-12.1/TIMEOUT_FOLLOWUP.md): new ordinary cloud guided reviews can wait up to **60 seconds**, recorded per run. Normal schema is **0020** after a forward-only migration; all 83 table hashes matched. Existing fixture pilots retain **22 seconds**, the **20-second gate**, and their stopped results. Legacy runs retain their original limit. Shared quotas, $0 policy and access remain unchanged; **AT17 stays BLOCKED**. No new model call, PR, push, deployment or Sprint 13 work.

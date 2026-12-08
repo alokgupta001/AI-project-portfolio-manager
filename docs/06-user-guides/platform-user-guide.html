@@ -158,10 +158,10 @@
           <h2 class="text-base font-bold">The 3 Core Pillars (How Tabs Group Together)</h2>
           <ul class="text-sm space-y-2">
             <li>
-              <strong>1. Plan &amp; Deliver:</strong> Set up <span data-kw="portfolio"></span> groups, run <span data-kw="project"></span> schedules, balance people in <span data-kw="allocation"></span>, run formal <span data-kw="assessment"></span> reviews, and monitor <span data-kw="computed-health"></span> in Command Center.
+              <strong>1. Plan &amp; Deliver:</strong> Set up <span data-kw="portfolio"></span> groups, run <span data-kw="project"></span> schedules, diagnose risk causes in Workspace Overview (<span data-kw="health-diagnosis"></span>), balance people in <span data-kw="allocation"></span>, run formal <span data-kw="assessment"></span> reviews, and inspect <span data-kw="milestone-forecast"></span> &amp; <span data-kw="computed-health"></span> in Command Center.
             </li>
             <li>
-              <strong>2. Evidence &amp; Intelligence:</strong> Upload scanned PDFs/CSVs to Document Library, import external work via Integrations, ask questions in AI Chat, review read-only Specialist Agents, and train/audit offline ML models safely.
+              <strong>2. Evidence &amp; Intelligence:</strong> Upload scanned PDFs/CSVs to Document Library, import external work via Integrations, ask questions in <span data-kw="multi-model-chat"></span> (local Ollama or USD 0 cloud providers) or the Workspace <em>Diagnose</em> drawer, review read-only Specialist Agents, and train/audit offline ML models safely.
             </li>
             <li>
               <strong>3. Workspace &amp; Security:</strong> Configure organization defaults, invite team members, assign explicit <span data-kw="grant"></span> permissions, and manage your session security.
@@ -194,8 +194,8 @@
           </button>
           <button onclick="openTab('command-center')" class="text-left p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] space-y-1">
             <div class="font-bold text-[var(--primary)]">Step 4 · Intelligence &amp; Control</div>
-            <div class="font-semibold">Assessments, Command, AI &amp; ML</div>
-            <p class="text-[var(--muted-foreground)]">Computes health, highlights discrepancies, answers cited questions, and evaluates ML readiness.</p>
+            <div class="font-semibold">Overview Diagnose, Command, AI &amp; ML</div>
+            <p class="text-[var(--muted-foreground)]">Shows health cause &amp; solution, opens the 3-layer Diagnose drawer, answers with local/cloud AI models, and scores ML forecasts.</p>
           </button>
         </div>
 
@@ -228,8 +228,8 @@
           <li><strong>Account &amp; access (Admin):</strong> Invite or verify your PM, then create a <span data-kw="grant"></span> giving the PM <code>manage</code> access on the target portfolio.</li>
           <li><strong>Portfolios → Projects:</strong> Create a <span data-kw="portfolio"></span> (e.g. <em>Digital Banking</em>), then create a <span data-kw="project"></span> inside it with start/finish dates and currency.</li>
           <li><strong>Inside Project Details:</strong> Add <span data-kw="milestone"></span> dates (mark key ones <em>Critical</em>), <span data-kw="work-item"></span> tasks, <span data-kw="budget-line"></span> entries, <span data-kw="expenditure"></span> records, and freeze a <span data-kw="baseline"></span>.</li>
-          <li><strong>Command Center &amp; Workspace Overview:</strong> Open Command Center. If the PM reports <em>Green</em> in Status Updates while milestones slip or spend exceeds budget, the platform computes <em>Red</em> or <em>Amber</em> and flags a <strong>Discrepancy</strong> with exact clickable source evidence.</li>
-          <li><strong>Project Forecasts &amp; Present Project:</strong> Open <em>ML Forecasts</em> to check the milestone miss probability, or <em>Present project</em> for a slide-by-slide executive briefing.</li>
+          <li><strong>Command Center &amp; Workspace Overview:</strong> On <code>/</code>, inspect the <strong>Cause &amp; solution</strong> column directly in <em>Projects in focus</em> or click <strong>Diagnose</strong> to open the slide-over drawer showing the 3-pillar risk breakdown (Schedule 40%, Financial 35%, Capacity 25%), live ML milestone forecast, and grounded AI diagnosis. If the PM reports <em>Green</em> while milestones slip or spend exceeds budget, the platform computes <em>Red</em> or <em>Amber</em> and flags a <strong>Discrepancy</strong> with exact source links.</li>
+          <li><strong>Project Forecasts &amp; Present Project:</strong> Open <em>ML Forecasts</em> to check the milestone miss probability, or <em>Present project</em> for a 9-step slide-by-slide executive briefing with live AI Chat and evidence links.</li>
         </ol>
       </article>
 
@@ -256,7 +256,7 @@
         </div>
         <ol class="space-y-2 text-sm list-decimal list-inside">
           <li><strong>Integrations &amp; jobs:</strong> Paste or upload CSV rows, map columns (<code>external_id</code>, <code>name</code>, <code>source_updated_at</code>, <code>status</code>), run <em>Preview</em>, then run the durable sync job via the background worker.</li>
-          <li><strong>AI Chat:</strong> Select a project (or Workspace), ask a question like <em>"Which open tasks are overdue and what is the approved budget?"</em>. The local model chooses read-only tools and displays answers strictly backed by live record links.</li>
+          <li><strong>AI Chat (Local or Policy-Authorized Cloud):</strong> Select a project (or Workspace), pick a discovered model from the <strong>AI model</strong> dropdown (local digest-pinned Ollama or USD 0 free-tier Gemini / Groq / Puter / OpenRouter / Mistral when authorized), and ask a question like <em>"Which open tasks are overdue and what is the approved budget?"</em>. The model selects bounded read-only tools and displays answers strictly backed by live record links (or expand <em>Offline records lookup</em> when models are disabled).</li>
           <li><strong>History &amp; baselines (/ml):</strong> Import dated project history JSON (or load the built-in synthetic sample), freeze an <span data-kw="as-of-dataset"></span> with train/validation/cutoff dates, and run the deterministic CPU baseline (<span data-kw="ridge"></span> &amp; <span data-kw="random-forest"></span>).</li>
           <li><strong>Model registry (/ml/registry, Sprint 13 branch):</strong> Inspect registered model <span data-kw="sha256"></span> evidence digests, check eligibility blockers (models stay <code>models_disabled</code> until qualified), and log actual outcomes in <span data-kw="ground-truth"></span> for <span data-kw="drift"></span> monitoring.</li>
         </ol>
@@ -524,6 +524,27 @@
         why: "Project patterns change; stale models must be caught and blocked rather than silently giving bad advice.",
         does: "Model Registry tracks eligibility blockers (models_disabled) and compares predictions vs. ground-truth actuals."
       },
+      "milestone-forecast": {
+        title: "ML Milestone Delay Forecast",
+        cat: "pm",
+        meaning: "A deterministic prediction estimating the chance (0–100%) that an upcoming eligible milestone will slip past its due date, plus the exact live project inputs behind it.",
+        why: "Shows forward-looking delivery risk alongside current health metrics without needing manual spreadsheets.",
+        does: "Displayed in Project Overview (/projects/<id>), dedicated /projects/<id>/forecasts, Step 7 of Present Project, and the Workspace Overview Diagnose drawer (explicitly marked as synthetic training data)."
+      },
+      "health-diagnosis": {
+        title: "3-Pillar Health Cause & Solution (Diagnose Drawer)",
+        cat: "pm",
+        meaning: "A weighted diagnostic breakdown explaining whether Unknown, Amber, or Red computed health comes from Schedule (40%), Financial (35%), or Capacity (25%) inputs—paired with exact fixes.",
+        why: "Users should never see 'Unknown' or 'Red' without immediately knowing which missing baseline, budget, 28-day staffing allocation, or overdue milestone caused it.",
+        does: "Shown inline in the Workspace Overview Cause & solution column and expanded in the slide-over Diagnose modal alongside live ML milestone forecast and selectable AI model explanation."
+      },
+      "multi-model-chat": {
+        title: "Hybrid Multi-Model Chat & $0 Free-Tier Policy",
+        cat: "se",
+        meaning: "A unified chat router supporting both private local Ollama models (SHA-256 digest pinned) and policy-authorized USD 0 free-tier cloud providers (Gemini, Groq, Puter, OpenRouter :free, Mistral).",
+        why: "Teams can use fast, higher-capability cloud models when authorized with free-tier keys while falling back cleanly to local Ollama or Offline records lookup.",
+        does: "Discovers permitted models via /api/v1/ai/chat/status, pins Gemini exact model & free-tier confirmation, enforces OpenRouter zero-cost/no-fallback checks, cancels stale calls with AbortController, and never sends write operations to any model."
+      },
       "aof": {
         title: "Redis AOF (Append-Only File)",
         cat: "se",
@@ -539,26 +560,26 @@
         group: "Plan & deliver",
         name: "Workspace overview",
         route: "/",
-        purpose: "Your starting home screen. Shows your active organization, tasks assigned directly to you ('My work'), persistent notifications, and organization overview.",
-        how: "On sign-in, loads your identity (/auth/me), organization list, assigned tasks/blockers/risks, recent notifications (30-day retention), and workspace summary.",
-        dataNeeded: "An authenticated account belonging to at least one organization. Data displayed here comes from Projects, Resources, and Notifications.",
+        purpose: "Your live operational landing screen. Combines Portfolio Overview filters & KPIs, health distribution, a Projects in focus table with inline Cause & solution explanations, and a 3-layer Diagnose drawer (Rules + ML Forecast + AI Diagnosis), alongside My work and Setup progress.",
+        how: "Loads /auth/me, /command/snapshot (filterable by Portfolio scope and 30/90/365-day Activity period), assigned tasks/blockers/risks (My work), persistent notifications (30-day retention), and setup checklist. Clicking Diagnose opens ProjectDiagnosisModal with deep links, live ML forecast, and a selectable AI model.",
+        dataNeeded: "An authenticated account belonging to at least one organization. Missing Metric plans, approved Budget lines, or 28-day Resource allocations trigger explicit 'Unknown' cause & solution instructions.",
         exampleTitle: "Example checks to run on /",
-        example: `1. Switch Organization using the top selector (Admin/PM/Viewer).\n2. Press Ctrl+K (or Cmd+K) anywhere to open Command Palette and search "Onboarding".\n3. Check "My work" for items where owner_id is assigned to your user.`,
-        connects: "Pulls tasks from Projects, capacity alerts from Resources, and health counts from Command Center.",
-        keywords: ["portfolio", "computed-health", "grant", "rls"]
+        example: `1. Switch Portfolio scope or click "Need attention" / "Unknown health" KPI buttons to filter Projects in focus.\n2. Read the "Cause & solution" column to see why each project is Green, Amber, Red, or Unknown.\n3. Click "Diagnose" on any row to inspect the 3-pillar Schedule/Financial/Capacity breakdown, ML milestone miss probability, and AI diagnosis (switch models in the AI model dropdown).\n4. Press Ctrl+K (or Cmd+K) anywhere for Command Palette, or inspect My work & Setup checklist below.`,
+        connects: "Aggregates Command Center snapshots, Project ML forecasts, AI Chat multi-model diagnosis, Projects (My work), and Setup links.",
+        keywords: ["portfolio", "computed-health", "health-diagnosis", "milestone-forecast", "grant", "rls"]
       },
       {
         id: "projects",
         group: "Plan & deliver",
         name: "Projects (+ Details, Forecasts & Present)",
         route: "/projects · /projects/[id] · /projects/[id]/forecasts · /present/[id]",
-        purpose: "Where day-to-day delivery happens: create projects, manage tasks, milestones, blockers, dependencies, budgets, expenditures, status updates, and frozen baselines. Also includes ML Forecasts and Present Project mode.",
-        how: "List/create projects at /projects (requires Portfolio manage grant or Admin). Click a project to open its workspace tabs, ML Forecasts (milestone miss probability), or Present project (keyboard-navigable executive slides).",
+        purpose: "Where day-to-day delivery happens: create projects, manage tasks, milestones, blockers, dependencies, budgets, expenditures, status updates, metric plans, and frozen baselines. Also hosts Evidence health briefings, dedicated ML Forecasts, and 9-step Present project mode.",
+        how: "List/create projects at /projects (requires Portfolio manage grant or Admin). Inside a project, view weighted Evidence health (Show health evidence), switch across delivery tabs, open ML Forecasts (/projects/<id>/forecasts) with Refresh forecast, open AI Chat pre-scoped to the project, or launch Present project (/present/<id>).",
         dataNeeded: "Project name, Portfolio ID, Status (draft/active/on_hold/completed/cancelled), Currency (3-letter ISO code like INR or USD), Start/Planned/Forecast dates, plus child records.",
         exampleTitle: "Sample Project & Child Records to Enter",
         example: `Project:\n  Name: Customer Onboarding Portal\n  Portfolio: Digital Delivery\n  Status: active | Reported health: Amber | Currency: INR\n  Start: 2026-11-07 | Planned finish: 2027-02-15\n\nMilestone:\n  Name: Pilot readiness review | Due date: 2026-12-20 | Critical: true\n\nWork item:\n  Name: Verify SSO login | Status: in_progress | Priority: high | Due: 2026-12-12\n\nBudget line & Expenditure:\n  Budget line: 200000 INR (Approved: checked)\n  Expenditure: 20000 INR on 2026-12-01`,
-        connects: "Feeds Command Center metrics, Project Forecasts, Present Project slides, AI Chat answers, and Document Library project filters.",
-        keywords: ["project", "work-item", "milestone", "baseline", "budget-line", "expenditure", "optimistic-concurrency"]
+        connects: "Feeds Command Center metrics, Workspace Overview Cause & solution + Diagnose drawer, Project ML Forecasts, Present Project slides, AI Chat answers, and Document Library project filters.",
+        keywords: ["project", "work-item", "milestone", "milestone-forecast", "baseline", "budget-line", "expenditure", "optimistic-concurrency"]
       },
       {
         id: "portfolios",
@@ -630,9 +651,9 @@
         group: "Evidence & intelligence",
         name: "Integrations & jobs",
         route: "/integrations",
-        purpose: "Imports external work items (CSV today, plus adapter structure for GitHub/Jira) via previewable, durable, idempotent background jobs.",
-        how: "Choose/create a connection, enter column mappings and status mappings, paste CSV rows, click Preview to catch validation errors without writing, then Run Sync to queue a Celery job and inspect live stage logs.",
-        dataNeeded: "Authorized Project ID, provider ('csv'), JSON column mapping, and CSV text with header + rows.",
+        purpose: "Imports external work items via previewable, durable Celery jobs and manages connector authority (Admin approval/rotation/revocation and canonical source conflict resolution).",
+        how: "Create/configure a connection, map external columns and statuses, click Preview before writing, run durable sync jobs, inspect stage logs, and approve/revoke connector authority or resolve conflicting external IDs.",
+        dataNeeded: "Authorized Project ID, provider ('csv'), JSON column mapping, and CSV text with header + rows; Admin role for connector authority/conflict actions.",
         exampleTitle: "Copy-Paste Sample CSV & Column Mapping",
         example: `Column Mapping JSON:\n{"external_id":"id","name":"name","source_updated_at":"updated_at","status":"status"}\n\nStatus Mapping JSON:\n{"todo":"backlog","doing":"in_progress","done":"done"}\n\nSample CSV Source:\nid,name,updated_at,status\nJIRA-101,Migrate auth cookies,2026-12-01T10:00:00Z,doing\nJIRA-102,Verify audit export,2026-12-02T14:30:00Z,todo`,
         connects: "Writes mapped Work Items into Projects and tracks job progress via Redis + Celery.",
@@ -641,15 +662,15 @@
       {
         id: "ai",
         group: "Evidence & intelligence",
-        name: "AI Chat (+ AI Operations)",
+        name: "AI Chat (+ Multi-Model & Operations)",
         route: "/ai",
-        purpose: "Lets users ask natural-language questions about projects, tasks, budgets, documents, and milestone forecasts—answered strictly from authorized live records with clickable citations.",
-        how: "Two-stage grounded flow: (1) local model (Ollama, e.g. qwen3:1.7b) picks bounded read-only tools (health, finance, tasks, forecast, documents); (2) API fetches authorized data and displays factual claims + source links (model cannot fabricate numbers).",
-        dataNeeded: "Any project with tasks, milestones, budgets, or ready documents. Requires local Ollama service enabled (PPM_CHAT_OLLAMA_ENABLED=true) for chat replies.",
-        exampleTitle: "Sample Questions to Try in AI Chat",
-        example: `1. Project scope ("Customer Onboarding Portal"):\n   - "What is our approved budget vs recorded spend?"\n   - "Which tasks are overdue and who owns the first one?"\n   - "Will the upcoming milestone slip?"\n2. Workspace scope:\n   - "Which of my projects has the closest upcoming milestone?"\n   - "What is a plan baseline?" (general knowledge mode)`,
-        connects: "Reads live data from Projects, Command Center, Document Library, and Milestone Forecast.",
-        keywords: ["citation", "rls", "sha256", "aof"]
+        purpose: "Lets users ask natural-language questions about projects, tasks, budgets, documents, and milestone forecasts—answered strictly from authorized live records with clickable citations, using either local Ollama or policy-authorized USD 0 free-tier cloud providers.",
+        how: "On /ai (and the Workspace Overview Diagnose drawer), choose an available model from the 'AI model' selector discovered by /api/v1/ai/chat/status: local digest-pinned Ollama and/or hybrid USD 0 free-tier cloud targets (Gemini, Groq, Puter, OpenRouter :free, Mistral). The two-stage engine plans read-only tools and cites authorized record/document sources, remembering up to 20 turns in Redis AOF. Expand 'Offline records lookup' for deterministic no-model answers. Admins can also inspect evidence previews ('source_fallback'), $0 tenant budget, and redacted run events.",
+        dataNeeded: "Permitted project (or Workspace scope) with tasks, milestones, budgets, or ready documents. Enable local Ollama (PPM_CHAT_OLLAMA_ENABLED=true + digest) and/or hybrid USD 0 cloud policy (PPM_AI_EXECUTION_MODE=hybrid, PPM_AI_CLOUD_ENABLED=true, PPM_AI_REAL_CALLS_AUTHORIZED=true, PPM_AI_SPEND_LIMIT_USD=0) for live model answers; Offline records lookup needs no model.",
+        exampleTitle: "Sample Questions & Multi-Model Usage",
+        example: `1. Choose model in "AI model" dropdown (e.g. Local · Ollama (qwen3:1.7b) or Cloud · Gemini / Groq).\n2. Project scope ("Customer Onboarding Portal"):\n   - "What is our approved budget vs recorded spend?"\n   - "Which tasks are overdue and who owns the first one?" (say "as a table" for tabular view)\n   - "Will the upcoming milestone slip?"\n3. Workspace scope:\n   - "Which of my projects has the closest upcoming milestone?"\n   - "What is a plan baseline?" (general knowledge mode)\n4. No model running? Expand "Offline records lookup" -> "Why does this project need attention?"`,
+        connects: "Powers AI Chat (/ai), Workspace Overview Diagnose modal (/), and Present Project Step 8; reads live data from Projects, Command Center, Document Library, and Milestone Forecast.",
+        keywords: ["multi-model-chat", "citation", "rls", "sha256", "aof"]
       },
       {
         id: "agents",
@@ -728,6 +749,19 @@
         example: `Toggle Light/Dark theme in the sidebar and verify contrast, keyboard Tab navigation, and modal focus trapping.`,
         connects: "Shared visual design system behind all workspace pages.",
         keywords: ["csrf"]
+      },
+      {
+        id: "system",
+        group: "Workspace",
+        name: "System foundation status",
+        route: "/system",
+        purpose: "Server-rendered runtime status check page displaying API readiness (/api/v1/health/ready) and foundation connectivity (/api/v1/foundation).",
+        how: "Calls the backend API over API_ORIGIN on each request without caching; reports whether API, database, and local services are healthy.",
+        dataNeeded: "No form inputs; API_ORIGIN configured in the web container.",
+        exampleTitle: "When to Open /system",
+        example: `Open /system after starting Docker Compose to confirm API readiness without signing in first.`,
+        connects: "Checks API health before entering the signed-in workspace.",
+        keywords: ["celery", "aof"]
       }
     ];
 

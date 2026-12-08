@@ -21,12 +21,9 @@ docs/                    Architecture, setup, contracts, guides and evidence
 artifacts/               Generated reports, fixtures and private local outputs
 ```
 
-## Project forecasting and AI Chat
+## Project forecasting, health diagnosis and AI Chat
 
-Open a project in the [main local app](http://localhost:3000/projects) to find
-**ML Forecasts**, **AI Chat**, and **Present project**. The [main Docker
-setup](docs/07-setup-and-deployment/LOCAL-DEVELOPMENT.md#project-forecasts-presentation-and-ai-chat)
-includes the private local model profile.
+Open the **Workspace overview** (`/`) to see inline **Cause & solution** health explanations and open the **Diagnose** drawer (3-pillar schedule/financial/capacity breakdown, live ML milestone forecast, and AI model diagnosis). Open any project in the [main local app](http://localhost:3000/projects) to find **ML Forecasts**, **AI Chat**, and **Present project**. The [main Docker setup](docs/07-setup-and-deployment/LOCAL-DEVELOPMENT.md#project-forecasts-presentation-and-ai-chat) covers both the private local Ollama profile and optional `$0` hybrid cloud models. See the [Interactive platform user guide & glossary](docs/06-user-guides/platform-user-guide.html) for every tab, workflow, and sample input.
 
 ## Run the Northstar capstone
 
