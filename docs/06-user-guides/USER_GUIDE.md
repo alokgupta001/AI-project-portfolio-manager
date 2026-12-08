@@ -1,5 +1,13 @@
 # Current user guide
 
+## Latest workspace overview, health diagnosis, forecasts & multi-model AI Chat
+
+Use the [Interactive platform user guide & glossary](platform-user-guide.html) for full tab-by-tab instructions, hover/click glossary terms, and sample data.
+
+- **Workspace overview (`/`):** Filter **Portfolio overview** by **Portfolio scope** and **Activity period** (`30`/`90`/`365` days), click interactive health KPI cards or bars (`Visible projects`, `Need attention`, `Healthy projects`, `Health coverage · View unknown`), inspect the **Cause & solution** column directly inside **Projects in focus**, and click **Diagnose** on any row to open the slide-over drawer (`Health cause & solution` 3-pillar Schedule `40%` / Financial `35%` / Capacity `25%` breakdown + live **ML milestone forecast** + grounded **AI diagnosis** with an **AI model** selector).
+- **Project forecasts & guided presentation:** Open any project (`/projects/<id>`) to view weighted **Evidence health** (`Show health evidence`), inspect **ML Forecasts** (`/projects/<id>/forecasts`) for milestone miss probability from the bundled synthetic model, or launch **Present project** (`/present/<id>`) for the 9-step executive walkthrough.
+- **Multi-model AI Chat (`/ai` & Diagnose drawer):** Choose a discovered model from the **AI model** dropdown (`/api/v1/ai/chat/status`): digest-pinned local **Ollama** (`PPM_CHAT_OLLAMA_ENABLED=true`) and/or policy-authorized `$0` free-tier cloud providers (`Gemini`, `Groq`, `Puter`, `OpenRouter :free`, `Mistral`) when hybrid mode and verified free-tier policies/credentials are configured. When AI models are disabled or unavailable, expand **Offline records lookup** for deterministic, source-cited answers.
+
 ## 30 October 2026 — ordinary guided cloud timeout
 
 [Approved timeout follow-up](../03-sprints/active/sprint-12.1/TIMEOUT_FOLLOWUP.md): new ordinary cloud guided reviews can wait up to **60 seconds**, recorded per run. Normal schema is **0020** after a forward-only migration; all 83 table hashes matched. Existing fixture pilots retain **22 seconds**, the **20-second gate**, and their stopped results. Legacy runs retain their original limit. Shared quotas, $0 policy and access remain unchanged; **AT17 stays BLOCKED**. No new model call, PR, push, deployment or Sprint 13 work.

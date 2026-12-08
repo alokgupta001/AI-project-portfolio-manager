@@ -13,8 +13,8 @@ Each section explains its purpose, the information entered, why that information
 
 | **Section** | **Main question it helps answer** |
 | --- | --- |
-| Workspace overview | Where should I start and what needs my attention? |
-| Projects | What are we delivering and how is the work progressing? |
+| Workspace overview | Where should I start, what is causing Unknown/Amber/Red health, and how do I diagnose/fix it? |
+| Projects | What are we delivering, how is progress trending (**ML Forecasts**), and how do we present it (**Present project**)? |
 | Maturity assessments | How consistently do we follow useful working practices? |
 | Command center | Where do managers need to investigate or act? |
 | Integrations and jobs | How do we approve/revoke source authority, import supported data and review conflicts? |
@@ -23,6 +23,7 @@ Each section explains its purpose, the information entered, why that information
 | Document library | Which source version supports this claim, and who may read it? |
 | Resource planning | Do people have enough time for their commitments? |
 | Portfolios | How does our group of projects support business priorities? |
+| AI Chat | Which evidence-backed answers can a selected local or $0 cloud model give about projects, forecasts, or budgets? |
 | Account and access | Who can see or change which information? |
 | Component gallery | How do we keep the application screens consistent? |
 
@@ -35,18 +36,17 @@ while unrestricted model quality and forecast serving remain unverified/planned;
 
 ## 1 Workspace overview
 
-**Presentation sentence:** This is the home page. It helps each person understand where to begin and which responsibilities need attention.
+**Presentation sentence:** This is the home page. It helps each person understand where to begin, see the immediate cause and solution for project health issues, open a deeper ML/AI diagnosis drawer, and find their personal work.
 
-The workspace combines navigation, setup progress, and personal work. A new user can start here without needing to understand every module at once.
+The workspace combines portfolio health KPIs, inline root-cause explanations, drill-down ML/AI diagnostics, navigation, setup progress, and personal work. A new user can start here without needing to understand every module at once.
 
 ### What is inside
 
-- Getting started shows saved setup progress and links to the next steps.
-- My work links to permitted assigned work, open risks, and active assessments.
-- Membership information shows the role in the selected organization.
-- Connected organizations and active sessions help the user understand their account context.
-- Quick links lead to projects, profile and security controls, and member management where permitted.
-- In-app notifications show eligible assignment, review, and import notices. Users can mark them read and control their preference. Eligible notices are displayed for 30 days.
+- **Portfolio overview & KPIs:** Filter by **Portfolio scope** and **Activity period** (`30`, `90`, or `365` days), review **Recorded spend in period**, and click health bars or KPI buttons (`Visible projects`, `Need attention`, `Healthy projects`, `Health coverage`) to filter **Projects in focus**.
+- **Projects in focus (`Cause & solution` + `Diagnose`):** Every project row shows Computed health, Evidence health points, Reported health (with discrepancy alerts), a **Cause & solution** summary explaining missing inputs or active risk drivers, and a **Diagnose** button opening a drawer with the 3-pillar breakdown (`Schedule 40%`, `Financial 35%`, `Capacity 25%`), live **ML milestone forecast**, and grounded **AI diagnosis** with an **AI model** selector.
+- **Getting started & My work:** Shows saved setup progress and links to permitted assigned work, open risks, and active assessments.
+- **Workspace access & Quick links:** Displays active role, connected organizations, sessions, quick shortcuts, and shortcuts to Projects and Member management.
+- **In-app notifications & Command Palette (`Ctrl+K`):** Shows eligible assignment, review, and import notices (30-day display retention) and global record search.
 
 ### Information needed and why
 
@@ -504,8 +504,9 @@ Enterprise PPM connects our project plans, people, money, and management decisio
 
 | **Section** | **Sentence to say** |
 | --- | --- |
-| Workspace overview | This is our starting point and the place to find assigned responsibilities. |
-| Projects | Here we manage the individual project, including tasks, dates, costs, risks, and benefits. |
+| Workspace overview | This is our starting point showing portfolio health KPIs, each project's cause and solution, the Diagnose drawer, and assigned work. |
+| Projects | Here we manage delivery, review weighted Evidence health, open ML Forecasts, or launch Present project. |
+| AI Chat | Here we choose a local or approved $0 cloud model to ask source-cited questions or run Offline records lookup. |
 | Maturity assessments | Here we check how consistently the team follows useful practices and review the evidence. |
 | Command center | Here managers review the overall position and investigate signals that need attention. |
 | Integrations and jobs | Here we bring supported work records into the system and check the import outcome. |
@@ -520,7 +521,7 @@ Governance means the rules for responsibility, decisions, and checks. A baseline
 
 ### Current capabilities and future plans
 
-The current foundation includes accounts and scoped access, delivery records, resource capacity, rubric assessments, defined dashboards, CSV imports, labelled integration fixtures, search, and in-app notices. Live Jira/GitHub acceptance still needs the relevant credentials and external checks. Versioned document intake, English OCR and scoped keyword citations are now local Sprint 09 capabilities. AI analysis, predictive models and wider automated approvals, reminders and reports remain planned.
+The current foundation includes accounts and scoped access, delivery records, resource capacity, rubric assessments, deterministic dashboards, CSV imports, labelled integration fixtures, search, in-app notices, **Workspace overview health cause/solution and the Diagnose drawer**, **Project ML Forecasts**, **Present project** walkthroughs, and **Multi-model AI Chat** (digest-pinned local Ollama + policy-authorized USD 0 free-tier cloud providers with **Offline records lookup**). Live Jira/GitHub acceptance still needs the relevant credentials and external checks. Versioned document intake, English OCR, and scoped keyword citations are verified locally. Automated enterprise transformations and production release remain planned.
 
 ### Suggested closing
 
@@ -554,5 +555,14 @@ conflict review, then `/ml` history import → as-of dataset → CPU baseline �
 model card → artifact download → withdrawal. Choose a synthetic example and call its
 metrics demo evidence, not prediction accuracy. Genuine labels/live credentials were
 unavailable; insufficient-data states are expected. Existing roles/grants and provider
-quotas/$0 controls are unchanged. [User steps](../03-sprints/completed/sprint-12/USER_GUIDE.md)
+quotas/$0 controls are unchanged. All current Sprint 12 controls apply: [User steps](../03-sprints/completed/sprint-12/USER_GUIDE.md)
 and [reviewed closeout](../10-reference/SPRINT-12-LOCAL-CLOSEOUT.md) supply the exact scope.
+
+## 11 AI Chat, Forecasts and Guided Presentation
+
+**Presentation sentence:** Leaders and project managers can explain why a project's health is Unknown, Amber, or Red, inspect an ML milestone forecast, and ask evidence-cited questions using local or approved $0 cloud models.
+
+- **Workspace Overview Diagnose drawer (`/`):** Click **Diagnose** on any project row to inspect the 3-pillar breakdown (`Schedule 40%`, `Financial 35%`, `Capacity 25%`), the live ML milestone miss probability, and a grounded AI diagnosis with an **AI model** selector.
+- **ML Forecasts (`/projects/[id]/forecasts`):** Estimates the probability of missing the next eligible milestone from overdue work, blocked tasks, days remaining, and completion percentage (disclosing its synthetic training data).
+- **Present project (`/present/[id]`):** Walks stakeholders live through all nine portfolio, delivery, finance, staffing, document, forecast, and AI Chat steps without altering records.
+- **Multi-model AI Chat (`/ai`):** Supports digest-pinned local Ollama and USD 0 policy-authorized free-tier cloud providers (`Gemini`, `Groq`, `Puter`, `OpenRouter :free`, `Mistral`) plus **Offline records lookup** when models are disabled or unavailable.
