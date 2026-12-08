@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "@ppm/contracts/schema";
 import { apiError } from "./api-error";
 import { usePilotApi } from "./pilot-api";
@@ -223,14 +223,19 @@ export function ProjectDiagnosisModal({
   const [aiAnswer, setAiAnswer] = useState<ChatAnswer | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
+  const attemptRef = useRef<AbortController | null>(null);
 
   const runAiDiagnosis = useCallback(
     async (target: Project, modelId?: string) => {
+      attemptRef.current?.abort();
+      const attempt = new AbortController();
+      attemptRef.current = attempt;
       setAiBusy(true);
       setAiError("");
       try {
         const res = await transport("/api/v1/ai/chat", {
           method: "POST",
+          signal: attempt.signal,
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             project_id: target.id,
@@ -241,21 +246,28 @@ export function ProjectDiagnosisModal({
           } satisfies S["ChatInput"]),
         });
         const data = await res.json().catch(() => null);
+        if (attempt.signal.aborted) return;
         if (!res.ok) throw new Error(apiError(data, res.status));
         setAiAnswer(data as ChatAnswer);
       } catch (e) {
+        if (attempt.signal.aborted) return;
         setAiError(
           e instanceof Error ? e.message : "AI diagnosis is unavailable.",
         );
       } finally {
-        setAiBusy(false);
+        if (!attempt.signal.aborted && attemptRef.current === attempt) {
+          setAiBusy(false);
+        }
       }
     },
     [transport],
   );
 
   useEffect(() => {
-    if (!project) return;
+    if (!project) {
+      attemptRef.current?.abort();
+      return;
+    }
     let active = true;
     setBriefing(null);
     setBriefingError("");
@@ -290,6 +302,7 @@ export function ProjectDiagnosisModal({
 
     return () => {
       active = false;
+      attemptRef.current?.abort();
     };
   }, [api, project, runAiDiagnosis]);
 

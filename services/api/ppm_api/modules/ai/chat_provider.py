@@ -5,8 +5,9 @@ import json
 import os
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, cast
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -133,6 +134,8 @@ def cloud_schema(schema: dict, *, strict_objects: bool) -> dict:
             if not strict_objects and k in ("additionalProperties",):
                 continue
             out[k] = expand(v)
+        if out.get("type") == "array" and out.get("maxItems") == 0 and out.get("items") == {}:
+            out["items"] = {"type": "string"}
         if "properties" in out:
             if strict_objects:
                 out["required"] = list(out["properties"])
@@ -163,14 +166,47 @@ def _cloud_credential_ok(profile: ModelProfile, settings: Settings) -> str | Non
             return None
     if profile.provider == "gemini":
         if (
-            ai_provider.gemini_block_reason(settings) is not None
+            profile.model != ai_provider.GEMINI_COMPLETION_MODEL
+            or ai_provider.gemini_block_reason(settings) is not None
             or key != settings.ai_api_key.get_secret_value()
+        ):
+            return None
+    if profile.provider == "puter":
+        if (
+            profile.model != "gpt-4.1-mini-2025-04-14"
+            or profile.upstream_provider != "openai-completion"
         ):
             return None
     if profile.provider == "openrouter":
         if not profile.model.endswith(":free") or not profile.upstream_provider:
             return None
     return ref
+
+
+async def _check_openrouter_price(
+    client: httpx.AsyncClient, origin: str, model: str, upstream_provider: str | None
+) -> None:
+    """Require a pinned free model and zero endpoint pricing before OpenRouter generation."""
+    if not model.endswith(":free") or not upstream_provider:
+        raise ModelFailure("SPENDING_NOT_AUTHORIZED")
+    data = await read(
+        client, "GET", origin + "/models/" + quote(model, safe="/:") + "/endpoints", timeout=15
+    )
+    metadata = data.get("data")
+    endpoints = metadata.get("endpoints", []) if isinstance(metadata, dict) else []
+    if not isinstance(endpoints, list) or not endpoints:
+        raise ModelFailure("UNSUPPORTED_CAPABILITY")
+    for endpoint in endpoints:
+        prices = endpoint.get("pricing", {}) if isinstance(endpoint, dict) else {}
+        if not isinstance(prices, dict) or not {"prompt", "completion"} <= prices.keys():
+            raise ModelFailure("SPENDING_NOT_AUTHORIZED")
+        try:
+            if any(
+                not Decimal(str(v)).is_finite() or Decimal(str(v)) != 0 for v in prices.values()
+            ):
+                raise ModelFailure("SPENDING_NOT_AUTHORIZED")
+        except (InvalidOperation, TypeError, ValueError):
+            raise ModelFailure("SPENDING_NOT_AUTHORIZED") from None
 
 
 def _provider_label(provider: ChatProvider, model: str) -> str:
@@ -326,6 +362,11 @@ async def complete_target[T: BaseModel](
         raise ModelFailure("AUTHENTICATION")
 
     if target.provider == "gemini":
+        if (
+            target.model != ai_provider.GEMINI_COMPLETION_MODEL
+            or ai_provider.gemini_block_reason(settings) is not None
+        ):
+            raise ModelFailure("SPENDING_NOT_AUTHORIZED")
         body = dict(
             systemInstruction={"parts": [{"text": system}]},
             contents=[{"role": "user", "parts": [{"text": payload}]}],
@@ -354,13 +395,18 @@ async def complete_target[T: BaseModel](
             raise ModelFailure("INVALID_OUTPUT") from None
 
     if target.provider == "puter":
+        if (
+            target.model != "gpt-4.1-mini-2025-04-14"
+            or target.upstream_provider != "openai-completion"
+        ):
+            raise ModelFailure("CONFIGURATION")
         body = dict(
             interface="puter-chat-completion",
             driver="ai-chat",
             method="complete",
             args=dict(
                 model=target.model,
-                provider=target.upstream_provider or "openai-completion",
+                provider=target.upstream_provider,
                 stream=False,
                 normalize=True,
                 max_tokens=448,
@@ -383,7 +429,13 @@ async def complete_target[T: BaseModel](
             timeout=30,
         )
         if data.get("success") is False or data.get("error"):
-            raise ModelFailure("UNAVAILABLE")
+            err = data.get("error", {})
+            code = err.get("code") if isinstance(err, dict) else None
+            raise ModelFailure(
+                "QUOTA_EXHAUSTED"
+                if code in ("insufficient_funds", "too_many_requests", "usage_limit_exceeded")
+                else "UNAVAILABLE"
+            )
         try:
             result = data.get("result", data)
             content = result["message"]["content"]
@@ -414,6 +466,18 @@ async def complete_target[T: BaseModel](
                 chat_body["reasoning_effort"] = "low"
             elif target.model.startswith("qwen/"):
                 chat_body["reasoning_effort"] = "none"
+        elif target.provider == "openrouter":
+            await _check_openrouter_price(client, origin, target.model, target.upstream_provider)
+            chat_body["max_tokens"] = 448
+            chat_body["provider"] = dict(
+                only=[target.upstream_provider],
+                allow_fallbacks=False,
+                require_parameters=True,
+                data_collection="deny",
+                zdr=True,
+                max_price=dict(prompt=0, completion=0, request=0, image=0),
+            )
+            chat_body["reasoning"] = dict(enabled=False, exclude=True)
         else:
             chat_body["max_tokens"] = 448
         data = await read(
@@ -424,6 +488,15 @@ async def complete_target[T: BaseModel](
             headers={"Authorization": "Bearer " + key},
             timeout=30,
         )
+        if target.provider == "openrouter":
+            usage = data.get("usage")
+            if not isinstance(usage, dict) or "cost" not in usage:
+                raise ModelFailure("SPENDING_NOT_AUTHORIZED")
+            try:
+                if Decimal(str(usage["cost"])) != 0:
+                    raise ModelFailure("SPENDING_NOT_AUTHORIZED")
+            except (InvalidOperation, TypeError, ValueError):
+                raise ModelFailure("SPENDING_NOT_AUTHORIZED") from None
         try:
             content = data["choices"][0]["message"]["content"]
             return schema.model_validate_json(content)

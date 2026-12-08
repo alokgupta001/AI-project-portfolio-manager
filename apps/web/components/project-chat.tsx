@@ -220,12 +220,19 @@ export function ProjectChat({
       )}
       <p className="muted" role="status">
         {provider?.state === "ready"
-          ? `Active model · ${(provider.models ?? []).find((m) => m.id === selectedModelId)?.label || provider.model}`
+          ? (() => {
+              const selected = (provider.models ?? []).find(
+                (m) => m.id === selectedModelId,
+              );
+              return selected?.mode === "cloud"
+                ? `Cloud model · ${selected.label}`
+                : `Local model · ${selected?.model || provider.model}`;
+            })()
           : provider?.state === "disabled"
             ? "AI Chat is disabled in this deployment."
             : provider?.state === "unavailable"
-              ? "AI models are unavailable."
-              : "Checking available AI models…"}
+              ? "The local language model is unavailable."
+              : "Checking the local language model…"}
       </p>
       {provider && provider.state !== "ready" && (
         <div>
@@ -388,7 +395,14 @@ export function ProjectChat({
           )}
         </div>
       </form>
-      {pending && <p role="status">AI model is working…</p>}
+      {pending && (
+        <p role="status">
+          {(provider?.models ?? []).find((m) => m.id === selectedModelId)
+            ?.mode === "cloud"
+            ? "Cloud model is working…"
+            : "Local model is working…"}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {project && !scopeError && (
         <details className="stack">

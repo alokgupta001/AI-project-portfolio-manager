@@ -273,3 +273,122 @@ async def test_discover_and_complete_cloud_chat_targets(tmp_path, monkeypatch):
             client, settings, gemini_target, "Plan only", "forecast?", Plan
         )
         assert gemini_plan.tools[0].name == "forecast"
+
+
+@pytest.mark.asyncio
+async def test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter(tmp_path, monkeypatch):
+    import hashlib
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from ppm_api.modules.ai.contracts import ModelFailure
+    from ppm_api.modules.ai.provider import GEMINI_COMPLETION_MODEL
+
+    gemini_key = "test-gemini-secret"
+    or_key = "test-openrouter-secret"
+    policy_file = tmp_path / "policy.json"
+    policy_file.write_text(
+        json.dumps(
+            {
+                "schema_version": "model-policy-v1",
+                "profiles": [
+                    {
+                        "id": "gemini-wrong-model",
+                        "provider": "gemini",
+                        "model": "gemini-2.5-pro",
+                        "enabled": True,
+                        "billing_class": "verified_free",
+                        "quota_scope": "gemini:test",
+                        "credential_ref": "PPM_AI_API_KEY",
+                        "credential_sha256": hashlib.sha256(gemini_key.encode()).hexdigest(),
+                        "free_tier_confirmed": True,
+                        "data_policy_confirmed": True,
+                        "requests_per_minute": 1,
+                        "requests_per_day": 10,
+                        "tokens_per_minute": 8000,
+                    },
+                    {
+                        "id": "openrouter-free",
+                        "provider": "openrouter",
+                        "model": "meta-llama/llama-3.3-70b-instruct:free",
+                        "upstream_provider": "chutes",
+                        "enabled": True,
+                        "billing_class": "verified_free",
+                        "quota_scope": "openrouter:test",
+                        "credential_ref": "PPM_TEST_OR_KEY",
+                        "credential_sha256": hashlib.sha256(or_key.encode()).hexdigest(),
+                        "free_tier_confirmed": True,
+                        "data_policy_confirmed": True,
+                        "requests_per_minute": 1,
+                        "requests_per_day": 10,
+                        "tokens_per_minute": 8000,
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PPM_AI_API_KEY", gemini_key)
+    monkeypatch.setenv("PPM_TEST_OR_KEY", or_key)
+    settings = cast(
+        Settings,
+        SimpleNamespace(
+            storage_root=tmp_path / "objects",
+            chat_ollama_enabled=False,
+            chat_ollama_model_digest="",
+            chat_ollama_base_url=None,
+            chat_ollama_model=None,
+            ai_ollama_base_url="http://127.0.0.1:11434",
+            ai_ollama_model="qwen3:1.7b",
+            ai_ollama_keep_alive=60,
+            ai_ollama_num_ctx=4096,
+            ai_execution_mode="hybrid",
+            ai_cloud_enabled=True,
+            ai_real_calls_authorized=True,
+            ai_provider="gemini",
+            ai_completion_model=GEMINI_COMPLETION_MODEL,
+            ai_embedding_model="gemini-embedding-2",
+            ai_api_key=SimpleNamespace(get_secret_value=lambda: gemini_key),
+            ai_spend_limit_usd=Decimal("1"),
+            ai_input_usd_per_million=Decimal("0"),
+            ai_output_usd_per_million=Decimal("0"),
+            ai_embedding_usd_per_million=Decimal("0"),
+            ai_gemini_free_tier_project="test-proj",
+            ai_gemini_free_tier_confirmed_at=datetime.now(UTC),
+            ai_gemini_free_tier_key_sha256=hashlib.sha256(gemini_key.encode()).hexdigest(),
+            ai_gemini_daily_call_limit=20,
+            ai_model_registry_path=policy_file,
+        ),
+    )
+
+    def paid_endpoint(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/endpoints"):
+            return httpx.Response(
+                200,
+                json={"data": {"endpoints": [{"pricing": {"prompt": "0.001", "completion": "0"}}]}},
+            )
+        raise AssertionError("Completion must not be called when OpenRouter pricing is non-zero")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(paid_endpoint)) as client:
+        targets, _ = await chat_provider.discover_targets(client, settings)
+        # Positive spend blocks Gemini; non-zero spend also disables _cloud_credential_ok
+        assert targets == []
+        settings_zero = cast(
+            Settings,
+            SimpleNamespace(**(settings.__dict__ | {"ai_spend_limit_usd": Decimal("0")})),
+        )
+        targets, _ = await chat_provider.discover_targets(client, settings_zero)
+        # Wrong Gemini model in policy fails closed; only OpenRouter + fallback exact Gemini remain
+        assert [t.id for t in targets] == [
+            "openrouter:meta-llama/llama-3.3-70b-instruct:free",
+            f"gemini:{GEMINI_COMPLETION_MODEL}",
+        ]
+        with pytest.raises(ModelFailure) as unknown_err:
+            await chat_provider.resolve_target(client, settings_zero, "gemini:gemini-2.5-pro")
+        assert unknown_err.value.code == "MODEL_NOT_INSTALLED"
+        or_target = await chat_provider.resolve_target(
+            client, settings_zero, "openrouter:meta-llama/llama-3.3-70b-instruct:free"
+        )
+        with pytest.raises(ModelFailure) as spend_err:
+            await chat_provider.complete_target(client, settings_zero, or_target, "Plan", "?", Plan)
+        assert spend_err.value.code == "SPENDING_NOT_AUTHORIZED"
