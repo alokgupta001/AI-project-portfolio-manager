@@ -2703,3 +2703,56 @@ body > main > footer {
 .chat-user strong {
   margin-inline-end: 0.45rem;
 }
+.health-cause {
+  max-width: 360px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.health-cause strong {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.health-cause small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.diagnosis-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.diagnosis-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.diagnosis-section h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.diagnosis-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.diagnosis-item {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.diagnosis-item dt {
+  font-size: 13px;
+}
+.diagnosis-item dd {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.diagnosis-claims {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+}

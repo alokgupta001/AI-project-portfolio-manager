@@ -4,6 +4,7 @@ import type { components } from "@ppm/contracts/schema";
 import { Button, DataTable, Field, Skeleton, StatePanel } from "./ui";
 import { Icon, type IconName } from "./icon";
 import { usePilotApi } from "./pilot-api";
+import { ProjectDiagnosisModal, summarizeHealth } from "./project-diagnosis";
 
 type S = components["schemas"];
 const healthStates = ["Green", "Amber", "Red", "Unknown"] as const;
@@ -50,6 +51,9 @@ export function WorkspaceHome({
   const [portfolio, setPortfolio] = useState("");
   const [days, setDays] = useState(30);
   const [filter, setFilter] = useState<HealthFilter>("All");
+  const [diagnosing, setDiagnosing] = useState<S["ProjectMetrics"] | null>(
+    null,
+  );
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const timezone = useRef("UTC");
@@ -106,6 +110,8 @@ export function WorkspaceHome({
     };
   }, [api, portfolio, days, refresh]);
   const projects = snapshot?.projects || [];
+  const amber = Number(snapshot?.amber ?? 30);
+  const red = Number(snapshot?.red ?? 60);
   const periodSpend =
     snapshot?.totals.filter((metric) => metric.key.endsWith("_period_spend")) ||
     [];
@@ -471,7 +477,10 @@ export function WorkspaceHome({
             rows={visible}
             rowKey={(p) => p.id}
             caption="Projects in focus"
-            searchText={(p) => `${p.name} ${healthOf(p)} ${p.reported_health}`}
+            searchText={(p) => {
+              const d = summarizeHealth(p, amber, red);
+              return `${p.name} ${healthOf(p)} ${p.reported_health} ${d.reason} ${d.solution}`;
+            }}
             pageSize={5}
             columns={[
               {
@@ -526,6 +535,28 @@ export function WorkspaceHome({
                       </small>
                     )}
                   </span>
+                ),
+              },
+              {
+                key: "cause",
+                label: "Cause & solution",
+                render: (p) => {
+                  const d = summarizeHealth(p, amber, red);
+                  return (
+                    <div className="health-cause">
+                      <strong>{d.reason}</strong>
+                      <small>{d.solution}</small>
+                    </div>
+                  );
+                },
+              },
+              {
+                key: "diagnosis",
+                label: "AI / ML",
+                render: (p) => (
+                  <Button variant="secondary" onClick={() => setDiagnosing(p)}>
+                    Diagnose<span className="sr-only"> {p.name}</span>
+                  </Button>
                 ),
               },
             ]}
@@ -595,6 +626,13 @@ export function WorkspaceHome({
           </a>
         ))}
       </section>
+      <ProjectDiagnosisModal
+        project={diagnosing}
+        amber={amber}
+        red={red}
+        transport={transport}
+        onClose={() => setDiagnosing(null)}
+      />
     </>
   );
 }

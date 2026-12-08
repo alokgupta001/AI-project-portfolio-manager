@@ -3545,14 +3545,16 @@ export interface components {
             forecasts: components["schemas"]["ChatForecast"][];
             /** Model */
             model: string;
+            /** Model Id */
+            model_id?: string | null;
             /** Project Name */
             project_name: string | null;
             /**
              * Provider
              * @default ollama
-             * @constant
+             * @enum {string}
              */
-            provider: "ollama";
+            provider: "ollama" | "gemini" | "groq" | "puter" | "openrouter" | "mistral";
             /**
              * Turn
              * Format: uuid
@@ -3578,12 +3580,33 @@ export interface components {
         };
         /** ChatInput */
         ChatInput: {
+            /** Model Id */
+            model_id?: string | null;
             /** Previous Turn */
             previous_turn?: string | null;
             /** Project Id */
             project_id?: string | null;
             /** Question */
             question: string;
+        };
+        /** ChatModelOption */
+        ChatModelOption: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "local" | "cloud";
+            /** Model */
+            model: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "ollama" | "gemini" | "groq" | "puter" | "openrouter" | "mistral";
         };
         /** ChatSource */
         ChatSource: {
@@ -3606,8 +3629,12 @@ export interface components {
         };
         /** ChatStatus */
         ChatStatus: {
+            /** Default Model Id */
+            default_model_id?: string | null;
             /** Model */
             model: string | null;
+            /** Models */
+            models?: components["schemas"]["ChatModelOption"][];
             /**
              * State
              * @enum {string}

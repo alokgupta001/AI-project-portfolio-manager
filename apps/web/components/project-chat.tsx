@@ -86,6 +86,7 @@ export function ProjectChat({
   const api = usePilotApi(transport);
   const [name, setName] = useState(projectName || "");
   const [provider, setProvider] = useState<S["ChatStatus"]>();
+  const [selectedModelId, setSelectedModelId] = useState("");
   const [check, setCheck] = useState(0);
   const [turns, setTurns] = useState<Exchange[]>([]);
   const [draft, setDraft] = useState("");
@@ -117,7 +118,14 @@ export function ProjectChat({
     setProvider(undefined);
     void api<S["ChatStatus"]>("ai/chat/status")
       .then((status) => {
-        if (live) setProvider(status);
+        if (!live) return;
+        setProvider(status);
+        const options = status.models ?? [];
+        setSelectedModelId((current) =>
+          options.some((m) => m.id === current)
+            ? current
+            : status.default_model_id || options[0]?.id || "",
+        );
       })
       .catch(() => {
         if (live) setProvider({ state: "unavailable", model: null });
@@ -153,15 +161,15 @@ export function ProjectChat({
         body: JSON.stringify({
           project_id: project || null,
           previous_turn: turns.at(-1)?.answer.turn || null,
+          model_id: selectedModelId || null,
           question,
         } satisfies S["ChatInput"]),
       });
       const data = await response.json().catch(() => null);
       if (attempt.signal.aborted) return;
-      if (response.status === 503)
+      if (response.status === 503 && !selectedModelId)
         setProvider({ state: "unavailable", model: null });
       if (!response.ok) throw new Error(apiError(data, response.status));
-      setProvider({ state: "ready", model: data.model });
       setTurns((current) =>
         [...current, { question, answer: data }].slice(-20),
       );
@@ -195,14 +203,29 @@ export function ProjectChat({
         </Button>
       </div>
       {scopeError && <p role="alert">{scopeError}</p>}
+      {(provider?.models?.length ?? 0) > 0 && (
+        <Field label="AI model">
+          <select
+            value={selectedModelId}
+            disabled={!!pending}
+            onChange={(e) => setSelectedModelId(e.target.value)}
+          >
+            {(provider?.models ?? []).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <p className="muted" role="status">
         {provider?.state === "ready"
-          ? `Local model · ${provider.model}`
+          ? `Active model · ${(provider.models ?? []).find((m) => m.id === selectedModelId)?.label || provider.model}`
           : provider?.state === "disabled"
             ? "AI Chat is disabled in this deployment."
             : provider?.state === "unavailable"
-              ? "The local language model is unavailable."
-              : "Checking the local language model…"}
+              ? "AI models are unavailable."
+              : "Checking available AI models…"}
       </p>
       {provider && provider.state !== "ready" && (
         <div>
@@ -227,7 +250,9 @@ export function ProjectChat({
                   <strong>You</strong> {question}
                 </p>
                 <div className="stack">
-                  <strong>Assistant</strong>
+                  <strong>
+                    Assistant · {answer.provider} ({answer.model})
+                  </strong>
                   {answer.claims.length > 0 && tabular && (
                     <div
                       className="table-scroll"
@@ -363,7 +388,7 @@ export function ProjectChat({
           )}
         </div>
       </form>
-      {pending && <p role="status">Local model is working…</p>}
+      {pending && <p role="status">AI model is working…</p>}
       {error && <p role="alert">{error}</p>}
       {project && !scopeError && (
         <details className="stack">

@@ -3691,6 +3691,17 @@
             "title": "Model",
             "type": "string"
           },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
           "project_name": {
             "anyOf": [
               {
@@ -3703,8 +3714,15 @@
             "title": "Project Name"
           },
           "provider": {
-            "const": "ollama",
             "default": "ollama",
+            "enum": [
+              "ollama",
+              "gemini",
+              "groq",
+              "puter",
+              "openrouter",
+              "mistral"
+            ],
             "title": "Provider",
             "type": "string"
           },
@@ -3777,6 +3795,18 @@
       "ChatInput": {
         "additionalProperties": false,
         "properties": {
+          "model_id": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
           "previous_turn": {
             "anyOf": [
               {
@@ -3812,6 +3842,52 @@
           "question"
         ],
         "title": "ChatInput",
+        "type": "object"
+      },
+      "ChatModelOption": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "local",
+              "cloud"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "ollama",
+              "gemini",
+              "groq",
+              "puter",
+              "openrouter",
+              "mistral"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "model",
+          "label",
+          "mode"
+        ],
+        "title": "ChatModelOption",
         "type": "object"
       },
       "ChatSource": {
@@ -3905,6 +3981,17 @@
       "ChatStatus": {
         "additionalProperties": false,
         "properties": {
+          "default_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Model Id"
+          },
           "model": {
             "anyOf": [
               {
@@ -3915,6 +4002,13 @@
               }
             ],
             "title": "Model"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ChatModelOption"
+            },
+            "title": "Models",
+            "type": "array"
           },
           "state": {
             "enum": [

@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 import httpx
 from fastapi import Request
-from pydantic import Field
+from pydantic import BaseModel, Field
 from redis.exceptions import RedisError
 
 from ppm_api.config import Settings
@@ -97,14 +97,24 @@ class PreviousTurn(Strict):
 
 async def status(request: Request) -> dict:
     settings = request.app.state.settings
-    if not settings.chat_ollama_enabled:
-        return {"state": "disabled", "model": None}
     try:
-        async with httpx.AsyncClient(trust_env=False) as client:
-            model = await chat_provider.require_model(client, settings)
+        async with httpx.AsyncClient(trust_env=False, timeout=5) as client:
+            targets, any_configured = await chat_provider.discover_targets(client, settings)
     except (httpx.HTTPError, ModelFailure):
-        return {"state": "unavailable", "model": None}
-    return {"state": "ready", "model": model}
+        return {"state": "unavailable", "model": None, "default_model_id": None, "models": []}
+    if not targets:
+        return {
+            "state": "disabled" if not any_configured else "unavailable",
+            "model": None,
+            "default_model_id": None,
+            "models": [],
+        }
+    return {
+        "state": "ready",
+        "model": targets[0].model,
+        "default_model_id": targets[0].id,
+        "models": [t.to_option().model_dump() for t in targets],
+    }
 
 
 async def answer(body: ChatInput, request: Request) -> ChatAnswer:
@@ -122,10 +132,6 @@ async def answer(body: ChatInput, request: Request) -> ChatAnswer:
             await delivery.get(p, "projects", body.project_id, True) if body.project_id else None
         )
         name = project["name"] if project else None
-    if not settings.chat_ollama_enabled:
-        delivery.fail(
-            503, "AI Chat is disabled. An administrator can enable a local language model."
-        )
     await limited(request, "local-chat", str(viewer), 30)
     prefix = f"ppm:assistant:{org}:{viewer}:{body.project_id or 'workspace'}:"
     previous = PreviousTurn(questions=[], sources=[])
@@ -135,18 +141,21 @@ async def answer(body: ChatInput, request: Request) -> ChatAnswer:
             if raw is None:
                 delivery.fail(409, "This conversation expired or changed scope. Start a new chat.")
             previous = PreviousTurn.model_validate_json(raw)
+        async with httpx.AsyncClient(trust_env=False, timeout=100) as client:
+            target = await chat_provider.resolve_target(client, settings, body.model_id)
         lease_id = uuid4()
-        lease = "ppm:assistant:ollama:lease"
+        lease = f"ppm:assistant:{target.provider}:lease"
         if not await redis.set(lease, str(lease_id), nx=True, ex=146):
-            delivery.fail(429, "The local model is answering another question. Retry shortly.")
+            delivery.fail(
+                429, f"The {target.provider} model is answering another question. Retry shortly."
+            )
         try:
             async with asyncio.timeout(130):
                 async with httpx.AsyncClient(trust_env=False, timeout=100) as client:
-                    model = await chat_provider.require_model(client, settings)
                     reply, claims, forecasts = await turn(
                         client,
                         settings,
-                        model,
+                        target,
                         body,
                         request,
                         question,
@@ -174,7 +183,9 @@ async def answer(body: ChatInput, request: Request) -> ChatAnswer:
             await redis.set(prefix + str(turn_id), saved.model_dump_json(), ex=1800)
             return ChatAnswer(
                 turn=turn_id,
-                model=model,
+                provider=target.provider,
+                model=target.model,
+                model_id=target.id,
                 project_name=name,
                 answer=reply,
                 claims=claims,
@@ -190,16 +201,35 @@ async def answer(body: ChatInput, request: Request) -> ChatAnswer:
             )
     except (httpx.HTTPError, ModelFailure, TimeoutError, RedisError) as exc:
         reason = exc.code if isinstance(exc, ModelFailure) else type(exc).__name__
-        log.warning("Local AI Chat turn failed (%s)", reason)
+        log.warning("AI Chat turn failed (%s)", reason)
+        if reason == "CONFIGURATION":
+            delivery.fail(
+                503, "AI Chat is disabled. An administrator can enable a local or cloud model."
+            )
+        if reason == "MODEL_NOT_INSTALLED":
+            delivery.fail(422, "The selected AI model is unavailable.")
         delivery.fail(
-            503, "The local language model could not answer. Check provider status and retry."
+            503, "The selected language model could not answer. Check provider status and retry."
         )
+
+
+async def _complete_turn[T: BaseModel](
+    client: httpx.AsyncClient,
+    settings: Settings,
+    target: chat_provider.ChatTarget | str,
+    system: str,
+    payload: str,
+    schema: type[T],
+) -> T:
+    if isinstance(target, str):
+        return await chat_provider.complete(client, settings, target, system, payload, schema)
+    return await chat_provider.complete_target(client, settings, target, system, payload, schema)
 
 
 async def turn(
     client: httpx.AsyncClient,
     settings: Settings,
-    model: str,
+    target: chat_provider.ChatTarget | str,
     body: ChatInput,
     request: Request,
     question: str,
@@ -235,10 +265,10 @@ async def turn(
     general_context = json.dumps(
         {"question": question, "earlier_questions": context["earlier_questions"]}
     )
-    plan = await chat_provider.complete(client, settings, model, PLAN, json.dumps(context), Plan)
+    plan = await _complete_turn(client, settings, target, PLAN, json.dumps(context), Plan)
     if plan.mode == "general" and not plan.tools and not plan.use_previous:
-        general = await chat_provider.complete(
-            client, settings, model, GENERAL, general_context, GeneralAnswer
+        general = await _complete_turn(
+            client, settings, target, GENERAL, general_context, GeneralAnswer
         )
         async with authenticated(request) as p:
             if body.project_id:
@@ -286,8 +316,8 @@ async def turn(
         reason = "More than one work item has that name. Which record do you mean?"
     if not allowed and not reads.forecasts:
         if body.project_id is None and not any(tool.project for tool in plan.tools):
-            general = await chat_provider.complete(
-                client, settings, model, GENERAL, general_context, GeneralAnswer
+            general = await _complete_turn(
+                client, settings, target, GENERAL, general_context, GeneralAnswer
             )
             async with authenticated(request):
                 pass
@@ -305,7 +335,7 @@ async def turn(
             ensure_ascii=False,
             separators=(",", ":"),
         )
-        output = await chat_provider.complete(client, settings, model, SYNTHESIS, payload, Reply)
+        output = await _complete_turn(client, settings, target, SYNTHESIS, payload, Reply)
     selected = [ref for ref in dict.fromkeys(output.refs) if ref in allowed]
     if not selected and not output.clarification and facts:
         selected = list(facts)[:5]
