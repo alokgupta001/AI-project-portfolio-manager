@@ -3,6 +3,8 @@
 AI-PPM brings portfolio/project records, resource capacity, maturity assessments,
 document evidence and controlled AI review into one application.
 
+**Project completed on 15 December 2026.**
+
 Start with the [project map](docs/01-architecture/PROJECT_MAP.md). It explains the
 folders, each backend feature and the path a request or background job follows.
 
