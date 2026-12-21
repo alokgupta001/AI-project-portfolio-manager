@@ -247,10 +247,11 @@ def _profile_scope_ok(
     except ModelFailure:
         return False
     tenant_rules = egress.get(str(tenant))
-    if not isinstance(tenant_rules, dict) or project is None:
+    if not isinstance(tenant_rules, dict):
         return False
-    proj_rules = tenant_rules.get(str(project))
-    rule = proj_rules.get(profile.provider) if isinstance(proj_rules, dict) else None
+    scope_key = str(project) if project is not None else "workspace"
+    scope_rules = tenant_rules.get(scope_key)
+    rule = scope_rules.get(profile.provider) if isinstance(scope_rules, dict) else None
     return isinstance(rule, list) and len(rule) > 0
 
 

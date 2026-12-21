@@ -362,7 +362,9 @@ function ProjectDiagnosisBody({
         if (isScopeActive()) setBriefingError(e.message);
       });
 
-    void api<ChatStatus>("ai/chat/status")
+    void api<ChatStatus>(
+      `ai/chat/status?project_id=${encodeURIComponent(project.id)}`,
+    )
       .then((status) => {
         if (!isScopeActive()) return;
         setChatStatus(status);
@@ -387,7 +389,11 @@ function ProjectDiagnosisBody({
   }, [api, invalidateAi, project.id, runAiDiagnosis, scopeKey]);
 
   const metricSource = briefing?.project ?? project;
-  const summary = summarizeHealth(metricSource, amber, red);
+  const parsedAmber = briefing ? Number(briefing.amber) : NaN;
+  const parsedRed = briefing ? Number(briefing.red) : NaN;
+  const effectiveAmber = Number.isFinite(parsedAmber) ? parsedAmber : amber;
+  const effectiveRed = Number.isFinite(parsedRed) ? parsedRed : red;
+  const summary = summarizeHealth(metricSource, effectiveAmber, effectiveRed);
   const forecast = briefing?.forecast;
   const forecastState = briefing ? describeForecastState(forecast) : null;
 

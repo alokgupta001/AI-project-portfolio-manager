@@ -281,6 +281,38 @@ async def test_discover_and_complete_cloud_chat_targets(tmp_path, monkeypatch):
         )
         assert all(t.id != "groq:openai/gpt-oss-20b" for t in other_targets)
 
+        # Workspace scope (project=None) stays denied without an explicit workspace egress rule
+        ws_denied, _ = await chat_provider.discover_targets(
+            client, settings, tenant=tenant_id, project=None
+        )
+        assert all(t.id != "groq:openai/gpt-oss-20b" for t in ws_denied)
+
+        # Workspace scope succeeds only when both allowed_projects and workspace egress allow it
+        ws_policy = json.loads(policy_file.read_text(encoding="utf-8"))
+        ws_policy["profiles"][0]["allowed_projects"] = []
+        ws_policy_file = tmp_path / "ws-policy.json"
+        ws_policy_file.write_text(json.dumps(ws_policy), encoding="utf-8")
+        ws_egress = json.loads(egress_file.read_text(encoding="utf-8"))
+        ws_egress[str(tenant_id)]["workspace"] = {"groq": ["chat:workspace"]}
+        ws_egress_file = tmp_path / "ws-egress.json"
+        ws_egress_file.write_text(json.dumps(ws_egress), encoding="utf-8")
+        ws_settings = cast(
+            Settings,
+            SimpleNamespace(
+                **(
+                    settings.__dict__
+                    | {
+                        "ai_model_registry_path": ws_policy_file,
+                        "ai_egress_policy_path": ws_egress_file,
+                    }
+                )
+            ),
+        )
+        ws_allowed, _ = await chat_provider.discover_targets(
+            client, ws_settings, tenant=tenant_id, project=None
+        )
+        assert any(t.id == "groq:openai/gpt-oss-20b" for t in ws_allowed)
+
         targets, configured = await chat_provider.discover_targets(
             client, settings, tenant=tenant_id, project=project_id
         )

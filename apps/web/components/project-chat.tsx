@@ -573,7 +573,10 @@ export function ProjectChat({
   useEffect(() => {
     let live = true;
     setProvider(undefined);
-    void api<S["ChatStatus"]>("ai/chat/status")
+    const statusPath = project
+      ? `ai/chat/status?project_id=${encodeURIComponent(project)}`
+      : "ai/chat/status";
+    void api<S["ChatStatus"]>(statusPath)
       .then((status) => {
         if (!live) return;
         setProvider(status);
@@ -590,7 +593,7 @@ export function ProjectChat({
     return () => {
       live = false;
     };
-  }, [api, check]);
+  }, [api, check, project]);
 
   // Invalidate any stored retry if scope, model, or parent turn changed.
   useEffect(() => {

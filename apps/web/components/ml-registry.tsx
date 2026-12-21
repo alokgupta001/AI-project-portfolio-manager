@@ -710,6 +710,10 @@ export function GroundTruthForm({
   const [metricName, setMetricName] = useState("");
   const [actualValue, setActualValue] = useState<string>("");
   const submitting = useRef(false);
+  const attemptRef = useRef<{
+    payloadKey: string;
+    idempotencyKey: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -752,14 +756,21 @@ export function GroundTruthForm({
         metric_name: metricName.trim(),
         actual_value: Number(actualValue),
       };
+      const payloadKey = JSON.stringify(payload);
+      if (attemptRef.current?.payloadKey !== payloadKey) {
+        attemptRef.current = {
+          payloadKey,
+          idempotencyKey: crypto.randomUUID(),
+        };
+      }
 
       const res = await executeFetch("/api/v1/ml/feedback", {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "idempotency-key": crypto.randomUUID(),
+          "idempotency-key": attemptRef.current.idempotencyKey,
         },
-        body: JSON.stringify(payload),
+        body: payloadKey,
       });
 
       if (!res.ok) {
@@ -767,6 +778,7 @@ export function GroundTruthForm({
         throw new Error(apiError(errPayload, res.status));
       }
 
+      attemptRef.current = null;
       const data = (await res.json()) as GroundTruthFeedbackResponse;
       setNotice(
         `Ground truth recorded successfully! ID: ${data.id.slice(0, 8)}… for ${data.metric_name} = ${data.actual_value}`,

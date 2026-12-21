@@ -1002,7 +1002,7 @@ test("redesign: diagnosis drawer preserves deterministic evidence, model control
       : fx.briefingA;
     await route.fulfill({ json: data });
   });
-  await page.route("**/api/v1/ai/chat/status", async (route) => {
+  await page.route("**/api/v1/ai/chat/status*", async (route) => {
     const data: S["ChatStatus"] =
       statusMode === "ready"
         ? {
@@ -1427,7 +1427,7 @@ test("redesign: diagnosis isolates late responses, aborts stale runs, clears pri
       json: url.pathname.includes(fx.projectB.id) ? fx.briefingB : fx.briefingA,
     });
   });
-  await page.route("**/api/v1/ai/chat/status", async (route) => {
+  await page.route("**/api/v1/ai/chat/status*", async (route) => {
     await route.fulfill({
       json: {
         state: "ready",
@@ -1702,7 +1702,7 @@ test("redesign: diagnosis drawer reflows and preserves keyboard focus at native 
     await page.route("**/api/v1/command/projects/*/briefing", async (route) => {
       await route.fulfill({ json: fx.briefingA });
     });
-    await page.route("**/api/v1/ai/chat/status", async (route) => {
+    await page.route("**/api/v1/ai/chat/status*", async (route) => {
       await route.fulfill({
         json: {
           state: "ready",
@@ -3460,7 +3460,7 @@ test("P14 forecast labels distinguish available 0/44/100, insufficient, unavaila
       json: makeBriefing(isB ? metricB : metricA, activeMode),
     });
   });
-  await page.route("**/api/v1/ai/chat/status", async (route) => {
+  await page.route("**/api/v1/ai/chat/status*", async (route) => {
     reqLog.push("GET /api/v1/ai/chat/status");
     await route.fulfill({
       json: { state: "disabled", model: null } satisfies S["ChatStatus"],

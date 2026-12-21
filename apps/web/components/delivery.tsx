@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { apiError } from "./api-error";
 import { createApiClient } from "@ppm/contracts";
@@ -452,6 +452,7 @@ export function RecordEditor({
             body: body as DeliveryInput,
           }),
         );
+      pendingRef.current = false;
       onSaved();
       onClose();
     } catch (e) {
@@ -890,6 +891,14 @@ export function Delivery({
     kind: Kind;
     row: DeliveryRecord | null;
   } | null>(null);
+  const editorPendingRef = useRef(false);
+  const handleEditorStateChange = useCallback(
+    (state: { dirty: boolean; pending: boolean }) => {
+      editorPendingRef.current = state.pending;
+      onStateChange?.(state);
+    },
+    [onStateChange],
+  );
   const [history, setHistory] = useState<
     components["schemas"]["HistoryView"][] | null
   >(null);
@@ -2174,7 +2183,9 @@ export function Delivery({
       )}
       <Modal
         open={Boolean(!reviewOnly && editor)}
-        onClose={() => setEditor(null)}
+        onClose={() => {
+          if (!editorPendingRef.current) setEditor(null);
+        }}
         title={
           editor
             ? `${editor.row ? "Edit" : "Create"} ${labels[editor.kind]}`
@@ -2200,8 +2211,11 @@ export function Delivery({
             }
             client={client}
             reviewOnly={reviewOnly}
-            onStateChange={onStateChange}
-            onClose={() => setEditor(null)}
+            onStateChange={handleEditorStateChange}
+            onClose={() => {
+              editorPendingRef.current = false;
+              setEditor(null);
+            }}
             onSaved={() => {
               setNotice("Record saved.");
               setRefresh((v) => v + 1);

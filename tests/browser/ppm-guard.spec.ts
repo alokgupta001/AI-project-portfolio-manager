@@ -179,7 +179,7 @@ async function intercept(
   status: (route: Route) => Promise<void>,
   send: (route: Route) => Promise<void>,
 ) {
-  await page.route("**/api/v1/ai/chat/status", async (route) => {
+  await page.route("**/api/v1/ai/chat/status*", async (route) => {
     if (route.request().method() !== "GET") {
       await route.abort();
       throw new Error("Unexpected chat status method");

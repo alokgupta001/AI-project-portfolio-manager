@@ -928,7 +928,7 @@ test("P13 follows chat citation href with zero mutations and keeps guided scope 
   let citationCalls = 0;
   let guidedListProject: string | null = null;
 
-  await page.route("**/api/v1/ai/chat/status", (route) =>
+  await page.route("**/api/v1/ai/chat/status*", (route) =>
     route.fulfill({
       json: {
         state: "ready",

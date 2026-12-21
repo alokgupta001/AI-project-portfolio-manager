@@ -325,7 +325,7 @@ test("P01 chat layout renders centered welcome, slim header, disclosure picker, 
         },
       });
     });
-    await page.route("**/api/v1/ai/chat/status", (route) => {
+    await page.route("**/api/v1/ai/chat/status*", (route) => {
       requests.push("GET /api/v1/ai/chat/status");
       if (chatDown) {
         return route.fulfill({
@@ -739,7 +739,7 @@ test("P01 320px long names, project selection, operations focus return and guide
       },
     }),
   );
-  await page.route("**/api/v1/ai/chat/status", (route) =>
+  await page.route("**/api/v1/ai/chat/status*", (route) =>
     route.fulfill({
       json: {
         state: "ready",
@@ -902,7 +902,7 @@ test("P02 composer preserves drafts across success, failure, retry, stop waiting
         },
       });
     });
-    await page.route("**/api/v1/ai/chat/status", (route) => {
+    await page.route("**/api/v1/ai/chat/status*", (route) => {
       requests.push("GET /api/v1/ai/chat/status");
       if (statusMode === "down") {
         return route.fulfill({
@@ -1493,7 +1493,7 @@ test("P02 New chat, project change and unmount abort late responses cleanly and 
       },
     }),
   );
-  await page.route("**/api/v1/ai/chat/status", (route) =>
+  await page.route("**/api/v1/ai/chat/status*", (route) =>
     route.fulfill({
       json: {
         state: "ready",
@@ -1705,7 +1705,7 @@ test("P03 inspectable source trail orders answer first, supports per-turn List/T
         },
       });
     });
-    await page.route("**/api/v1/ai/chat/status", (route) => {
+    await page.route("**/api/v1/ai/chat/status*", (route) => {
       requests.push("GET /api/v1/ai/chat/status");
       return route.fulfill({
         json: {
@@ -2256,7 +2256,7 @@ test("P03 narrow table scroll, guided new-tab links and org switch clears prior 
       },
     });
   });
-  await page.route("**/api/v1/ai/chat/status", (route) =>
+  await page.route("**/api/v1/ai/chat/status*", (route) =>
     route.fulfill({
       json: {
         state: "ready",
@@ -2443,7 +2443,7 @@ test("P14 chat forecast summary matches training caveat, timezone, model evaluat
   }
 
   let chatPosts = 0;
-  await page.route("**/api/v1/ai/chat/status", (route) =>
+  await page.route("**/api/v1/ai/chat/status*", (route) =>
     route.fulfill({
       json: {
         state: "ready",
