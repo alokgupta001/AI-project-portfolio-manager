@@ -250,6 +250,7 @@ export function ModelRegistryTable({
   const indexRequest = useRef<AbortController | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
   const selection = useRef<string | null>(null);
+  const selectionGen = useRef(0);
   const detailTrigger = useRef<HTMLElement | null>(null);
 
   const fetchResource = useCallback(
@@ -350,6 +351,7 @@ export function ModelRegistryTable({
     return record;
   }
   function closeDetail() {
+    selectionGen.current += 1;
     detailRequest.current?.abort();
     selection.current = null;
     setSelectedId(null);
@@ -362,6 +364,7 @@ export function ModelRegistryTable({
     const id = raw.trim().toLowerCase();
     if (!admin || !id) return;
     detailTrigger.current = trigger;
+    selectionGen.current += 1;
     detailRequest.current?.abort();
     const controller = new AbortController();
     detailRequest.current = controller;
@@ -389,6 +392,7 @@ export function ModelRegistryTable({
     event.preventDefault();
     if (!admin || !registrationRun || loadError || write.current) return;
     write.current = true;
+    const startGen = selectionGen.current;
     setActionBusy("register");
     setError("");
     setNotice("");
@@ -409,10 +413,12 @@ export function ModelRegistryTable({
           apiError(await response.json().catch(() => null), response.status),
         );
       const record: ModelItem = await response.json();
-      detailRequest.current?.abort();
-      selection.current = record.id;
-      setSelectedId(record.id);
-      setLoadingDetail(false);
+      if (selectionGen.current === startGen) {
+        detailRequest.current?.abort();
+        selection.current = record.id;
+        setSelectedId(record.id);
+        setLoadingDetail(false);
+      }
       remember(record);
       setNotice(
         "Registered candidate " +

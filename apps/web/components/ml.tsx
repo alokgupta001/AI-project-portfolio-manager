@@ -256,6 +256,9 @@ export function ML({
   const [active, setActive] = useState<Run | null>(null);
   const [selectedRunId, setSelectedRunId] = useState("");
   const [readingRun, setReadingRun] = useState(false);
+  const [registryEntity, setRegistryEntity] = useState<
+    "project" | "milestone" | "sprint" | "team"
+  >("project");
   const runRequest = useRef(0);
   const [runStatusError, setRunStatusError] = useState("");
   const acting = useRef(false);
@@ -540,6 +543,9 @@ export function ML({
                                 "POST",
                                 {},
                               );
+                              runRequest.current += 1;
+                              setSelectedRunId("");
+                              setReadingRun(false);
                               setActive(null);
                               setNotice(
                                 "History withdrawn. Dataset builds, runs and artifact access now reject its descendants.",
@@ -800,29 +806,46 @@ export function ML({
                       Download model card & artifacts
                     </button>
                     {!["queued", "running"].includes(active.status) && (
-                      <button
-                        disabled={busy}
-                        onClick={() =>
-                          void action(async () => {
-                            const entity =
-                              active.card.target === "sentiment"
-                                ? "team"
-                                : "project";
-                            const registered = await api<{
-                              id: string;
-                              state: string;
-                            }>("/registry", "POST", {
-                              run_id: active.id,
-                              entity,
-                            });
-                            setNotice(
-                              `Registered candidate ${registered.id.slice(0, 8)} (${registered.state}). Open Model registry to inspect.`,
-                            );
-                          })
-                        }
-                      >
-                        Register in Model Registry
-                      </button>
+                      <>
+                        <label>
+                          Registry entity{" "}
+                          <select
+                            value={registryEntity}
+                            disabled={busy}
+                            onChange={(e) =>
+                              setRegistryEntity(
+                                e.target.value as
+                                  "project" | "milestone" | "sprint" | "team",
+                              )
+                            }
+                          >
+                            <option value="project">project</option>
+                            <option value="milestone">milestone</option>
+                            <option value="sprint">sprint</option>
+                            <option value="team">team</option>
+                          </select>
+                        </label>
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            void action(async () => {
+                              const entity = registryEntity;
+                              const registered = await api<{
+                                id: string;
+                                state: string;
+                              }>("/registry", "POST", {
+                                run_id: active.id,
+                                entity,
+                              });
+                              setNotice(
+                                `Registered candidate ${registered.id.slice(0, 8)} (${registered.state}). Open Model registry to inspect.`,
+                              );
+                            })
+                          }
+                        >
+                          Register in Model Registry
+                        </button>
+                      </>
                     )}
                     <a className="button secondary" href="/ml/registry">
                       Open Model Registry

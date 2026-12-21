@@ -107,6 +107,8 @@ TCPAddr 127.0.0.1
 DatabaseDirectory /var/ppm/clamav
 LogTime yes
 CLAMD
+    chown root:clamav /tmp/submission-clamd.conf
+    chmod 0640 /tmp/submission-clamd.conf
     gosu clamav clamd --config-file=/tmp/submission-clamd.conf &
     scanner_pid=$!
     application_pids+=("$scanner_pid")

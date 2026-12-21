@@ -386,10 +386,10 @@ function ProjectDiagnosisBody({
     };
   }, [api, invalidateAi, project.id, runAiDiagnosis, scopeKey]);
 
-  const summary = summarizeHealth(project, amber, red);
+  const metricSource = briefing?.project ?? project;
+  const summary = summarizeHealth(metricSource, amber, red);
   const forecast = briefing?.forecast;
   const forecastState = briefing ? describeForecastState(forecast) : null;
-  const metricSource = briefing?.project ?? project;
 
   return (
     <div className="stack">
@@ -398,20 +398,20 @@ function ProjectDiagnosisBody({
           <h3>Health cause & solution</h3>
           <Badge
             tone={
-              project.computed_health === "Green"
+              metricSource.computed_health === "Green"
                 ? "success"
-                : project.computed_health === "Unknown"
+                : metricSource.computed_health === "Unknown"
                   ? "neutral"
                   : "warning"
             }
           >
-            {project.computed_health}
+            {metricSource.computed_health}
           </Badge>
         </div>
         <p className="muted">
-          Reported: <strong>{project.reported_health}</strong> · Computed:{" "}
-          <strong>{project.computed_health}</strong>
-          {project.discrepancy ? " · Discrepancy" : ""}
+          Reported: <strong>{metricSource.reported_health}</strong> · Computed:{" "}
+          <strong>{metricSource.computed_health}</strong>
+          {metricSource.discrepancy ? " · Discrepancy" : ""}
           {summary.overdueCritical > 0
             ? ` · ${summary.overdueCritical} overdue critical ${summary.overdueCritical === 1 ? "milestone" : "milestones"}`
             : ""}

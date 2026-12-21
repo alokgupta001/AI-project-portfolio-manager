@@ -47,7 +47,13 @@ const formatDecimalString = (raw: string): string => {
     maximumFractionDigits: 0,
   });
   const trimmedFrac = fracPart ? fracPart.replace(/0+$/, "") : "";
-  const body = trimmedFrac ? `${grouped}.${trimmedFrac}` : grouped;
+  const decimalSeparator =
+    new Intl.NumberFormat(undefined)
+      .formatToParts(1.1)
+      .find((part) => part.type === "decimal")?.value ?? ".";
+  const body = trimmedFrac
+    ? `${grouped}${decimalSeparator}${trimmedFrac}`
+    : grouped;
   return neg ? `-${body}` : body;
 };
 

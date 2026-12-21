@@ -6,7 +6,7 @@ This document describes the packaged single-container release of **AI Project Po
 
 ```mermaid
 flowchart TD
-    Client["Reviewer Browser\nhttp://localhost:3109"] -->|"HTTP (only published port)"| Web["Next.js Production Server\n0.0.0.0:3000 (uid 10001 ppm)"]
+    Client["Reviewer Browser\nhttp://127.0.0.1:3109"] -->|"HTTP (only published port)"| Web["Next.js Production Server\n0.0.0.0:3000 (uid 10001 ppm)"]
     Web -->|"Internal proxy\nAPI_ORIGIN=http://127.0.0.1:8000"| API["FastAPI / Uvicorn\n127.0.0.1:8000"]
     API --> PG["PostgreSQL 18\n127.0.0.1:5432 (SCRAM / peer)"]
     API --> Redis["Redis 8\n127.0.0.1:6379 (protected, AOF)"]
@@ -55,7 +55,7 @@ docker volume create enterprise-ppm-data
 docker run -d --name enterprise-ppm `
   -p 127.0.0.1:3109:3000 `
   -e PPM_SUBMISSION_DEMO=1 `
-  -e PPM_WEB_ORIGIN=http://localhost:3109 `
+  -e PPM_WEB_ORIGIN=http://127.0.0.1:3109 `
   -v enterprise-ppm-data:/var/ppm `
   enterprise-ppm-submission:latest
 ```
@@ -70,20 +70,28 @@ docker restart enterprise-ppm
 
 ### Backup & Restore (Offline Volume Archive)
 
-Stop the container before taking an archive so PostgreSQL, Redis AOF, objects, and private secrets stay consistent:
+Stop the container before taking an archive so PostgreSQL, Redis AOF, objects, and private secrets stay consistent. Because the archive contains database credentials, JWT signing keys, demo sign-ins, and uploaded evidence, write it into a restricted owner-only directory (`0700`) and enforce `0600` permissions on the resulting file:
 
 ```powershell
 docker stop enterprise-ppm
-docker run --rm -v enterprise-ppm-data:/from:ro -v "${PWD}:/backup" alpine:3.20 `
-  tar -czf /backup/enterprise-ppm-backup.tar.gz -C /from .
+mkdir -p "$HOME/.ppm-backups"
+# On Linux/macOS also run: chmod 700 "$HOME/.ppm-backups"
+docker run --rm -v enterprise-ppm-data:/from:ro -v "$HOME/.ppm-backups:/backup" alpine:3.20 `
+  sh -c "umask 077 && tar -czf /backup/enterprise-ppm-backup.tar.gz -C /from ."
 docker start enterprise-ppm
 ```
+
+On Windows, verify the backup folder's ACL restricts access to your user account only. Delete backup archives securely when no longer needed.
+
+### Rollback & Shared Model Policy Compatibility
+
+If you opt in to an NVIDIA chat entry in the shared model policy file and later roll back to an older API/worker binary that predates NVIDIA support, remove the NVIDIA profile entry from the policy file before starting the older binary (the older parser rejects the entire policy file if an unknown provider name is present).
 
 Restore into a fresh volume:
 
 ```powershell
 docker volume create enterprise-ppm-restored
-docker run --rm -v enterprise-ppm-restored:/to -v "${PWD}:/backup:ro" alpine:3.20 `
+docker run --rm -v enterprise-ppm-restored:/to -v "$HOME/.ppm-backups:/backup:ro" alpine:3.20 `
   tar -xzf /backup/enterprise-ppm-backup.tar.gz -C /to
 ```
 

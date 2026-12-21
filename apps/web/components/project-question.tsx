@@ -25,11 +25,13 @@ export function Question({
   transport,
   comparison = false,
   guided = false,
+  onPendingChange,
 }: {
   project: string;
   transport: typeof fetch;
   comparison?: boolean;
   guided?: boolean;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const api = usePilotApi(transport);
   const [question, setQuestion] = useState("");
@@ -39,6 +41,17 @@ export function Question({
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    onPendingChange?.(busy);
+  }, [busy, onPendingChange]);
+
+  useEffect(
+    () => () => {
+      onPendingChange?.(false);
+    },
+    [onPendingChange],
+  );
 
   useEffect(() => {
     let active = true;

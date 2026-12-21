@@ -645,37 +645,8 @@ test("P13 cited source location validates IDs, versions, late races, retry, XSS 
       name: "Inspect cited version",
       exact: true,
     });
-    if (!(await inspectBtn.count())) {
-      await expect(citedPanel).toBeVisible();
-      for (const color of ["light", "dark"] as const) {
-        await theme(color);
-        for (const [width, height] of [
-          [360, 800],
-          [1440, 940],
-        ]) {
-          await page.setViewportSize({ width, height });
-          await page.screenshot({
-            path: join(out, `before-${color}-${width}.png`),
-            fullPage: true,
-          });
-        }
-      }
-      const isDirectlyAfterHeading = await page.evaluate(() => {
-        const h = document.querySelector(".document-workspace header");
-        const next = h?.nextElementSibling;
-        return next?.getAttribute("aria-label") === "Cited source location";
-      });
-      expect
-        .soft(
-          isDirectlyAfterHeading,
-          "Expected Cited source location panel directly below library heading",
-        )
-        .toBe(true);
-      expect
-        .soft(await inspectBtn.count(), "Expected Inspect cited version button")
-        .toBeGreaterThan(0);
-      return;
-    }
+    await expect(citedPanel).toBeVisible();
+    await expect(inspectBtn).toBeVisible();
 
     // Focus moves to the cited heading once, panel sits directly below header.
     await expect(citedPanel).toBeVisible();

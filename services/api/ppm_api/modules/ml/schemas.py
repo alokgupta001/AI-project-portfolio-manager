@@ -191,14 +191,23 @@ class RegistryAction(Strict):
     reason: str = Field(min_length=3, max_length=500)
 
 
+_NUMERIC_12_4_LIMIT = 99_999_999.9999
+
+
 class InferenceLogRequest(Strict):
     project_id: UUID
     registry_id: UUID
     input_features: dict
-    predicted_value: float
-    prediction_interval_lower: float | None = None
-    prediction_interval_upper: float | None = None
-    confidence_score: float | None = Field(default=None, ge=0, le=1)
+    predicted_value: float = Field(
+        ge=-_NUMERIC_12_4_LIMIT, le=_NUMERIC_12_4_LIMIT, allow_inf_nan=False
+    )
+    prediction_interval_lower: float | None = Field(
+        default=None, ge=-_NUMERIC_12_4_LIMIT, le=_NUMERIC_12_4_LIMIT, allow_inf_nan=False
+    )
+    prediction_interval_upper: float | None = Field(
+        default=None, ge=-_NUMERIC_12_4_LIMIT, le=_NUMERIC_12_4_LIMIT, allow_inf_nan=False
+    )
+    confidence_score: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
 
 
 class InferenceLogResponse(BaseModel):
@@ -214,7 +223,9 @@ class GroundTruthFeedbackRequest(Strict):
     project_id: UUID
     inference_id: UUID | None = None
     metric_name: str = Field(min_length=1, max_length=64)
-    actual_value: float
+    actual_value: float = Field(
+        ge=-_NUMERIC_12_4_LIMIT, le=_NUMERIC_12_4_LIMIT, allow_inf_nan=False
+    )
 
 
 class GroundTruthFeedbackResponse(BaseModel):

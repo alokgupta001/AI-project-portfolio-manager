@@ -3589,7 +3589,7 @@ test("P14 forecast labels distinguish available 0/44/100, insufficient, unavaila
   await page
     .getByRole("button", { name: "Refresh forecast", exact: true })
     .click();
-  await expect(section).toContainText("0%");
+  await expect(section.locator('p[class*="percentValue"]')).toHaveText("0%");
   await expect(section).toContainText(
     "Accuracy on real projects is unmeasured.",
   );
@@ -3598,7 +3598,7 @@ test("P14 forecast labels distinguish available 0/44/100, insufficient, unavaila
   await page
     .getByRole("button", { name: "Refresh forecast", exact: true })
     .click();
-  await expect(section).toContainText("100%");
+  await expect(section.locator('p[class*="percentValue"]')).toHaveText("100%");
 
   modeA = "insufficient";
   await page
@@ -3653,7 +3653,9 @@ test("P14 forecast labels distinguish available 0/44/100, insufficient, unavaila
   );
   await expect.poll(() => Boolean(releaseDelayed)).toBe(true);
   releaseDelayed!();
-  await expect(page.locator("#milestone-forecast")).toContainText("0%");
+  await expect(
+    page.locator('#milestone-forecast p[class*="percentValue"]'),
+  ).toHaveText("0%");
 
   // 4) Dashboard Diagnosis drawer distinguishes available (with caveat/eval), insufficient, unavailable, invalid, error
   modeA = "unavailable";
@@ -3690,8 +3692,11 @@ test("P14 forecast labels distinguish available 0/44/100, insufficient, unavaila
     await page
       .getByRole("button", { name: `Diagnose ${metricA.name}`, exact: true })
       .click();
-    await expect(dialog).toContainText(expected);
     if (m === "p0" || m === "p437" || m === "p1") {
+      const mlSection = dialog
+        .locator("section")
+        .filter({ hasText: "ML milestone forecast" });
+      await expect(mlSection.locator("p strong").first()).toHaveText(expected);
       await expect(dialog).toContainText(
         "Accuracy on real projects is unmeasured.",
       );
@@ -3703,11 +3708,13 @@ test("P14 forecast labels distinguish available 0/44/100, insufficient, unavaila
       await expect(dialog).toContainText("0.162");
       await expect(dialog).toContainText("0.241");
     } else if (m === "invalid") {
+      await expect(dialog).toContainText(expected);
       const mlSection = dialog
         .locator("section")
         .filter({ hasText: "ML milestone forecast" });
       await expect(mlSection).not.toContainText("%");
     } else {
+      await expect(dialog).toContainText(expected);
       await expect(dialog).not.toContainText(forbidden);
     }
     await page.keyboard.press("Escape");

@@ -74,6 +74,14 @@ function isProjectLinkKind(
   return projectLinkKinds.some((kind) => kind === value);
 }
 
+const sectionUrlKinds = [...projectLinkKinds, "dependencies"] as const;
+
+function isSectionUrlKind(
+  value: string | null,
+): value is (typeof sectionUrlKinds)[number] {
+  return sectionUrlKinds.some((kind) => kind === value);
+}
+
 type ProjectCitation = { projectId: string; kind: string | null; id: string };
 
 function recordFields(record: DeliveryRecord) {
@@ -382,15 +390,17 @@ export function RecordEditor({
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const pendingRef = useRef(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [command] = useState(() => crypto.randomUUID());
   const dirty = JSON.stringify(values) !== originalValues || reason !== "";
   useEffect(() => {
+    pendingRef.current = busy;
     onStateChange?.({ dirty, pending: busy });
   }, [dirty, busy, onStateChange]);
   useEffect(
     () => () => {
-      onStateChange?.({ dirty: false, pending: false });
+      onStateChange?.({ dirty: false, pending: pendingRef.current });
     },
     [onStateChange],
   );
@@ -409,6 +419,7 @@ export function RecordEditor({
       return;
     }
     setBusy(true);
+    pendingRef.current = true;
     setError("");
     try {
       const body: Record<string, unknown> = {
@@ -446,6 +457,7 @@ export function RecordEditor({
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to save");
     } finally {
+      pendingRef.current = false;
       setBusy(false);
     }
   }
@@ -591,7 +603,9 @@ export function RecordEditor({
           <Button
             type="button"
             variant="secondary"
+            disabled={busy}
             onClick={() => {
+              if (busy) return;
               if (
                 !dirty ||
                 window.confirm(
@@ -819,7 +833,7 @@ export function Delivery({
       const params = new URLSearchParams(window.location.search);
       const kind = params.get("kind");
       const id = params.get("record");
-      setKind(isProjectLinkKind(kind) ? kind : "work_items");
+      setKind(isSectionUrlKind(kind) ? kind : "work_items");
       setCitation(
         id && linkedProjectId ? { projectId: linkedProjectId, kind, id } : null,
       );
@@ -1412,6 +1426,9 @@ export function Delivery({
           onPortfolioChange={changePortfolioScope}
           healthFilter={healthFilter}
           onHealthChange={setHealthFilter}
+          organizationId={account.organization_id}
+          userId={account.id}
+          transport={transport}
         />
       ) : (
         <section className="page-heading">

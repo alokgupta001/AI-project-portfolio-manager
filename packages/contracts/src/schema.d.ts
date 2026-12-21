@@ -8119,7 +8119,9 @@ export interface operations {
     };
     chat_status_api_v1_ai_chat_status_get: {
         parameters: {
-            query?: never;
+            query?: {
+                project_id?: string | null;
+            };
             header?: {
                 "x-organization-id"?: string | null;
             };

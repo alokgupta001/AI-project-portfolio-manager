@@ -164,7 +164,7 @@ The platform was built incrementally across 15 sprints:
 - **Sprints 08–8.1:** Durable jobs, outbox pattern, Gmail SMTP integration, and core workspace polish.
 - **Sprints 09–10:** Versioned document library, ClamAV scanning, OCR extraction, AI gateway, and Gemini free-tier smoke verification.
 - **Sprints 11–12.1:** 9 specialist agents, deterministic baselines, ML datasets/baselines, cloud financial selection pilot, and 32-step backend refactoring.
-- **Sprint 13 (In-Flight):** Model registry (PPM-13-001) verified in disposable tests; models remain hard-disabled.
+- **Sprint 13 (Implementation Complete; Qualification Pending):** Model registry (`PPM-13-001`), inference history and ground-truth feedback (`PPM-13-002`), and evaluation/drift views (`PPM-13-003`) are implemented and verified in disposable tests; optional migrations `0021`/`0022` stay opt-in and live model serving remains hard-disabled.
 
 ---
 
@@ -177,14 +177,14 @@ The platform was built incrementally across 15 sprints:
 | **Assessments** | Framework builder, versions, scoring, reviews, evidence | AI semantic rubric evaluation (Gate AT17 BLOCKED) | Automated remediation plans (Sprint 15) |
 | **Documents & OCR** | Multi-format uploads, ClamAV, Tesseract OCR, citations | — | Vector database extensions |
 | **AI & Specialists** | 9 specialist baselines, native adapters, spend limits | Guided review observation selection | Natural language PMO Copilot (Sprint 14) |
-| **Machine Learning** | Leakage-free datasets, CPU baseline models | In-DB model registry (PPM-13-001 disabled) | Predictive risk models (Sprint 14) |
+| **Machine Learning** | Leakage-free datasets, CPU baseline models, registry/inference/feedback implementation (`PPM-13-001`–`003`) | Optional `0021`/`0022` schemas; live serving hard-disabled pending qualification | Predictive risk models (Sprint 14) |
 | **Integrations** | Durable outbox, Celery dispatch, CSV mapper | Jira/GitHub connectors (fixture verified) | Live enterprise OAuth connectors |
 
 ---
 
 ## 10. Recommended Next Engineering Steps
 
-1. **Complete Sprint 13:** Implement `PPM-13-002` (Inference History & Ground Truth Store) and `PPM-13-003` (Model Evaluation Dashboards).
+1. **Qualify Sprint 13 Optional ML Serving:** `PPM-13-001` (Model Registry), `PPM-13-002` (Inference History & Ground Truth Store), and `PPM-13-003` (Registry Evaluation & Feedback UI) are implemented; keep live serving disabled until independent qualification and explicit migration approval for `0021`/`0022` complete.
 2. **Execute Independent Review for Gate AT17:** Follow the evaluation protocol in `docs/verification/at17-qualification/AT17_REVIEW_PACKET.md` to benchmark `risk_extraction` under bounded conditions.
 3. **Begin Sprint 14:** Implement predictive milestone delay models and the natural-language PMO Copilot interface.
 

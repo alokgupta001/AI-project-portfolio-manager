@@ -30,7 +30,7 @@ Build and launch the complete application (Next.js web UI, FastAPI, PostgreSQL 1
 ```powershell
 docker build -f infra/submission.Dockerfile -t enterprise-ppm-submission:latest .
 docker volume create enterprise-ppm-data
-docker run -d --name enterprise-ppm -p 127.0.0.1:3109:3000 -e PPM_SUBMISSION_DEMO=1 -e PPM_WEB_ORIGIN=http://localhost:3109 -v enterprise-ppm-data:/var/ppm enterprise-ppm-submission:latest
+docker run -d --name enterprise-ppm -p 127.0.0.1:3109:3000 -e PPM_SUBMISSION_DEMO=1 -e PPM_WEB_ORIGIN=http://127.0.0.1:3109 -v enterprise-ppm-data:/var/ppm enterprise-ppm-submission:latest
 ```
 
 Retrieve the generated demo credentials for **Ashu** (Admin), **Hement** (PM), **Alok** (PM), and **Blaze** (Viewer) from `/var/ppm/objects/__submission__/credentials.json` inside the container volume.

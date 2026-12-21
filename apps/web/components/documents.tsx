@@ -57,9 +57,13 @@ function describeVersionState(
   deleted: boolean,
   previewLoaded: boolean,
   previewEmpty: boolean,
+  isFirstPage: boolean,
 ): { label: string; tone: "neutral" | "success" | "warning" } {
-  if (deleted || version.status === "purged") {
+  if (version.status === "purged") {
     return { label: "Purged", tone: "neutral" };
+  }
+  if (deleted) {
+    return { label: "Deleted (retained)", tone: "neutral" };
   }
   if (version.status === "queued" || version.status === "processing") {
     return { label: "Processing", tone: "warning" };
@@ -73,7 +77,7 @@ function describeVersionState(
   if (version.status !== "ready") {
     return { label: version.status, tone: "neutral" };
   }
-  if (previewLoaded && previewEmpty) {
+  if (previewLoaded && previewEmpty && isFirstPage) {
     return { label: "Empty", tone: "neutral" };
   }
   return version.number === maxVersionNumber(versions)
@@ -173,6 +177,7 @@ export function Documents({
   const [project, setProject] = useState(projectFilter);
   const [newVersion, setNewVersion] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [governanceDirty, setGovernanceDirty] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -188,7 +193,8 @@ export function Documents({
   const viewer = account.role === "Viewer";
   const admin = account.role === "Admin";
   const formDirty =
-    !reviewOnly && Boolean(title.trim() || file || attachment.trim());
+    !reviewOnly &&
+    Boolean(title.trim() || file || attachment.trim() || governanceDirty);
 
   useEffect(() => {
     onStateChange?.({ dirty: formDirty, pending: busy });
@@ -370,7 +376,34 @@ export function Documents({
     };
   }, [refresh]);
 
+  async function inspectCited(target: LinkedCitation) {
+    try {
+      const fresh = await api<Doc>(`/${target.source.id}`);
+      const citedVer =
+        fresh.versions.find((v) => v.id === target.version.id) ??
+        target.version;
+      setLinked((prev) =>
+        prev && prev.source.id === fresh.id
+          ? {
+              ...prev,
+              source: fresh,
+              version: citedVer,
+              latestNumber: maxVersionNumber(fresh.versions),
+            }
+          : prev,
+      );
+      await choose(fresh, citedVer, true);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "This cited source could not be reloaded.",
+      );
+    }
+  }
+
   async function choose(d: Doc, version?: Version, focusDetail = false) {
+    if (d.id !== selected?.id) setGovernanceDirty(false);
     const current = ++selection.current;
     const nextVersion = version || d.versions[0] || null;
     setSelected(d);
@@ -563,6 +596,7 @@ export function Documents({
           deleted,
           previewLoaded,
           preview.length === 0,
+          page === 0,
         )
       : null;
 
@@ -662,9 +696,7 @@ export function Documents({
                   </span>
                   <Button
                     variant="secondary"
-                    onClick={() =>
-                      void choose(linked.source, linked.version, true)
-                    }
+                    onClick={() => void inspectCited(linked)}
                   >
                     Return to cited version
                   </Button>
@@ -686,11 +718,7 @@ export function Documents({
                 </p>
               </details>
               <div className="actions">
-                <Button
-                  onClick={() =>
-                    void choose(linked.source, linked.version, true)
-                  }
-                >
+                <Button onClick={() => void inspectCited(linked)}>
                   Inspect cited version
                 </Button>
                 {linked.source.project_id && (
@@ -918,9 +946,7 @@ export function Documents({
                   </span>
                   <Button
                     variant="secondary"
-                    onClick={() =>
-                      void choose(linked.source, linked.version, true)
-                    }
+                    onClick={() => void inspectCited(linked)}
                   >
                     Return to cited version
                   </Button>
@@ -1148,8 +1174,10 @@ export function Documents({
                         ).toISOString(),
                         policy,
                       });
+                      setGovernanceDirty(false);
                     });
                   }}
+                  onChange={() => setGovernanceDirty(true)}
                 >
                   <h3>Policy and retention</h3>
                   <Field label="Legal hold">

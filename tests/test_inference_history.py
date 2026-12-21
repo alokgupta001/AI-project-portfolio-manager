@@ -46,6 +46,21 @@ def test_inference_and_feedback_schema_validation():
             confidence_score=1.5,
         )
 
+    # Numeric(12,4) overflow rejected by request validation
+    with pytest.raises(ValueError):
+        GroundTruthFeedbackRequest(
+            project_id=uuid4(),
+            metric_name="actual_cost",
+            actual_value=100_000_000.0,
+        )
+    with pytest.raises(ValueError):
+        InferenceLogRequest(
+            project_id=uuid4(),
+            registry_id=uuid4(),
+            input_features={},
+            predicted_value=100_000_000.0,
+        )
+
     # Valid feedback
     fb = GroundTruthFeedbackRequest(
         project_id=uuid4(),
@@ -99,7 +114,8 @@ async def test_log_inference_and_feedback_roundtrip(identity):
     reg_id = row["id"]
     proj_id = project["id"]
 
-    # 1. Log an inference
+    # 1. Log an inference (and confirm idempotent replay returns same ID)
+    inf_key = str(uuid4())
     inf_payload = {
         "project_id": proj_id,
         "registry_id": reg_id,
@@ -113,7 +129,7 @@ async def test_log_inference_and_feedback_roundtrip(identity):
         c,
         "POST",
         "/ml/inferences",
-        headers={"idempotency-key": str(uuid4())},
+        headers={"idempotency-key": inf_key},
         json=inf_payload,
     )
     assert inf_res.status_code == 201, inf_res.text
@@ -123,7 +139,27 @@ async def test_log_inference_and_feedback_roundtrip(identity):
     assert inf_data["predicted_value"] == 12.5
     inf_id = inf_data["id"]
 
-    # 2. Record ground-truth feedback
+    inf_replay = await send(
+        c,
+        "POST",
+        "/ml/inferences",
+        headers={"idempotency-key": inf_key},
+        json=inf_payload,
+    )
+    assert inf_replay.status_code == 201, inf_replay.text
+    assert inf_replay.json()["id"] == inf_id
+
+    inf_conflict = await send(
+        c,
+        "POST",
+        "/ml/inferences",
+        headers={"idempotency-key": inf_key},
+        json=inf_payload | {"predicted_value": 99.0},
+    )
+    assert inf_conflict.status_code == 409
+
+    # 2. Record ground-truth feedback (and confirm idempotent replay + conflict)
+    fb_key = str(uuid4())
     fb_payload = {
         "project_id": proj_id,
         "inference_id": inf_id,
@@ -134,7 +170,7 @@ async def test_log_inference_and_feedback_roundtrip(identity):
         c,
         "POST",
         "/ml/feedback",
-        headers={"idempotency-key": str(uuid4())},
+        headers={"idempotency-key": fb_key},
         json=fb_payload,
     )
     assert fb_res.status_code == 201, fb_res.text
@@ -142,6 +178,40 @@ async def test_log_inference_and_feedback_roundtrip(identity):
     assert fb_data["project_id"] == proj_id
     assert fb_data["inference_id"] == inf_id
     assert fb_data["actual_value"] == 14.0
+
+    fb_replay = await send(
+        c,
+        "POST",
+        "/ml/feedback",
+        headers={"idempotency-key": fb_key},
+        json=fb_payload,
+    )
+    assert fb_replay.status_code == 201, fb_replay.text
+    assert fb_replay.json()["id"] == fb_data["id"]
+
+    fb_conflict = await send(
+        c,
+        "POST",
+        "/ml/feedback",
+        headers={"idempotency-key": fb_key},
+        json=fb_payload | {"actual_value": 20.0},
+    )
+    assert fb_conflict.status_code == 409
+
+    # Unrelated metric attached to the same inference must not pollute delay drift
+    unrelated = await send(
+        c,
+        "POST",
+        "/ml/feedback",
+        headers={"idempotency-key": str(uuid4())},
+        json={
+            "project_id": proj_id,
+            "inference_id": inf_id,
+            "metric_name": "actual_cost",
+            "actual_value": 500.0,
+        },
+    )
+    assert unrelated.status_code == 201, unrelated.text
 
     # 3. Check model drift endpoint
     drift_res = await c.get(f"/api/v1/ml/registry/{reg_id}/drift")
@@ -194,7 +264,7 @@ async def test_drift_calculation_multi_sample(identity):
             json={
                 "project_id": proj_id,
                 "inference_id": inf_id,
-                "metric_name": "actual_cost",
+                "metric_name": "delay_days",
                 "actual_value": actual,
             },
         )

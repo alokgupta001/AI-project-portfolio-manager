@@ -1,6 +1,6 @@
 # Current source-derived database dictionary
 
-Generated from SQLAlchemy `Base.metadata` without a database connection; SQL types use the PostgreSQL dialect. Source chain ends at `0021_model_registry`; minimum compatible schema is `0020_guided_cloud_timeout`. The normal applied head and preservation evidence are independently recorded in the [latest handoff](../handoffs/LATEST.md). Run `python scripts/documentation_inventory.py --check` for drift. SQL-only RLS, triggers, privileges and security-definer functions require reading [the migrations](../../services/api/migrations/versions) and [document contract](../contracts/documents.md); metadata is not a complete policy inventory.
+Generated from SQLAlchemy `Base.metadata` without a database connection; SQL types use the PostgreSQL dialect. Source chain ends at `0022_inference_feedback`; minimum compatible schema is `0020_guided_cloud_timeout`. The normal applied head and preservation evidence are independently recorded in the [latest handoff](../handoffs/LATEST.md). Run `python scripts/documentation_inventory.py --check` for drift. SQL-only RLS, triggers, privileges and security-definer functions require reading [the migrations](../../services/api/migrations/versions) and [document contract](../contracts/documents.md); metadata is not a complete policy inventory.
 
 ## Important data flows
 

@@ -5,6 +5,7 @@ import type { components } from "@ppm/contracts/schema";
 import { apiError } from "./api-error";
 import { Icon, type IconName } from "./icon";
 import { Button, Field, Skeleton } from "./ui";
+import { ScopedPicker, choiceLabel } from "./scoped-picker";
 
 type S = components["schemas"];
 type Health = "Green" | "Amber" | "Red" | "Unknown";
@@ -52,6 +53,7 @@ function initialsOf(name: string): string {
 
 export type ProjectDirectoryJoins = {
   portfolios: S["RecordView"][];
+  portfolioTotal: number;
   extraPortfolio: S["RecordView"] | null;
   portfolioNames: Map<string, string>;
   peopleNames: Map<string, string>;
@@ -75,6 +77,7 @@ export function useProjectDirectoryJoins({
   transport: typeof fetch;
 }): ProjectDirectoryJoins {
   const [portfolios, setPortfolios] = useState<S["RecordView"][]>([]);
+  const [portfolioTotal, setPortfolioTotal] = useState(0);
   const [extraPortfolio, setExtraPortfolio] = useState<S["RecordView"] | null>(
     null,
   );
@@ -94,6 +97,7 @@ export function useProjectDirectoryJoins({
     const gen = ++lookupGen.current;
     const controller = new AbortController();
     setPortfolios([]);
+    setPortfolioTotal(0);
     setExtraPortfolio(null);
     setPeopleNames(new Map());
 
@@ -120,6 +124,7 @@ export function useProjectDirectoryJoins({
         if (gen !== lookupGen.current || controller.signal.aborted) return;
         loadedPortfolios = pfPage.items;
         setPortfolios(loadedPortfolios);
+        setPortfolioTotal(pfPage.total);
       }
 
       if (peopleRes?.ok) {
@@ -259,6 +264,7 @@ export function useProjectDirectoryJoins({
 
   return {
     portfolios,
+    portfolioTotal,
     extraPortfolio,
     portfolioNames,
     peopleNames,
@@ -403,18 +409,26 @@ export function ProjectsHeader({
   onPortfolioChange,
   healthFilter,
   onHealthChange,
+  organizationId,
+  userId,
+  transport,
 }: {
   joins: ProjectDirectoryJoins;
   portfolioFilter: string;
   onPortfolioChange: (nextPortfolio: string) => void;
   healthFilter: ProjectHealthFilter;
   onHealthChange: (nextHealth: ProjectHealthFilter) => void;
+  organizationId?: string | null;
+  userId?: string | null;
+  transport?: typeof fetch;
 }) {
   const options =
     joins.extraPortfolio &&
     !joins.portfolios.some((item) => item.id === joins.extraPortfolio?.id)
       ? [...joins.portfolios, joins.extraPortfolio]
       : joins.portfolios;
+  const selectedPortfolio =
+    options.find((item) => item.id === portfolioFilter) ?? null;
   const hasUnknownFilter =
     Boolean(portfolioFilter) &&
     !options.some((item) => item.id === portfolioFilter);
@@ -436,7 +450,7 @@ export function ProjectsHeader({
             <option value="">All portfolios</option>
             {options.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.data.name}
+                {choiceLabel(item, options)}
               </option>
             ))}
             {hasUnknownFilter && (
@@ -446,6 +460,19 @@ export function ProjectsHeader({
             )}
           </select>
         </Field>
+        {joins.portfolioTotal > joins.portfolios.length &&
+          organizationId &&
+          userId &&
+          transport && (
+            <ScopedPicker
+              kind="portfolios"
+              organization={organizationId}
+              user={userId}
+              transport={transport}
+              selected={selectedPortfolio}
+              onSelect={(row) => onPortfolioChange(row.id)}
+            />
+          )}
         <Field label="Filter health (on this page)">
           <select
             value={healthFilter}

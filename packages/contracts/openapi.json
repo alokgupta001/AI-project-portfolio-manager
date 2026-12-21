@@ -6714,6 +6714,8 @@
         "additionalProperties": false,
         "properties": {
           "actual_value": {
+            "maximum": 99999999.9999,
+            "minimum": -99999999.9999,
             "title": "Actual Value",
             "type": "number"
           },
@@ -7096,12 +7098,16 @@
             "type": "object"
           },
           "predicted_value": {
+            "maximum": 99999999.9999,
+            "minimum": -99999999.9999,
             "title": "Predicted Value",
             "type": "number"
           },
           "prediction_interval_lower": {
             "anyOf": [
               {
+                "maximum": 99999999.9999,
+                "minimum": -99999999.9999,
                 "type": "number"
               },
               {
@@ -7113,6 +7119,8 @@
           "prediction_interval_upper": {
             "anyOf": [
               {
+                "maximum": 99999999.9999,
+                "minimum": -99999999.9999,
                 "type": "number"
               },
               {
@@ -13756,6 +13764,23 @@
       "get": {
         "operationId": "chat_status_api_v1_ai_chat_status_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
           {
             "in": "header",
             "name": "x-organization-id",

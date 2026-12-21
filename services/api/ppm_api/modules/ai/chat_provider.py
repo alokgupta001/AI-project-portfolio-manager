@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, cast
 from urllib.parse import quote, urlparse
+from uuid import UUID
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -17,7 +18,12 @@ from ppm_api.modules.ai import provider as ai_provider
 from ppm_api.modules.ai.adapters import CLOUD_CHAT_ORIGINS, compatible_chat_payload
 from ppm_api.modules.ai.chat_schemas import ChatModelOption, ChatProvider
 from ppm_api.modules.ai.contracts import ModelFailure
-from ppm_api.modules.ai.registry import ModelProfile, load_policy
+from ppm_api.modules.ai.registry import (
+    ModelProfile,
+    load_policy,
+    trusted_json,
+    valid_pinned_cloud_model,
+)
 
 
 @dataclass(frozen=True)
@@ -222,8 +228,38 @@ def _provider_label(provider: ChatProvider, model: str) -> str:
     return f"{names[provider]} ({model})"
 
 
+def _profile_scope_ok(
+    profile: ModelProfile,
+    settings: Settings,
+    tenant: UUID | None,
+    project: UUID | None,
+) -> bool:
+    """Enforce tenant, project and egress authorization for policy-backed cloud chat profiles."""
+    if tenant is None or tenant not in profile.allowed_tenants:
+        return False
+    if profile.allowed_projects and (project is None or project not in profile.allowed_projects):
+        return False
+    egress_path = getattr(settings, "ai_egress_policy_path", None)
+    if egress_path is None:
+        return False
+    try:
+        egress = trusted_json(egress_path, settings)
+    except ModelFailure:
+        return False
+    tenant_rules = egress.get(str(tenant))
+    if not isinstance(tenant_rules, dict) or project is None:
+        return False
+    proj_rules = tenant_rules.get(str(project))
+    rule = proj_rules.get(profile.provider) if isinstance(proj_rules, dict) else None
+    return isinstance(rule, list) and len(rule) > 0
+
+
 async def discover_targets(
-    client: httpx.AsyncClient, settings: Settings
+    client: httpx.AsyncClient,
+    settings: Settings,
+    *,
+    tenant: UUID | None = None,
+    project: UUID | None = None,
 ) -> tuple[list[ChatTarget], bool]:
     """Return all currently usable chat targets plus whether any chat mode is configured."""
     targets: list[ChatTarget] = []
@@ -266,8 +302,12 @@ async def discover_targets(
                 }:
                     continue
                 if profile.provider == "nvidia" and (
-                    not settings.chat_nvidia_enabled or profile.model != settings.chat_nvidia_model
+                    not settings.chat_nvidia_enabled
+                    or profile.model != settings.chat_nvidia_model
+                    or not valid_pinned_cloud_model(profile.model)
                 ):
+                    continue
+                if not _profile_scope_ok(profile, settings, tenant, project):
                     continue
                 provider = cast(ChatProvider, profile.provider)
                 if profile.enabled:
@@ -311,9 +351,16 @@ async def discover_targets(
 
 
 async def resolve_target(
-    client: httpx.AsyncClient, settings: Settings, requested_id: str | None
+    client: httpx.AsyncClient,
+    settings: Settings,
+    requested_id: str | None,
+    *,
+    tenant: UUID | None = None,
+    project: UUID | None = None,
 ) -> ChatTarget:
-    targets, any_configured = await discover_targets(client, settings)
+    targets, any_configured = await discover_targets(
+        client, settings, tenant=tenant, project=project
+    )
     if not targets:
         raise ModelFailure("CONFIGURATION" if not any_configured else "UNAVAILABLE")
     if requested_id:
@@ -359,9 +406,29 @@ async def complete_target[T: BaseModel](
     system: str,
     payload: str,
     schema: type[T],
+    *,
+    tenant: UUID | None = None,
+    project: UUID | None = None,
 ) -> T:
     if target.provider == "ollama":
         return await complete(client, settings, target.model, system, payload, schema)
+
+    if target.mode == "cloud" and (tenant is not None or project is not None):
+        policy = load_policy(settings)
+        matching = [
+            profile
+            for profile in policy.profiles
+            if profile.provider == target.provider
+            and profile.model == target.model
+            and _profile_scope_ok(profile, settings, tenant, project)
+        ]
+        legacy_gemini = (
+            target.provider == "gemini"
+            and settings.ai_provider == "gemini"
+            and ai_provider.gemini_block_reason(settings) is None
+        )
+        if not matching and not legacy_gemini:
+            raise ModelFailure("AUTHORITY_REVOKED")
 
     key = os.environ.get(target.credential_ref or "", "")
     if not key:

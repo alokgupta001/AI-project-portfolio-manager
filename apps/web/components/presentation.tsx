@@ -142,6 +142,7 @@ export function Presentation({
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [reviewOnly, setReviewOnly] = useState(false);
+  const [reviewResetKey, setReviewResetKey] = useState(0);
   const [guardNotice, setGuardNotice] = useState("");
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(
     null,
@@ -234,6 +235,9 @@ export function Presentation({
     if (action.type === "step") {
       performStep(action.target);
     } else if (action.type === "review") {
+      if (childStateRef.current.dirty) {
+        setReviewResetKey((n) => n + 1);
+      }
       childStateRef.current = { dirty: false, pending: false };
       setGuardNotice("");
       setReviewOnly(action.target);
@@ -261,13 +265,14 @@ export function Presentation({
   function keys(event: React.KeyboardEvent<HTMLElement>) {
     const target = event.target as HTMLElement;
     if (
+      event.defaultPrevented ||
       pendingAction !== null ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
       event.shiftKey ||
       target.closest(
-        "input, textarea, select, [contenteditable], dialog, [role=dialog], [role=slider]",
+        "input, textarea, select, [contenteditable], dialog, [role=dialog], [role=slider], .table-scroll",
       )
     )
       return;
@@ -419,6 +424,7 @@ export function Presentation({
         )}
         {step === 5 && (
           <Documents
+            key={reviewResetKey}
             account={account}
             transport={transport}
             scopedProject={project}

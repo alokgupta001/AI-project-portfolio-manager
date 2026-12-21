@@ -374,6 +374,40 @@ export function Agents({
   const activeId = selected?.run.id;
   const activeStatus = selected?.run.status;
   useEffect(() => {
+    if (!activeId || !activeStatus || !terminal.has(activeStatus) || revoked) {
+      return;
+    }
+    const revalidate = () => {
+      const seq = detailSeqRef.current;
+      void api<Analysis>(`/agents/runs/${activeId}`)
+        .then((x) => {
+          if (!mountedRef.current || detailSeqRef.current !== seq) return;
+          setSelected(x);
+          setRuns((old) =>
+            old.map((r) =>
+              r.run.id === x.run.id
+                ? {
+                    ...r,
+                    run: { ...r.run, status: x.run.status },
+                    semantic_status: x.semantic_status,
+                  }
+                : r,
+            ),
+          );
+        })
+        .catch((e) => {
+          if (!mountedRef.current || detailSeqRef.current !== seq) return;
+          if (e instanceof HttpError && [401, 403, 404].includes(e.status)) {
+            clearDetail();
+            setRevoked(true);
+            setError(e.message);
+          }
+        });
+    };
+    window.addEventListener("focus", revalidate);
+    return () => window.removeEventListener("focus", revalidate);
+  }, [api, activeId, activeStatus, revoked, clearDetail]);
+  useEffect(() => {
     if (!activeId || !activeStatus || terminal.has(activeStatus) || revoked) {
       return;
     }
@@ -590,16 +624,20 @@ export function Agents({
     } catch (e) {
       if (!mountedRef.current || detailSeqRef.current !== seq) return;
       if (e instanceof HttpError && (e.status === 412 || e.status === 428)) {
-        setReviewError(
-          "Review changed on the server. Authoritative revision reloaded; review the updated history before submitting again.",
-        );
         try {
           const fresh = await api<Analysis>(`/agents/runs/${runId}`);
           if (mountedRef.current && detailSeqRef.current === seq) {
             setSelected(fresh);
+            setReviewError(
+              "Review changed on the server. Authoritative revision reloaded; review the updated history before submitting again.",
+            );
           }
         } catch {
-          /* Keep draft and conflict notice visible if reload also fails. */
+          if (mountedRef.current && detailSeqRef.current === seq) {
+            setReviewError(
+              "Review changed on the server, but the current revision could not be loaded. Your draft is preserved.",
+            );
+          }
         }
       } else {
         setReviewError(
@@ -661,6 +699,10 @@ export function Agents({
           className="panel"
           onSubmit={(e) => {
             e.preventDefault();
+            detailSeqRef.current += 1;
+            detailAbortRef.current?.abort();
+            detailAbortRef.current = null;
+            setDetailLoading(false);
             void act(async () => {
               const result = await api<Analysis>("/agents/runs", "POST", {
                 project_id: project,

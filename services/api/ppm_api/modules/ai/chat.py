@@ -25,7 +25,7 @@ from ppm_api.modules.ai.chat_schemas import (
 from ppm_api.modules.ai.contracts import ModelFailure
 from ppm_api.modules.delivery import service as delivery
 from ppm_api.modules.documents.schemas import Strict
-from ppm_api.modules.identity.service import authenticated, limited
+from ppm_api.modules.identity.service import Principal, authenticated, limited
 
 PLAN = """Select read-only tools for the JSON question. Always set mode="records" for questions
 about the user's actual projects, due dates, risks, owners, documents, or previous results.
@@ -95,11 +95,20 @@ class PreviousTurn(Strict):
     sources: list[ChatSource] = Field(max_length=36)
 
 
-async def status(request: Request) -> dict:
+async def status(
+    request: Request, p: Principal | None = None, project_id: UUID | None = None
+) -> dict:
     settings = request.app.state.settings
+    tenant: UUID | None = None
+    if p is not None:
+        tenant = p.session["organization_id"]
+        if project_id is not None:
+            await delivery.get(p, "projects", project_id, True)
     try:
         async with httpx.AsyncClient(trust_env=False, timeout=5) as client:
-            targets, any_configured = await chat_provider.discover_targets(client, settings)
+            targets, any_configured = await chat_provider.discover_targets(
+                client, settings, tenant=tenant, project=project_id
+            )
     except (httpx.HTTPError, ModelFailure):
         return {"state": "unavailable", "model": None, "default_model_id": None, "models": []}
     if not targets:
@@ -142,7 +151,9 @@ async def answer(body: ChatInput, request: Request) -> ChatAnswer:
                 delivery.fail(409, "This conversation expired or changed scope. Start a new chat.")
             previous = PreviousTurn.model_validate_json(raw)
         async with httpx.AsyncClient(trust_env=False, timeout=100) as client:
-            target = await chat_provider.resolve_target(client, settings, body.model_id)
+            target = await chat_provider.resolve_target(
+                client, settings, body.model_id, tenant=org, project=body.project_id
+            )
         lease_id = uuid4()
         lease = f"ppm:assistant:{target.provider}:lease"
         if not await redis.set(lease, str(lease_id), nx=True, ex=146):
@@ -161,6 +172,7 @@ async def answer(body: ChatInput, request: Request) -> ChatAnswer:
                         question,
                         name,
                         previous,
+                        tenant=org,
                     )
             turn_id = uuid4()
             refs: dict[tuple[str, UUID], ChatSource] = {}
@@ -220,10 +232,15 @@ async def _complete_turn[T: BaseModel](
     system: str,
     payload: str,
     schema: type[T],
+    *,
+    tenant: UUID | None = None,
+    project: UUID | None = None,
 ) -> T:
     if isinstance(target, str):
         return await chat_provider.complete(client, settings, target, system, payload, schema)
-    return await chat_provider.complete_target(client, settings, target, system, payload, schema)
+    return await chat_provider.complete_target(
+        client, settings, target, system, payload, schema, tenant=tenant, project=project
+    )
 
 
 async def turn(
@@ -235,6 +252,8 @@ async def turn(
     question: str,
     name: str | None,
     previous: PreviousTurn,
+    *,
+    tenant: UUID | None = None,
 ) -> tuple[str, list[ChatClaim], list[ChatForecast]]:
     ordinal = ORDERED_REFERENCE.search(question)
     if ordinal:
@@ -265,10 +284,26 @@ async def turn(
     general_context = json.dumps(
         {"question": question, "earlier_questions": context["earlier_questions"]}
     )
-    plan = await _complete_turn(client, settings, target, PLAN, json.dumps(context), Plan)
+    plan = await _complete_turn(
+        client,
+        settings,
+        target,
+        PLAN,
+        json.dumps(context),
+        Plan,
+        tenant=tenant,
+        project=body.project_id,
+    )
     if plan.mode == "general" and not plan.tools and not plan.use_previous:
         general = await _complete_turn(
-            client, settings, target, GENERAL, general_context, GeneralAnswer
+            client,
+            settings,
+            target,
+            GENERAL,
+            general_context,
+            GeneralAnswer,
+            tenant=tenant,
+            project=body.project_id,
         )
         async with authenticated(request) as p:
             if body.project_id:

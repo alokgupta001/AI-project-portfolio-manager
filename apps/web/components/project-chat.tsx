@@ -507,6 +507,7 @@ export function ProjectChat({
   const [check, setCheck] = useState(0);
   const [turns, setTurns] = useState<Exchange[]>([]);
   const [draft, setDraft] = useState("");
+  const [lookupPending, setLookupPending] = useState(false);
   const [pending, setPending] = useState<ActiveAttempt | null>(null);
   const [failedAttempt, setFailedAttempt] = useState<FailedAttempt | null>(
     null,
@@ -536,8 +537,11 @@ export function ProjectChat({
   }
 
   useEffect(() => {
-    onStateChange?.({ dirty: false, pending: Boolean(pending) });
-  }, [pending, onStateChange]);
+    onStateChange?.({
+      dirty: Boolean(draft.trim()),
+      pending: Boolean(pending) || lookupPending,
+    });
+  }, [draft, pending, lookupPending, onStateChange]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -1163,6 +1167,7 @@ export function ProjectChat({
                   transport={transport}
                   comparison
                   guided={guided}
+                  onPendingChange={setLookupPending}
                 />
               </details>
             )}
