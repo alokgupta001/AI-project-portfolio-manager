@@ -1,0 +1,271 @@
+"""Fictional portfolio records for the explicitly provisioned submission tenant."""
+
+from datetime import date, timedelta
+
+PLAN_DAY = date(2026, 11, 1)
+PORTFOLIOS = (
+    (
+        "Digital Transformation",
+        "Customer and workforce digital services",
+        (
+            (
+                "Enterprise ERP Implementation",
+                "active",
+                "Amber",
+                "Finance and procurement workflows",
+            ),
+            (
+                "Customer Relationship Management",
+                "active",
+                "Green",
+                "Customer records and reporting",
+            ),
+            ("Employee Services Portal", "completed", "Green", "Employee self-service workflows"),
+            ("Digital Document Management", "draft", "Unknown", "Retention and document access"),
+        ),
+    ),
+    (
+        "Enterprise Technology Modernization",
+        "Cloud platform upgrades and operational resilience",
+        (
+            ("Cloud Infrastructure Migration", "active", "Red", "Production workload migration"),
+            (
+                "Infrastructure Cost Optimization",
+                "active",
+                "Green",
+                "Cost allocation and right-sizing",
+            ),
+            (
+                "Mobile Application Modernization",
+                "on_hold",
+                "Amber",
+                "Mobile release and device support",
+            ),
+            (
+                "Enterprise Website Modernization",
+                "draft",
+                "Unknown",
+                "Accessible customer-facing pages",
+            ),
+        ),
+    ),
+    (
+        "Business Operations and Analytics",
+        "Internal reporting, control and automation",
+        (
+            ("Finance Process Automation", "active", "Amber", "Invoice intake and reconciliation"),
+            ("Data Warehouse Modernization", "completed", "Green", "Historical reporting platform"),
+            (
+                "Enterprise Access Review",
+                "active",
+                "Green",
+                "Internal access reviews and attestations",
+            ),
+        ),
+    ),
+)
+
+
+def plan_date(days):
+    return (PLAN_DAY + timedelta(days=days)).isoformat()
+
+
+async def seed_submission(add, user_id):
+    for index, (portfolio_name, description, projects) in enumerate(PORTFOLIOS):
+        portfolio = await add(
+            "asha", "portfolios", portfolio_name, description=description, owner_id=user_id("asha")
+        )
+        programs = [
+            await add(
+                "asha",
+                "programs",
+                f"{portfolio_name} — {name}",
+                portfolio_id=portfolio,
+                owner_id=user_id(owner),
+            )
+            for name, owner in (("Delivery", "priya"), ("Assurance", "ravi"))
+        ]
+        for actor in ("priya", "ravi", "vera") if index < 2 else ("priya", "ravi"):
+            await add(
+                "asha",
+                "grants",
+                f"{portfolio_name} — {actor} portfolio read",
+                user_id=user_id(actor),
+                portfolio_id=portfolio,
+                access="read",
+            )
+        for actor, dashboards in (
+            ("asha", ("Executive", "Risk")),
+            ("priya", ("Delivery", "Resource")),
+            ("ravi", ("Executive", "Delivery")),
+        ):
+            for dashboard in dashboards:
+                await add(
+                    actor,
+                    "saved_views",
+                    f"{portfolio_name} — {dashboard} ({actor})",
+                    user_id=user_id(actor),
+                    portfolio_id=portfolio,
+                    start_date=plan_date(-56),
+                    end_date=plan_date(56),
+                    dashboard=dashboard,
+                )
+        for number, (name, status, health, purpose) in enumerate(projects):
+            owner = ("priya", "ravi")[number % 2]
+            completed = status == "completed"
+            upcoming = status == "draft"
+            delayed = health in {"Red", "Amber"}
+            start = 14 if upcoming else -56
+            finish = -7 if completed else 42
+            project = await add(
+                "asha",
+                "projects",
+                name,
+                description=f"Fictional demonstration project. Scope: {purpose.lower()}.",
+                portfolio_id=portfolio,
+                program_id=programs[number % 2],
+                owner_id=user_id(owner),
+                priority="high" if delayed else "normal",
+                category="transformation",
+                methodology="hybrid",
+                size_band="medium",
+                status=status,
+                reported_health=health,
+                currency="INR",
+                ledger_complete=True,
+                start_date=plan_date(start),
+                target_end_date=plan_date(finish),
+                forecast_end_date=plan_date(finish + (14 if delayed else 0)),
+                actual_end_date=plan_date(finish) if completed else None,
+            )
+            await add(
+                "asha",
+                "grants",
+                f"{name} — owner edit",
+                user_id=user_id(owner),
+                project_id=project,
+                access="edit",
+            )
+            work = []
+            tasks = (
+                "Confirm scope",
+                "Validate requirements",
+                "Record dependencies",
+                "Prepare configuration",
+                "Implement deliverables",
+                "Review acceptance evidence",
+                "Confirm operational ownership",
+                "Prepare stakeholder update",
+            )
+            for task, action in enumerate(tasks):
+                due = start + 7 + task * (4 if completed else 10)
+                task_status = (
+                    "done"
+                    if completed or (not upcoming and task < 2)
+                    else "backlog"
+                    if upcoming or task >= 5
+                    else "in_progress"
+                    if task == 4
+                    else "ready"
+                )
+                work.append(
+                    await add(
+                        "asha",
+                        "work_items",
+                        f"{name} — {action}",
+                        project_id=project,
+                        owner_id=user_id(owner),
+                        work_type="task",
+                        status=task_status,
+                        blocked=delayed and task == 4,
+                        points=str((2, 3, 5)[task % 3]),
+                        start_date=plan_date(start),
+                        due_date=plan_date(due),
+                        description=f"{action} for {purpose.lower()}.",
+                    )
+                )
+            for label, due, actual in (
+                ("Scope approval", start + 5, None if upcoming else start + 5),
+                ("Readiness gate", -5 if delayed else finish, finish if completed else None),
+            ):
+                await add(
+                    "asha",
+                    "milestones",
+                    f"{name} — {label}",
+                    project_id=project,
+                    due_date=plan_date(due),
+                    actual_date=plan_date(actual) if actual is not None else None,
+                    critical=label == "Readiness gate",
+                )
+            if not upcoming:
+                for label, task in (("Dependency handover", 2), ("Acceptance sign-off", 5)):
+                    await add(
+                        "asha",
+                        "dependencies",
+                        f"{name} — {label}",
+                        project_id=project,
+                        target_project_id=project,
+                        source_work_item_id=work[task - 1],
+                        target_work_item_id=work[task],
+                    )
+            for risk, mitigation, severity in (
+                ("Review capacity", "Agree a named deputy for each required review.", 3),
+                ("Data handover", "Validate sample records before the handover date.", 4),
+            ):
+                await add(
+                    "asha",
+                    "risks",
+                    f"{name} — {risk}",
+                    project_id=project,
+                    owner_id=user_id(owner),
+                    severity=severity,
+                    likelihood=3 if delayed else 2,
+                    mitigation=mitigation,
+                    review_on=plan_date(5),
+                )
+            for label, task in (("Operational review", 2), ("Acceptance evidence", 4)):
+                await add(
+                    "asha",
+                    "blockers",
+                    f"{name} — {label}",
+                    project_id=project,
+                    work_item_id=work[task],
+                    owner_id=user_id(owner),
+                    status="open" if delayed and task == 4 else "resolved",
+                )
+            await add(
+                "asha",
+                "budget_lines",
+                f"{name} — approved delivery budget",
+                project_id=project,
+                amount=str(300000 + number * 75000),
+                currency="INR",
+            )
+            if not upcoming:
+                await add(
+                    "asha",
+                    "expenditures",
+                    f"{name} — delivery review costs",
+                    project_id=project,
+                    amount=str((number + 1) * 24000),
+                    currency="INR",
+                    spent_on=plan_date(-14),
+                )
+            for label, narrative in (
+                ("Kickoff", f"Approved the fictional scope for {purpose.lower()}."),
+                ("Delivery review", "Reviewed workload and assigned the next acceptance checks."),
+                (
+                    "Management review",
+                    "The readiness gate is overdue and acceptance evidence is blocked."
+                    if delayed
+                    else "The reporting view reflects the current delivery plan.",
+                ),
+            ):
+                await add(
+                    "asha",
+                    "status_updates",
+                    f"{name} — {label}",
+                    project_id=project,
+                    reported_health=health,
+                    description=narrative,
+                )

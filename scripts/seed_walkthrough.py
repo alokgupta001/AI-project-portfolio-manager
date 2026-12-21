@@ -9,8 +9,10 @@ import asyncio
 import json
 import os
 import secrets
+from datetime import date, timedelta
 from tempfile import NamedTemporaryFile
 from uuid import NAMESPACE_URL, uuid5
+from zoneinfo import ZoneInfo
 
 import httpx
 import sqlalchemy as sa
@@ -38,6 +40,9 @@ async def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--empty", action="store_true", help="Provision identities only")
     parser.add_argument("--capstone", action="store_true", help="Include disposable evidence")
+    parser.add_argument(
+        "--submission", action="store_true", help="Use the isolated submission dataset"
+    )
     args = parser.parse_args()
     config = load_settings()
     owner_url = os.environ["PPM_MIGRATION_DATABASE_URL"]
@@ -54,18 +59,45 @@ async def run():
         raise SystemExit("Refusing seed outside the matching development/test/demo database")
     if make_url(config.database_url.get_secret_value()).database != database:
         raise SystemExit("Application and migration databases must match")
-    folder = config.storage_root / "__walkthrough__"
-    folder.mkdir(parents=True, exist_ok=True)
+    if args.submission and (
+        args.capstone
+        or args.empty
+        or config.app_env != "demo"
+        or database != "ppm_demo"
+        or os.environ.get("PPM_SUBMISSION_DEMO") != "1"
+    ):
+        raise SystemExit("--submission requires the explicitly enabled isolated ppm_demo instance")
+    app_url = make_url(config.database_url.get_secret_value())
+    migration_url = make_url(owner_url)
+    if args.submission and (app_url.host, app_url.port) != (migration_url.host, migration_url.port):
+        raise SystemExit("Application and migration database servers must match")
+    folder = config.storage_root / ("__submission__" if args.submission else "__walkthrough__")
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+    def seed_id(key):
+        return ident("final-submission-v1/" + key if args.submission else key)
+
     private = folder / "credentials.json"
     manifest_file = folder / "manifest.json"
     marker = folder / "capstone-ready.json"
-    oid = ident("organization")
+    submission_marker = folder / "submission-ready.json"
+    schedule_file = folder / "submission-schedule.json"
+    oid = seed_id("organization")
     people = [
         ("asha", "Asha Admin", "Admin"),
         ("priya", "Priya Manager", "Project Manager"),
         ("ravi", "Ravi Reviewer", "Project Manager"),
         ("vera", "Vera Viewer", "Viewer"),
     ]
+    if args.submission:
+        people = [
+            ("asha", "Ashu", "Admin"),
+            ("priya", "Hement", "Project Manager"),
+            ("ravi", "Alok", "Project Manager"),
+            ("vera", "Blaze", "Viewer"),
+        ]
+    if args.submission and submission_marker.exists() and not private.exists():
+        raise RuntimeError("Restore the submission credentials from its private backup")
     if private.exists():
         credentials = json.loads(private.read_text())
     else:
@@ -73,8 +105,12 @@ async def run():
             "organization_id": str(oid),
             "people": {
                 key: {
-                    "id": str(ident(key)),
-                    "email": f"walkthrough-{key}@example.com",
+                    "id": str(seed_id(key)),
+                    "email": (
+                        f"{name.lower()}@example.com"
+                        if args.submission
+                        else f"walkthrough-{key}@example.com"
+                    ),
                     "password": secrets.token_urlsafe(24),
                     "name": name,
                     "role": role,
@@ -100,7 +136,11 @@ async def run():
                 await conn.execute(
                     organizations.insert().values(
                         id=oid,
-                        name="Northstar Website Training",
+                        name=(
+                            "Northstar Enterprise Demo"
+                            if args.submission
+                            else "Northstar Website Training"
+                        ),
                         created_at=now(),
                         description="Fictional website walkthrough; not real delivery evidence.",
                         industry="Technology",
@@ -114,7 +154,7 @@ async def run():
                         )
                     await conn.execute(
                         users.insert().values(
-                            id=ident(key),
+                            id=seed_id(key),
                             email=p["email"],
                             name=name,
                             verified=True,
@@ -126,7 +166,7 @@ async def run():
                     await conn.execute(
                         memberships.insert().values(
                             organization_id=oid,
-                            user_id=ident(key),
+                            user_id=seed_id(key),
                             role=role,
                             active=True,
                             revision=1,
@@ -136,7 +176,7 @@ async def run():
                 for key, _name, _role in people:
                     p = credentials["people"][key]
                     user = (
-                        (await conn.execute(sa.select(users).where(users.c.id == ident(key))))
+                        (await conn.execute(sa.select(users).where(users.c.id == seed_id(key))))
                         .mappings()
                         .first()
                     )
@@ -144,6 +184,31 @@ async def run():
                         raise RuntimeError(
                             "Reserved identity mismatch; refusing to alter existing data"
                         )
+            if args.submission:
+                from seed_submission_portfolio import PLAN_DAY
+
+                instance_id = str(await conn.scalar(sa.select(FoundationState.instance_id)))
+                if submission_marker.exists():
+                    ready = json.loads(submission_marker.read_text())
+                    if ready["instance_id"] != instance_id or not existing:
+                        raise RuntimeError("Submission metadata belongs to another database")
+                    if len(manifest) != ready["records"]:
+                        raise RuntimeError("Submission manifest is incomplete")
+                    print("Submission demo already initialized. Existing records preserved.")
+                    return
+                if schedule_file.exists():
+                    schedule = json.loads(schedule_file.read_text())
+                    if schedule["instance_id"] != instance_id:
+                        raise RuntimeError("Submission schedule belongs to another database")
+                else:
+                    schedule = {
+                        "instance_id": instance_id,
+                        "date": now().astimezone(ZoneInfo("Asia/Kolkata")).date().isoformat(),
+                    }
+                    save_json(schedule_file, schedule)
+                date_shift = date.fromisoformat(schedule["date"]) - PLAN_DAY
+            else:
+                date_shift = timedelta()
             if args.capstone:
                 instance_id = str(await conn.scalar(sa.select(FoundationState.instance_id)))
                 if existing and manifest and marker.exists():
@@ -187,9 +252,30 @@ async def run():
                         )
 
                 async def command(actor, method, path, body=None, revision=None, key=None):
-                    headers = {"idempotency-key": str(ident(key or path))}
+                    headers = {"idempotency-key": str(seed_id(key or path))}
                     if revision is not None:
                         headers["if-match"] = str(revision)
+                    if args.submission and isinstance(body, dict):
+                        date_fields = {
+                            "start_date",
+                            "end_date",
+                            "target_end_date",
+                            "forecast_end_date",
+                            "actual_end_date",
+                            "due_date",
+                            "actual_date",
+                            "spent_on",
+                            "review_on",
+                            "period_start",
+                            "period_end",
+                            "worked_on",
+                        }
+                        body = {
+                            key: (date.fromisoformat(value) + date_shift).isoformat()
+                            if key in date_fields and isinstance(value, str)
+                            else value
+                            for key, value in body.items()
+                        }
                     response = await clients[actor].request(
                         method, "/api/v1" + path, json=body, headers=headers
                     )
@@ -219,7 +305,6 @@ async def run():
 
                 async def seed_current_briefing():
                     from datetime import date
-                    from zoneinfo import ZoneInfo
 
                     from seed_capstone_briefing import seed_briefing
 
@@ -247,14 +332,14 @@ async def run():
                         currency="INR",
                     )
                     dep = await add(
-                        "asha", "departments", "Digital Delivery", owner_id=str(ident("asha"))
+                        "asha", "departments", "Digital Delivery", owner_id=str(seed_id("asha"))
                     )
                     team = await add(
                         "asha",
                         "teams",
                         "Portal Delivery Team",
                         department_id=dep,
-                        owner_id=str(ident("priya")),
+                        owner_id=str(seed_id("priya")),
                     )
                     for key in ("priya", "ravi"):
                         await add(
@@ -262,33 +347,33 @@ async def run():
                             "team_members",
                             f"{key.title()} — Portal Delivery Team",
                             team_id=team,
-                            user_id=str(ident(key)),
+                            user_id=str(seed_id(key)),
                             start_date="2026-10-12",
                         )
                     goal = await add(
                         "asha",
                         "goals",
                         "Reduce customer onboarding effort",
-                        owner_id=str(ident("asha")),
+                        owner_id=str(seed_id("asha")),
                     )
                     portfolio = await add(
                         "asha",
                         "portfolios",
                         "Customer Experience Portfolio",
-                        owner_id=str(ident("asha")),
+                        owner_id=str(seed_id("asha")),
                     )
                     program = await add(
                         "asha",
                         "programs",
                         "Customer Self-Service Program",
                         portfolio_id=portfolio,
-                        owner_id=str(ident("priya")),
+                        owner_id=str(seed_id("priya")),
                     )
                     await add(
                         "asha",
                         "grants",
                         "Priya — customer portfolio manage",
-                        user_id=str(ident("priya")),
+                        user_id=str(seed_id("priya")),
                         portfolio_id=portfolio,
                         access="manage",
                     )
@@ -296,7 +381,7 @@ async def run():
                         "asha",
                         "grants",
                         "Vera — customer portfolio read",
-                        user_id=str(ident("vera")),
+                        user_id=str(seed_id("vera")),
                         portfolio_id=portfolio,
                         access="read",
                     )
@@ -321,14 +406,17 @@ async def run():
                         holidays="",
                     )
                     resource = await add(
-                        "asha", "resources", "Priya delivery capacity", user_id=str(ident("priya"))
+                        "asha",
+                        "resources",
+                        "Priya delivery capacity",
+                        user_id=str(seed_id("priya")),
                     )
                     await add(
                         "asha",
                         "resource_access",
                         "Priya — own training resource management",
                         resource_id=resource,
-                        user_id=str(ident("priya")),
+                        user_id=str(seed_id("priya")),
                         manage=True,
                         effort=True,
                     )
@@ -337,7 +425,7 @@ async def run():
                         "resource_access",
                         "Asha — training effort oversight",
                         resource_id=resource,
-                        user_id=str(ident("asha")),
+                        user_id=str(seed_id("asha")),
                         effort=True,
                     )
                     dates = {"start_date": "2026-10-12", "end_date": "2026-11-07"}
@@ -372,7 +460,7 @@ async def run():
                         program_id=program,
                         department_id=dep,
                         team_id=team,
-                        owner_id=str(ident("priya")),
+                        owner_id=str(seed_id("priya")),
                         priority="high",
                         industry="technology",
                         category="delivery",
@@ -388,10 +476,12 @@ async def run():
                     await add(
                         "asha",
                         "grants",
-                        "Ravi — portal project read",
-                        user_id=str(ident("ravi")),
+                        "Alok — portal project edit"
+                        if args.submission
+                        else "Ravi — portal project read",
+                        user_id=str(seed_id("ravi")),
                         project_id=project,
-                        access="read",
+                        access="edit" if args.submission else "read",
                     )
                     sprint = await add(
                         "priya",
@@ -422,7 +512,7 @@ async def run():
                                 name,
                                 project_id=project,
                                 sprint_id=sprint,
-                                owner_id=str(ident("priya")),
+                                owner_id=str(seed_id("priya")),
                                 work_type=kind,
                                 points=points,
                                 start_date=start,
@@ -464,7 +554,7 @@ async def run():
                         "risks",
                         "Customer validation rules may arrive late",
                         project_id=project,
-                        owner_id=str(ident("priya")),
+                        owner_id=str(seed_id("priya")),
                         severity=3,
                         likelihood=3,
                         mitigation="Review validation rules before form development.",
@@ -476,7 +566,7 @@ async def run():
                         "Awaiting validation examples",
                         project_id=project,
                         work_item_id=work[1],
-                        owner_id=str(ident("priya")),
+                        owner_id=str(seed_id("priya")),
                     )
                     await add(
                         "priya",
@@ -585,12 +675,12 @@ async def run():
                             "description": "Fictional manual assessment; no AI evaluation.",
                             "dimensions": [
                                 {
-                                    "id": str(ident(name)),
+                                    "id": str(seed_id(name)),
                                     "name": name,
                                     "weight": weight,
                                     "questions": [
                                         {
-                                            "id": str(ident(q)),
+                                            "id": str(seed_id(q)),
                                             "name": q,
                                             "text": q + " — use the supplied walkthrough evidence.",
                                             "answer_type": typ,
@@ -643,13 +733,21 @@ async def run():
                                 "framework_version_id": manifest["version"],
                                 "department_id": dep,
                                 "team_id": team,
-                                "assigned_to": str(ident("priya")),
-                                "reviewer_id": str(ident("ravi")),
+                                "assigned_to": str(seed_id("priya")),
+                                "reviewer_id": str(seed_id("ravi")),
                             },
                             key="assessment",
                         )
                         manifest["assessment"] = assessment["id"]
                         save_json(manifest_file, manifest)
+                    if args.submission:
+                        from seed_submission_portfolio import seed_submission
+
+                        await seed_submission(add, lambda key: str(seed_id(key)))
+                        save_json(
+                            submission_marker,
+                            {"instance_id": instance_id, "records": len(manifest)},
+                        )
                     if args.capstone:
                         from seed_capstone_evidence import seed_evidence
 
