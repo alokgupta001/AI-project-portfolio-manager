@@ -3052,12 +3052,30 @@ test("P18 projects grid and table expose truthful joins, missing analytics, Axe,
       .fill(f.capacity_email);
     await zpage.getByLabel("Password", { exact: true }).fill(f.password);
     await zpage.getByRole("button", { name: "Sign in", exact: true }).click();
-    await zpage
-      .getByRole("combobox", { name: "Organization", exact: true })
-      .selectOption(f.capacity_org);
-    await expect(
-      zpage.getByRole("heading", { name: "Organization members", exact: true }),
-    ).toBeVisible();
+    let releaseAudit: () => void = () => {};
+    const pendingAudit = new Promise<void>((resolve) => {
+      releaseAudit = resolve;
+    });
+    await zpage.route("**/api/v1/organization/audit", async (route) => {
+      await pendingAudit;
+      await route.continue();
+    });
+    try {
+      const organization = zpage.getByRole("combobox", {
+        name: "Organization",
+        exact: true,
+      });
+      await organization.selectOption(f.capacity_org);
+      await expect(organization).toHaveValue(f.capacity_org);
+      await expect(
+        zpage.getByRole("heading", {
+          name: "Organization members",
+          exact: true,
+        }),
+      ).toBeVisible();
+    } finally {
+      releaseAudit();
+    }
     await zpage.route("**/api/v1/delivery/projects?*", async (route) => {
       await route.fulfill({
         json: {

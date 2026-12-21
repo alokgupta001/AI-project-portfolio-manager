@@ -287,6 +287,12 @@ test("P20 history and registry compare authorized evaluation evidence and preser
       finishWrite = resolve;
     });
     let registryReads = 0;
+    let runPostStarted = false;
+    let releaseRun: () => void = () => {};
+    const holdRun = new Promise<void>((resolve) => {
+      releaseRun = resolve;
+    });
+    let statusProbe: "initial" | "poll" | "done" = "done";
     const mutations: string[] = [];
     const observations: string[] = [];
     const errors: string[] = [];
@@ -322,6 +328,17 @@ test("P20 history and registry compare authorized evaluation evidence and preser
         if (p === "/runs") {
           readModels++;
           return route.fulfill({ json: empty ? [] : [delay, overrun, risk] });
+        }
+        if (p === "/runs/" + delay.id && statusProbe === "initial") {
+          statusProbe = "poll";
+          return route.fulfill({ json: { ...delay, status: "queued" } });
+        }
+        if (p === "/runs/" + delay.id && statusProbe === "poll") {
+          statusProbe = "done";
+          return route.fulfill({
+            status: 503,
+            json: { error: { message: "Temporary evaluation status failure" } },
+          });
         }
         if (p.startsWith("/runs/"))
           return route.fulfill({
@@ -397,6 +414,8 @@ test("P20 history and registry compare authorized evaluation evidence and preser
       }
       if (p === "/runs") {
         expect(payload).toEqual({ dataset_id: dataset.id });
+        runPostStarted = true;
+        await holdRun;
         return route.fulfill({ status: 201, json: delay });
       }
       if (p === "/registry") {
@@ -627,7 +646,29 @@ test("P20 history and registry compare authorized evaluation evidence and preser
     await page
       .getByRole("button", { name: "Run CPU baseline", exact: true })
       .click();
+    try {
+      await expect.poll(() => runPostStarted).toBe(true);
+      await runSelect.selectOption(risk.id);
+      await expect(card).toContainText("Brier score");
+    } finally {
+      releaseRun();
+    }
     await expect(page.getByText(/Baseline queued/)).toBeVisible();
+    await expect(runSelect).toHaveValue(risk.id);
+    statusProbe = "initial";
+    await runSelect.selectOption(delay.id);
+    await expect(
+      page.getByText("Temporary evaluation status failure", { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Retry run status", exact: true })
+      .click();
+    await expect(
+      card.getByRole("heading", {
+        name: "Model card · succeeded",
+        exact: true,
+      }),
+    ).toBeVisible();
     await navigation(page)
       .getByRole("link", { name: "Model registry", exact: true })
       .click();
