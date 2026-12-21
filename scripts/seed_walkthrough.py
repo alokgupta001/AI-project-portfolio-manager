@@ -213,15 +213,23 @@ async def run():
                         k not in manifest for k in required_keys
                     ):
                         raise RuntimeError("Submission manifest is incomplete")
-                    if ready.get("upgrading_to_evidence_version") != EVIDENCE_VERSION:
+                    if ready.get("upgrading_to_evidence_version") != EVIDENCE_VERSION or not (
+                        isinstance(ready.get("upgrading_evidence_date"), str)
+                    ):
+                        upgrading_evidence_date = (
+                            now().astimezone(ZoneInfo("Asia/Kolkata")).date().isoformat()
+                        )
                         save_json(
                             submission_marker,
                             {
                                 **ready,
                                 "base_records": base_records,
                                 "upgrading_to_evidence_version": EVIDENCE_VERSION,
+                                "upgrading_evidence_date": upgrading_evidence_date,
                             },
                         )
+                    else:
+                        upgrading_evidence_date = ready["upgrading_evidence_date"]
                     backfill_submission_health = True
                 if schedule_file.exists():
                     schedule = json.loads(schedule_file.read_text())
@@ -370,7 +378,7 @@ async def run():
                         priya_resource_id=manifest["resources:Priya delivery capacity"],
                         cop_project_id=manifest["projects:Customer Onboarding Portal"],
                         base_day=date.fromisoformat(schedule["date"]),
-                        today_day=now().astimezone(ZoneInfo("Asia/Kolkata")).date(),
+                        today_day=date.fromisoformat(upgrading_evidence_date),
                     )
                     save_json(
                         submission_marker,
@@ -824,7 +832,7 @@ async def run():
                             priya_resource_id=resource,
                             cop_project_id=project,
                             base_day=date.fromisoformat(schedule["date"]),
-                            today_day=now().astimezone(ZoneInfo("Asia/Kolkata")).date(),
+                            today_day=date.fromisoformat(schedule["date"]),
                         )
                         save_json(
                             submission_marker,

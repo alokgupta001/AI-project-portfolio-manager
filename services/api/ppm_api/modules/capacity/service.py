@@ -253,7 +253,12 @@ async def summary(
         weeks.append(
             dict(
                 start_date=max(start, monday),
-                end_date=min(end, monday + timedelta(days=7)),
+                end_date=min(
+                    end,
+                    date.max
+                    if monday > date.max - timedelta(days=7)
+                    else monday + timedelta(days=7),
+                ),
                 available_hours=capacity,
                 allocated_hours=planned,
                 excess_hours=sum((d["excess_hours"] for d in entries), ZERO)

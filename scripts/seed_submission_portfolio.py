@@ -479,22 +479,36 @@ async def seed_health_evidence(
             stats["created_records"] += 1
 
         if not existing_allocs:
+            safe_future = (
+                date.max
+                if today_day > date.max - timedelta(days=56)
+                else today_day + timedelta(days=56)
+            )
             if is_completed and data.get("actual_end_date"):
+                raw_actual_end = date.fromisoformat(data["actual_end_date"])
+                alloc_end = (
+                    date.max if raw_actual_end == date.max else raw_actual_end + timedelta(days=1)
+                )
                 alloc_start = date.fromisoformat(data.get("start_date") or data["actual_end_date"])
-                alloc_end = date.fromisoformat(data["actual_end_date"]) + timedelta(days=1)
                 if alloc_start >= alloc_end:
-                    alloc_start = alloc_end - timedelta(days=1)
+                    alloc_start = max(date.min, alloc_end - timedelta(days=1))
             else:
                 alloc_start = min(
                     date.fromisoformat(data["start_date"]) if data.get("start_date") else today_day,
                     today_day,
                 )
-                target_end = (
-                    date.fromisoformat(data["forecast_end_date"]) + timedelta(days=1)
-                    if data.get("forecast_end_date")
-                    else today_day + timedelta(days=56)
-                )
-                alloc_end = max(target_end, today_day + timedelta(days=56))
+                if data.get("forecast_end_date"):
+                    raw_forecast_end = date.fromisoformat(data["forecast_end_date"])
+                    target_end = (
+                        date.max
+                        if raw_forecast_end == date.max
+                        else raw_forecast_end + timedelta(days=1)
+                    )
+                else:
+                    target_end = safe_future
+                alloc_end = max(target_end, safe_future)
+                if alloc_start >= alloc_end:
+                    alloc_start = max(date.min, alloc_end - timedelta(days=1))
             await add_raw(
                 "asha",
                 "allocations",

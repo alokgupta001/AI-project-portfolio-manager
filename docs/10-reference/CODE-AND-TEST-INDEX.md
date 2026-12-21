@@ -249,10 +249,10 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `save_json` — line 32
 - `run` — line 39
 - `seed_id` — line 77
-- `command` — line 281
-- `add` — line 319
-- `add_raw` — line 338
-- `seed_current_briefing` — line 341
+- `command` — line 289
+- `add` — line 327
+- `add_raw` — line 346
+- `seed_current_briefing` — line 349
 
 ## scripts/setup_guided_demo.py
 
@@ -1340,10 +1340,10 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `bounded` — line 194
 - `sources_for` — line 199
 - `summary` — line 222
-- `snapshot` — line 287
-- `resource_summary` — line 305
-- `saved_snapshot` — line 311
-- `team_summary` — line 316
+- `snapshot` — line 292
+- `resource_summary` — line 310
+- `saved_snapshot` — line 316
+- `team_summary` — line 321
 
 ## services/api/ppm_api/modules/capacity/tables.py
 

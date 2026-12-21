@@ -419,11 +419,13 @@ export function Agents({
         })
         .catch((e) => {
           if (!canApply()) return;
+          clearDetail();
           if (e instanceof HttpError && [401, 403, 404].includes(e.status)) {
-            clearDetail();
             setRevoked(true);
             setError(e.message);
+            return;
           }
+          setError(e instanceof Error ? e.message : String(e));
         })
         .finally(() => {
           inFlight = false;
