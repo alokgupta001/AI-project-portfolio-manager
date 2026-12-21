@@ -564,15 +564,19 @@ async def test_synthetic_disposable_atomic_promotion_rollback_and_concurrency(
 async def test_registry_forward_migration_preserves_all_prior_tables(identity, monkeypatch):
     c, app, owner, ids, emails, portfolio, project = await setup(identity)
     migration = import_module("services.api.migrations.versions.0021_model_registry")
+    migration_22 = import_module("services.api.migrations.versions.0022_inference_feedback")
     async with owner.begin() as conn:
         assert await conn.scalar(sa.text("SELECT current_database()")) == "ppm_test"
+        revision = await conn.scalar(sa.text("SELECT version_num FROM alembic_version"))
         names = (
             (
                 await conn.execute(
                     sa.text(
                         "SELECT tablename FROM pg_tables WHERE schemaname='public' "
                         "AND tablename NOT LIKE 'ml_registry%' "
-                        "AND tablename <> 'alembic_version' ORDER BY tablename"
+                        "AND tablename NOT IN "
+                        "('alembic_version', 'ml_inferences', 'ml_ground_truth') "
+                        "ORDER BY tablename"
                     )
                 )
             )
@@ -594,9 +598,15 @@ async def test_registry_forward_migration_preserves_all_prior_tables(identity, m
         before = await hashes()
 
         def cycle(sync):
-            monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(sync)))
+            op_ctx = Operations(MigrationContext.configure(sync))
+            monkeypatch.setattr(migration, "op", op_ctx)
+            monkeypatch.setattr(migration_22, "op", op_ctx)
+            if revision == "0022_inference_feedback":
+                migration_22.downgrade()
             migration.downgrade()
             migration.upgrade()
+            if revision == "0022_inference_feedback":
+                migration_22.upgrade()
 
         await conn.run_sync(cycle)
         assert await hashes() == before
@@ -684,14 +694,24 @@ async def test_registry_audit_failure_rolls_back_state_and_event(identity, monke
 async def test_optional_registry_migration_keeps_0020_ready(identity, monkeypatch):
     c, app, owner, ids, emails, portfolio, project = await setup(identity)
     migration = import_module("services.api.migrations.versions.0021_model_registry")
+    migration_22 = import_module("services.api.migrations.versions.0022_inference_feedback")
+    async with owner.connect() as conn:
+        initial_revision = await conn.scalar(sa.text("SELECT version_num FROM alembic_version"))
 
     async def migrate(up):
         async with owner.begin() as conn:
             assert await conn.scalar(sa.text("SELECT current_database()")) == "ppm_test"
 
             def apply(sync):
-                monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(sync)))
-                (migration.upgrade if up else migration.downgrade)()
+                op_ctx = Operations(MigrationContext.configure(sync))
+                monkeypatch.setattr(migration, "op", op_ctx)
+                monkeypatch.setattr(migration_22, "op", op_ctx)
+                if up:
+                    migration.upgrade()
+                else:
+                    if initial_revision == "0022_inference_feedback":
+                        migration_22.downgrade()
+                    migration.downgrade()
 
             await conn.run_sync(apply)
             await conn.execute(
@@ -712,3 +732,17 @@ async def test_optional_registry_migration_keeps_0020_ready(identity, monkeypatc
     assert (await c.get("/api/v1/health/ready")).status_code == 200
     assert (await c.get("/api/v1/foundation")).json()["schema_revision"] == "0021_model_registry"
     assert (await c.get(f"/api/v1/ml/registry/{uuid4()}")).status_code == 404
+    if initial_revision == "0022_inference_feedback":
+        async with owner.begin() as conn:
+
+            def restore_22(sync):
+                monkeypatch.setattr(
+                    migration_22, "op", Operations(MigrationContext.configure(sync))
+                )
+                migration_22.upgrade()
+
+            await conn.run_sync(restore_22)
+            await conn.execute(
+                sa.text("UPDATE alembic_version SET version_num=:version"),
+                {"version": initial_revision},
+            )
