@@ -572,23 +572,59 @@ export function RecordEditor({
                   </Field>
                 )}
                 {row &&
-                  row.data.kind === "work_items" &&
-                  f.key === "status" && (
-                    <p className="muted">
-                      Allowed next from {row.data.status}:{" "}
-                      {(
-                        (
-                          {
-                            backlog: ["ready"],
-                            ready: ["backlog", "in_progress"],
-                            in_progress: ["ready", "done"],
-                            done: ["in_progress"],
-                          } as Record<string, string[]>
-                        )[row.data.status] ?? []
-                      ).join(", ") || "none"}{" "}
-                      (backlog → ready → in_progress → done).
-                    </p>
-                  )}
+                  f.key === "status" &&
+                  (row.data.kind === "work_items" ||
+                    row.data.kind === "projects" ||
+                    row.data.kind === "risks" ||
+                    row.data.kind === "sprints") &&
+                  (() => {
+                    const current = row.data.status;
+                    const rules: Record<string, Record<string, string[]>> = {
+                      work_items: {
+                        backlog: ["ready"],
+                        ready: ["backlog", "in_progress"],
+                        in_progress: ["ready", "done"],
+                        done: ["in_progress"],
+                      },
+                      projects: {
+                        draft: ["active", "cancelled"],
+                        active: ["on_hold", "completed", "cancelled"],
+                        on_hold: ["active", "cancelled"],
+                        completed: ["active"],
+                        cancelled: ["active"],
+                      },
+                      risks: {
+                        open: ["mitigating", "accepted", "closed"],
+                        mitigating: ["open", "accepted", "closed"],
+                        accepted: ["open", "closed"],
+                        closed: ["open"],
+                      },
+                      sprints: {
+                        planned: ["active"],
+                        active: ["closed"],
+                        closed: [],
+                      },
+                    };
+                    const flow: Record<string, string> = {
+                      work_items: " (backlog → ready → in_progress → done)",
+                      sprints: " (planned → active → closed)",
+                    };
+                    const next = rules[row.data.kind][current] ?? [];
+                    const needsReason =
+                      (row.data.kind === "work_items" && current === "done") ||
+                      (row.data.kind === "risks" && current === "closed") ||
+                      (row.data.kind === "projects" &&
+                        (current === "completed" || current === "cancelled"));
+                    return (
+                      <p className="muted">
+                        Allowed next from {current}: {next.join(", ") || "none"}
+                        {flow[row.data.kind] ?? ""}.
+                        {needsReason
+                          ? " Reopening requires a Change reason."
+                          : ""}
+                      </p>
+                    );
+                  })()}
               </div>
             ))}
         </div>

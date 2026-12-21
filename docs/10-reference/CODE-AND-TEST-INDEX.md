@@ -1266,11 +1266,11 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `list_assessments` — line 167
 - `get_assessment` — line 185
 - `save_answers` — line 198
-- `submit_assessment` — line 256
-- `review_assessment` — line 295
-- `set_access_grant` — line 355
-- `list_assessment_events` — line 387
-- `list_access_grants` — line 402
+- `submit_assessment` — line 260
+- `review_assessment` — line 302
+- `set_access_grant` — line 371
+- `list_assessment_events` — line 403
+- `list_access_grants` — line 418
 
 ## services/api/ppm_api/modules/assessments/tables.py
 
@@ -1332,18 +1332,18 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 
 - `access` — line 33
 - `authorize` — line 50
-- `validate` — line 78
-- `rows` — line 112
-- `ratio` — line 130
-- `in_period` — line 138
-- `calculate` — line 142
-- `bounded` — line 194
-- `sources_for` — line 199
-- `summary` — line 222
-- `snapshot` — line 292
-- `resource_summary` — line 310
-- `saved_snapshot` — line 316
-- `team_summary` — line 321
+- `validate` — line 83
+- `rows` — line 127
+- `ratio` — line 145
+- `in_period` — line 153
+- `calculate` — line 157
+- `bounded` — line 209
+- `sources_for` — line 214
+- `summary` — line 237
+- `snapshot` — line 307
+- `resource_summary` — line 325
+- `saved_snapshot` — line 331
+- `team_summary` — line 336
 
 ## services/api/ppm_api/modules/capacity/tables.py
 
@@ -1471,26 +1471,26 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `fail` — line 47
 - `view` — line 51
 - `get` — line 77
-- `grant` — line 97
-- `can_edit` — line 114
-- `lock` — line 122
-- `authorize` — line 162
-- `refs` — line 215
-- `cycle_check` — line 289
-- `endpoint` — line 303
-- `audit_change` — line 335
-- `snapshot` — line 370
-- `archive_guard` — line 396
-- `person_name` — line 414
-- `people` — line 428
-- `history` — line 449
-- `portfolio_summary` — line 462
-- `summary` — line 500
-- `listing` — line 575
-- `detail` — line 638
-- `write` — line 642
-- `create` — line 939
-- `update` — line 982
+- `grant` — line 101
+- `can_edit` — line 118
+- `lock` — line 126
+- `authorize` — line 166
+- `refs` — line 224
+- `cycle_check` — line 319
+- `endpoint` — line 333
+- `audit_change` — line 365
+- `snapshot` — line 400
+- `archive_guard` — line 426
+- `person_name` — line 450
+- `people` — line 464
+- `history` — line 485
+- `portfolio_summary` — line 498
+- `summary` — line 536
+- `listing` — line 611
+- `detail` — line 674
+- `write` — line 678
+- `create` — line 1012
+- `update` — line 1055
 
 ## services/api/ppm_api/modules/documents/access.py
 

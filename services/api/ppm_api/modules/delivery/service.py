@@ -90,7 +90,11 @@ async def get(p: Principal, kind: str, id_: UUID, active: bool = False) -> Any:
     if not row:
         fail(404, "Record not available")
     if active and row["archived"]:
-        fail(409, "Referenced record is archived")
+        label = kind.replace("_", " ")
+        fail(
+            409,
+            f"Referenced {label} is archived. Restore it or select an active record.",
+        )
     return row
 
 
@@ -209,7 +213,12 @@ async def authorize(p: Principal, kind: str, data: dict, old: Any = None) -> Non
             "portfolio_id" if kind in ("programs", "grants", "alignments") else "",
         ]:
             if key and key in data and data[key] != old[key]:
-                fail(409, "Scope is immutable; create a new record instead")
+                field_label = key.replace("_id", "").replace("_", " ")
+                fail(
+                    409,
+                    f"Scope is immutable ({field_label} cannot be changed); "
+                    "create a new record instead.",
+                )
 
 
 async def refs(p: Principal, kind: str, d: dict) -> None:
@@ -223,7 +232,12 @@ async def refs(p: Principal, kind: str, d: dict) -> None:
                 )
             )
             if not valid:
-                fail(422, "Owner/member must be an active organization member")
+                actor_label = "Owner" if field == "owner_id" else "Member"
+                fail(
+                    422,
+                    f"{actor_label} must be an active organization member. "
+                    "Select an active member or clear the field.",
+                )
     mapping = {
         "baseline_id": "baselines",
         "resource_id": "resources",
@@ -254,22 +268,38 @@ async def refs(p: Principal, kind: str, d: dict) -> None:
                 d.get("target_project_id") if field.startswith("target_") else d.get("project_id")
             )
             if r["project_id"] != expected:
-                fail(422, "Reference belongs to a different project")
+                ref_label = field.replace("_id", "").replace("_", " ")
+                fail(
+                    422,
+                    f"Selected {ref_label} belongs to a different project. "
+                    "Choose a record from this project.",
+                )
     if kind in ("budget_lines", "expenditures"):
         proj = await get(p, "projects", d["project_id"], True)
         if d["currency"] != proj["currency"]:
-            fail(422, "Currency must match the project; no implicit FX conversion")
+            fail(
+                422,
+                f"Currency must match the project "
+                f"(got {d['currency']}, project uses {proj['currency']}); "
+                "no implicit FX conversion.",
+            )
     if kind == "expenditures":
         if d["reversal_of"]:
             original = await get(p, "expenditures", d["reversal_of"])
-            if (
-                original["reversal_of"]
-                or d["amount"] != -original["amount"]
-                or d["currency"] != original["currency"]
-            ):
-                fail(422, "Reversal must exactly negate the original entry")
+            if original["reversal_of"]:
+                fail(422, "Cannot reverse an entry that is already a reversal.")
+            if d["amount"] != -original["amount"] or d["currency"] != original["currency"]:
+                fail(
+                    422,
+                    f"Reversal must exactly negate the original entry "
+                    f"(expected {-original['amount']} {original['currency']}).",
+                )
         elif d["amount"] < 0:
-            fail(422, "Negative expenditure requires an auditable reversal")
+            fail(
+                422,
+                "Negative expenditure requires an auditable reversal. "
+                "Select the original entry to reverse or enter a positive amount.",
+            )
     if kind == "team_members":
         t = TABLES[kind]
         conditions = [
@@ -408,7 +438,13 @@ async def archive_guard(p: Principal, kind: str, id_: UUID) -> None:
                     .where(t.c[e.parent.name] == id_, ~t.c.archived, t.c.id != id_)
                     .limit(1)
                 ):
-                    fail(409, "Archive dependent active records first")
+                    dep_label = t.name.removeprefix("ppm_").replace("_", " ")
+                    kind_label = kind.replace("_", " ")
+                    fail(
+                        409,
+                        f"Archive dependent active records first "
+                        f"(active {dep_label} still references this {kind_label}).",
+                    )
 
 
 async def person_name(p: Principal, user_id: UUID | None) -> str | None:
@@ -686,16 +722,30 @@ async def write(
             "accepted": {"open", "closed"},
             "closed": {"open"},
         }
-        if (
-            d["status"] not in transitions[old["status"]]
-            or old["status"] == "closed"
-            and not reason.strip()
-        ):
-            fail(409, "Invalid risk transition; reopening requires a change reason")
+        if d["status"] not in transitions[old["status"]]:
+            allowed = ", ".join(sorted(transitions[old["status"]]))
+            fail(
+                409,
+                f"Invalid risk transition from {old['status']} to {d['status']}. "
+                f"Allowed next status: {allowed}.",
+            )
+        if old["status"] == "closed" and not reason.strip():
+            fail(
+                409,
+                "Invalid risk transition; reopening requires a change reason. "
+                "Enter a Change reason before moving from closed to open.",
+            )
     if kind == "sprints" and not old and d["status"] != "planned":
-        fail(422, "Create a planned sprint before progressing its lifecycle")
+        fail(
+            422,
+            f"Create a planned sprint before progressing its lifecycle "
+            f"(got {d['status']}; workflow: planned -> active -> closed).",
+        )
     if kind == "sprints" and old and old["status"] == "closed":
-        fail(409, "Closed sprint definition is immutable")
+        fail(
+            409,
+            "Closed sprint definition is immutable. Create a new sprint instead.",
+        )
     if kind == "alignments" and not d["archived"]:
         t = TABLES["alignments"]
         same = [~t.c.archived, t.c.id != (id_ or UUID(int=0)), t.c.goal_id == d["goal_id"]]
@@ -747,15 +797,29 @@ async def write(
         }
         if old and d["status"] != old["status"]:
             if d["status"] not in transitions[old["status"]]:
-                fail(409, "Invalid project status transition")
+                allowed = ", ".join(sorted(transitions[old["status"]]))
+                fail(
+                    409,
+                    f"Invalid project status transition from {old['status']} to {d['status']}. "
+                    f"Allowed next status: {allowed}.",
+                )
             if old["status"] in ("completed", "cancelled") and not reason.strip():
-                fail(422, "Reopening requires a reason and new baseline")
+                fail(
+                    422,
+                    f"Reopening requires a reason and new baseline. "
+                    f"Enter a Change reason before moving from {old['status']} to {d['status']}.",
+                )
         if old and old["currency"] != d["currency"]:
             for k in ("budget_lines", "expenditures"):
                 if await p.conn.scalar(
                     sa.select(TABLES[k].c.id).where(TABLES[k].c.project_id == id_).limit(1)
                 ):
-                    fail(409, "Currency cannot change after financial records exist")
+                    rec_label = k.replace("_", " ")
+                    fail(
+                        409,
+                        f"Currency cannot change from {old['currency']} to {d['currency']} "
+                        f"after {rec_label} exist.",
+                    )
         if not old:
             d["created_by"] = p.user["id"]
     if (
@@ -765,14 +829,23 @@ async def write(
         and d["status"] != "done"
         and not reason.strip()
     ):
-        fail(422, "Reopening work requires a reason")
+        fail(
+            422,
+            f"Reopening work requires a reason. "
+            f"Enter a Change reason before moving from done to {d['status']}.",
+        )
     if (
         kind == "sprints"
         and old
         and old["status"] != d["status"]
         and (old["status"], d["status"]) not in [("planned", "active"), ("active", "closed")]
     ):
-        fail(409, "Invalid sprint transition")
+        allowed_sprint = {"planned": "active", "active": "closed"}.get(old["status"], "none")
+        fail(
+            409,
+            f"Invalid sprint transition from {old['status']} to {d['status']}. "
+            f"Allowed next status: {allowed_sprint} (workflow: planned -> active -> closed).",
+        )
     if kind == "dependencies" and not d["archived"]:
         await cycle_check(p, d, id_)
     if kind == "baselines":

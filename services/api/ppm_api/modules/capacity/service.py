@@ -70,7 +70,12 @@ async def authorize(p: Principal, kind: str, d: dict, old: Any) -> None:
             fail(403, "Resource archive requires full organization scope")
         for key in ("resource_id", "project_id", "user_id", "team_id"):
             if key in d and old[key] != d[key]:
-                fail(409, "Scope is immutable; create a separate record")
+                field_label = key.replace("_id", "").replace("_", " ")
+                fail(
+                    409,
+                    f"Scope is immutable ({field_label} cannot be changed); "
+                    "create a separate record.",
+                )
     if rid and kind != "resources":
         await get(p, "resources", rid, True)
 
@@ -90,7 +95,13 @@ async def validate(p: Principal, kind: str, d: dict, id_: UUID) -> None:
             )
             .limit(1)
         ):
-            fail(409, "Effective resource periods overlap")
+            kind_label = kind.replace("_", " ")
+            fail(
+                409,
+                f"Effective {kind_label} periods overlap with "
+                f"{d['start_date']} to {d['end_date']}. "
+                "Adjust the dates or archive the conflicting record.",
+            )
     if kind in SENSITIVE and not d["archived"]:
         # An attestation covers the whole resource, so only full-scope Admin can mark complete.
         if kind == "effort_coverage" and d["complete"] and p.role != "Admin":
@@ -106,7 +117,11 @@ async def validate(p: Principal, kind: str, d: dict, id_: UUID) -> None:
                 )
             )
             if p.role == "Admin" and total + d["hours"] > 24:
-                fail(422, "Daily recorded effort exceeds 24 hours")
+                fail(
+                    422,
+                    f"Daily recorded effort exceeds 24 hours on {d['worked_on']} "
+                    f"(already recorded: {total}h, this entry: {d['hours']}h).",
+                )
 
 
 async def rows(p: Principal, kind: str, rid: UUID) -> list[dict]:
