@@ -29,6 +29,7 @@ import {
   useProjectContextData,
 } from "./project-workspace";
 import { Icon } from "./icon";
+import { resolveOwnerLabel } from "./people-lookup";
 import {
   Badge,
   Button,
@@ -1627,8 +1628,11 @@ export function Delivery({
                 Project history
               </Button>
               {account.role === "Admin" && (
-                <a className="button secondary" href="/ml/delay">
-                  <Icon name="command" size={16} /> Try delay prediction
+                <a
+                  className="button secondary"
+                  href={`/projects/${summary.project.id}/forecasts`}
+                >
+                  <Icon name="command" size={16} /> Project forecasts
                 </a>
               )}
             </div>
@@ -1949,10 +1953,11 @@ export function Delivery({
                       label: "Owner",
                       render: (r: DeliveryRecord) =>
                         r.data.kind === "projects"
-                          ? r.data.owner_id
-                            ? (projectJoins.peopleNames.get(r.data.owner_id) ??
-                              "Unavailable")
-                            : "Unassigned"
+                          ? resolveOwnerLabel(
+                              r.data.owner_id,
+                              projectJoins.peopleNames,
+                              projectJoins.peopleLoadedOk,
+                            )
                           : "—",
                     },
                     {
@@ -2256,11 +2261,11 @@ export function Delivery({
               <div>
                 <dt>Owner</dt>
                 <dd>
-                  {reviewWork.data.owner_id
-                    ? (projectContext.peopleNames.get(
-                        reviewWork.data.owner_id,
-                      ) ?? "Unavailable")
-                    : "Unassigned"}
+                  {resolveOwnerLabel(
+                    reviewWork.data.owner_id,
+                    projectContext.peopleNames,
+                    projectContext.peopleLoadedOk,
+                  )}
                 </dd>
               </div>
               <div>

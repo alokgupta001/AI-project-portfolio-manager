@@ -6,6 +6,7 @@ import { Icon, type IconName } from "./icon";
 import { ScopedPicker, choiceLabel, permittedChoice } from "./scoped-picker";
 import { usePilotApi } from "./pilot-api";
 import { apiError } from "./api-error";
+import { fetchAllActivePeople, resolveOwnerLabel } from "./people-lookup";
 import { ProjectDiagnosisModal, summarizeHealth } from "./project-diagnosis";
 
 type S = components["schemas"];
@@ -263,23 +264,26 @@ export function WorkspaceHome({
     };
   }, [api, refresh]);
   useEffect(() => {
+    const controller = new AbortController();
     let live = true;
-    // Bounded O(1) lookup for optional owner display; never fetch per project.
+    // Paginated lookup for optional owner display; never fetch per project.
     Promise.all([
       api<S["PageView"]>("delivery/projects?limit=100").catch(() => null),
-      api<S["PersonView"][]>("delivery/people?limit=100").catch(() => null),
+      fetchAllActivePeople(transport, controller.signal).catch(() => ({
+        ok: false,
+        names: new Map<string, string>(),
+      })),
     ])
       .then(([projectPage, people]) => {
         if (!live) return;
         const map = new Map<string, string>();
-        if (projectPage && people) {
-          const names = new Map(
-            people.map((person) => [person.id, person.name]),
-          );
+        if (projectPage) {
           for (const item of projectPage.items) {
-            if (item.data.kind === "projects" && item.data.owner_id) {
-              const name = names.get(item.data.owner_id);
-              if (name) map.set(item.id, name);
+            if (item.data.kind === "projects") {
+              map.set(
+                item.id,
+                resolveOwnerLabel(item.data.owner_id, people.names, people.ok),
+              );
             }
           }
         }
@@ -290,8 +294,9 @@ export function WorkspaceHome({
       });
     return () => {
       live = false;
+      controller.abort();
     };
-  }, [api, refresh]);
+  }, [api, refresh, transport]);
   useEffect(() => {
     if (
       !portfolio ||
@@ -380,7 +385,11 @@ export function WorkspaceHome({
       return `var(--chart-${health.toLowerCase()}) ${start}% ${chartOffset}%`;
     });
   const review = projects.filter(
-    (p) => p.discrepancy || healthOf(p) === "Red" || healthOf(p) === "Amber",
+    (p) =>
+      p.discrepancy ||
+      healthOf(p) === "Red" ||
+      healthOf(p) === "Amber" ||
+      (criticalCount(p) ?? 0) > 0,
   );
   const sortedReview = sortReviewQueue(review);
   const portfolioNames = new Map(

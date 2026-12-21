@@ -33,7 +33,8 @@ RUN apt-get update \
        libexpat1 liblzma5 libreadline8 libgdbm6 libstdc++6 \
        $(cat infra/document-packages.lock) clamav-daemon clamav-freshclam \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --uid 10001 --create-home ppm
+    && useradd --uid 10001 --create-home ppm \
+    && useradd --uid 10002 --no-create-home --shell /usr/sbin/nologin ppmweb
 COPY --from=python-build /usr/local/bin/python3.12 /usr/local/bin/python3.12
 COPY --from=python-build /usr/local/lib/libpython3.12.so.1.0 /usr/local/lib/libpython3.12.so.1.0
 COPY --from=python-build /usr/local/lib/python3.12 /usr/local/lib/python3.12
@@ -53,7 +54,7 @@ RUN ln -s python3.12 /usr/local/bin/python \
     && ldconfig \
     && /app/.venv/bin/python scripts/verify_document_runtime.py \
     && redis-server --version && node --version \
-    && chown -R ppm:ppm /app/apps/web/.next
+    && chown -R ppmweb:ppmweb /app/apps/web/.next
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH="/app/services/api:/app/services/worker" \

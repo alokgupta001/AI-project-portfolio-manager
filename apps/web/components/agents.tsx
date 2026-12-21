@@ -380,8 +380,13 @@ export function Agents({
     }
     let live = true;
     let focusGeneration = 0;
+    let pendingRevalidate = false;
     const revalidate = () => {
-      if (busyRef.current) return;
+      if (busyRef.current) {
+        pendingRevalidate = true;
+        return;
+      }
+      pendingRevalidate = false;
       const seq = detailSeqRef.current;
       const focus = ++focusGeneration;
       const canApply = () =>
@@ -415,10 +420,25 @@ export function Agents({
           }
         });
     };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") revalidate();
+    };
+    // Periodically revalidate open terminal runs so revoked excerpts clear even while focused.
+    const timer = window.setInterval(() => {
+      if (
+        document.visibilityState === "visible" &&
+        (pendingRevalidate || !busyRef.current)
+      ) {
+        revalidate();
+      }
+    }, 5000);
     window.addEventListener("focus", revalidate);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       live = false;
+      window.clearInterval(timer);
       window.removeEventListener("focus", revalidate);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [api, activeId, activeStatus, revoked, clearDetail]);
   useEffect(() => {

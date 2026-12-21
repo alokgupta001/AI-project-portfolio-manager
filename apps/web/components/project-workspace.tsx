@@ -6,6 +6,7 @@ import { apiError } from "./api-error";
 import { type Kind, labels } from "./delivery-fields";
 import { Icon } from "./icon";
 import { subtractDecimals } from "./portfolio-comparison";
+import { fetchAllActivePeople, resolveOwnerLabel } from "./people-lookup";
 import { Badge, Button, Skeleton, StatePanel } from "./ui";
 
 type S = components["schemas"];
@@ -172,6 +173,7 @@ export type ProjectContextData = {
   projectsTotal: number;
   portfolioNames: Map<string, string>;
   peopleNames: Map<string, string>;
+  peopleLoadedOk: boolean | null;
   latestUpdate: DeliveryRecord | null;
   latestUpdateTotal: number;
   latestUpdateError: string;
@@ -204,6 +206,7 @@ export function useProjectContextData({
     projectsTotal: number;
     portfolioNames: Map<string, string>;
     peopleNames: Map<string, string>;
+    peopleLoadedOk: boolean | null;
     latestUpdate: DeliveryRecord | null;
     latestUpdateTotal: number;
     latestUpdateError: string;
@@ -217,6 +220,7 @@ export function useProjectContextData({
     projectsTotal: 0,
     portfolioNames: new Map(),
     peopleNames: new Map(),
+    peopleLoadedOk: null,
     latestUpdate: null,
     latestUpdateTotal: 0,
     latestUpdateError: "",
@@ -239,6 +243,7 @@ export function useProjectContextData({
       projectsTotal: 0,
       portfolioNames: new Map(),
       peopleNames: new Map(),
+      peopleLoadedOk: null,
       latestUpdate: null,
       latestUpdateTotal: 0,
       latestUpdateError: "",
@@ -265,7 +270,7 @@ export function useProjectContextData({
     void Promise.allSettled([
       fetchJson<S["PageView"]>("/api/v1/delivery/projects?limit=100"),
       fetchJson<S["PageView"]>("/api/v1/delivery/portfolios?limit=100"),
-      fetchJson<S["PersonView"][]>("/api/v1/delivery/people?limit=100"),
+      fetchAllActivePeople(transport, controller.signal),
       fetchJson<S["PageView"]>(
         `/api/v1/delivery/status_updates?project_id=${encodedProject}&sort=updated&limit=1`,
       ),
@@ -287,12 +292,12 @@ export function useProjectContextData({
         }
       }
 
-      const peopleNames = new Map<string, string>();
-      if (pplRes.status === "fulfilled") {
-        for (const person of pplRes.value) {
-          peopleNames.set(person.id, person.name);
-        }
-      }
+      const peopleNames =
+        pplRes.status === "fulfilled"
+          ? pplRes.value.names
+          : new Map<string, string>();
+      const peopleLoadedOk =
+        pplRes.status === "fulfilled" ? pplRes.value.ok : false;
 
       setState({
         key: scopeKey,
@@ -300,6 +305,7 @@ export function useProjectContextData({
         projectsTotal,
         portfolioNames,
         peopleNames,
+        peopleLoadedOk,
         latestUpdate:
           updRes.status === "fulfilled"
             ? (updRes.value.items[0] ?? null)
@@ -336,6 +342,7 @@ export function useProjectContextData({
       projectsTotal: 0,
       portfolioNames: new Map(),
       peopleNames: new Map(),
+      peopleLoadedOk: null,
       latestUpdate: null,
       latestUpdateTotal: 0,
       latestUpdateError: "",
@@ -371,9 +378,11 @@ export function ProjectWorkspaceHeader({
     ? (context.portfolioNames.get(projectData.portfolio_id) ?? "Unavailable")
     : "";
   const ownerName = projectData
-    ? projectData.owner_id
-      ? (context.peopleNames.get(projectData.owner_id) ?? "Unavailable")
-      : "Unassigned"
+    ? resolveOwnerLabel(
+        projectData.owner_id,
+        context.peopleNames,
+        context.peopleLoadedOk,
+      )
     : "";
   const reportedHealth = projectData?.reported_health ?? "Unknown";
 

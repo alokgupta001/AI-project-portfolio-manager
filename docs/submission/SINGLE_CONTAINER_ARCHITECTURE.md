@@ -6,7 +6,7 @@ This document describes the packaged single-container release of **AI Project Po
 
 ```mermaid
 flowchart TD
-    Client["Reviewer Browser\nhttp://127.0.0.1:3109"] -->|"HTTP (only published port)"| Web["Next.js Production Server\n0.0.0.0:3000 (uid 10001 ppm)"]
+    Client["Reviewer Browser\nhttp://127.0.0.1:3109"] -->|"HTTP (only published port)"| Web["Next.js Production Server\n0.0.0.0:3000 (uid 10002 ppmweb)"]
     Web -->|"Internal proxy\nAPI_ORIGIN=http://127.0.0.1:8000"| API["FastAPI / Uvicorn\n127.0.0.1:8000"]
     API --> PG["PostgreSQL 18\n127.0.0.1:5432 (SCRAM / peer)"]
     API --> Redis["Redis 8\n127.0.0.1:6379 (protected, AOF)"]
@@ -35,6 +35,7 @@ flowchart TD
   - `/var/ppm/worker` — Celery Beat schedule file.
   - `/var/ppm/clamav` — ClamAV signature store when `PPM_SUBMISSION_CLAMAV=1`.
   - `/var/ppm/.instance.lock` — exclusive `flock` preventing two containers from opening the same volume concurrently.
+- **Process isolation inside one container:** The Next.js web server runs as the dedicated unprivileged OS user `ppmweb` (`uid 10002`) under a scrubbed `env -i` environment containing only `PATH`, `HOME`, `NODE_ENV`, `NEXT_TELEMETRY_DISABLED`, `API_ORIGIN`, and `PPM_WEB_ORIGIN`. It does **not** inherit `PPM_DATABASE_URL`, `PPM_JWT_SECRET`, `PPM_REDIS_URL`, or `PPM_STORAGE_ROOT`, and cannot read or write `/var/ppm/objects`, `/var/ppm/redis`, `/var/ppm/worker` (`0700 ppm:ppm`), or `/var/ppm/private` (`0700 root:root`).
 - **Database roles & authentication:** Local superuser uses `peer` auth; application (`ppm_app`) and migration (`ppm_owner`) roles authenticate over loopback using `scram-sha-256`. The migration owner URL is scoped strictly to the migration and seed subprocesses and is not exported to the API, worker, or web processes.
 - **Default AI provider policy:** Live model serving is **disabled by default** (`PPM_AI_PROVIDER=disabled`), keeping the release strictly at zero inference spend unless an operator explicitly opts in under repository policy.
 - **Graceful shutdown & failure detection:** `tini` forwards `SIGTERM` to `submission-entrypoint`, which stops web/worker/API children before Redis and PostgreSQL (`SIGINT`). If any child process exits unexpectedly, `wait -n` terminates all remaining processes and exits non-zero so the failure is immediately detectable.
@@ -102,7 +103,7 @@ A binary rollback after a registry upgrade requires a database snapshot compatib
 
 Before rolling the API or worker back across the NVIDIA provider change, drain outstanding Runtime V2 runs or retain a compatible worker and the exact policy snapshot they were admitted under. The older parser rejects a shared policy containing an NVIDIA profile. Removing that profile restores policy parsing and changes the frozen policy hash used to resume runs. A retained run requires compatible code, its matching policy and current authorization.
 
-Policy-backed chat requires chat:workspace for workspace prompts or chat:project for project prompts. Each fact sent for synthesis also requires chat:project and its record category (for example chat:work_items or chat:document_citation) on the source project. The application can display authorized citations locally when record egress is unavailable. Completion rechecks current scope and credentials on each provider call. Independent Gemini settings retain the general fallback when the shared policy cannot load.
+Policy-backed chat requires chat:workspace for workspace prompts or chat:project for project prompts. Each fact sent for synthesis also requires chat:project and its record category (for example chat:work_items or chat:document_citation) on the source project. The application can display authorized citations locally when record egress is unavailable. Completion rechecks current scope and credentials on each provider call. Independent Gemini settings retain the general fallback when the shared policy cannot load. Note that NVIDIA Chat (`PPM_CHAT_NVIDIA_*`) and Runtime V2 (`PPM_AI_RUNTIME_V2_*`) are independent opt-ins that share the same credentials and egress rules: disabling Chat or changing its model pin does not disable separately enabled Runtime V2 NVIDIA routes, while missing credentials or empty egress block both.
 
 ## Troubleshooting
 

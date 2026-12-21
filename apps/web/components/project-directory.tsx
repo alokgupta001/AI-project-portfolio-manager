@@ -6,6 +6,7 @@ import { apiError } from "./api-error";
 import { Icon, type IconName } from "./icon";
 import { Button, Field, Skeleton } from "./ui";
 import { ScopedPicker, choiceLabel } from "./scoped-picker";
+import { fetchAllActivePeople, resolveOwnerLabel } from "./people-lookup";
 
 type S = components["schemas"];
 type Health = "Green" | "Amber" | "Red" | "Unknown";
@@ -57,6 +58,7 @@ export type ProjectDirectoryJoins = {
   extraPortfolio: S["RecordView"] | null;
   portfolioNames: Map<string, string>;
   peopleNames: Map<string, string>;
+  peopleLoadedOk: boolean | null;
   metricsByProject: Map<string, S["ProjectMetrics"]>;
   snapshotLoading: boolean;
   snapshotError: string;
@@ -84,6 +86,7 @@ export function useProjectDirectoryJoins({
   const [peopleNames, setPeopleNames] = useState<Map<string, string>>(
     () => new Map(),
   );
+  const [peopleLoadedOk, setPeopleLoadedOk] = useState<boolean | null>(null);
   const [snapshot, setSnapshot] = useState<S["CommandSnapshot"] | null>(null);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
   const [snapshotError, setSnapshotError] = useState("");
@@ -97,6 +100,7 @@ export function useProjectDirectoryJoins({
     setPortfolioTotal(0);
     setExtraPortfolio(null);
     setPeopleNames(new Map());
+    setPeopleLoadedOk(null);
   }, [enabled, organizationId]);
 
   useEffect(() => {
@@ -106,19 +110,17 @@ export function useProjectDirectoryJoins({
     setExtraPortfolio(null);
 
     async function loadReferences() {
-      const [pfRes, peopleRes] = await Promise.all([
+      const [pfRes, peopleResult] = await Promise.all([
         transport(
           new Request(
             `${window.location.origin}/api/v1/delivery/portfolios?limit=100`,
             { signal: controller.signal },
           ),
         ).catch(() => null),
-        transport(
-          new Request(
-            `${window.location.origin}/api/v1/delivery/people?limit=100`,
-            { signal: controller.signal },
-          ),
-        ).catch(() => null),
+        fetchAllActivePeople(transport, controller.signal).catch(() => ({
+          ok: false,
+          names: new Map<string, string>(),
+        })),
       ]);
       if (gen !== lookupGen.current || controller.signal.aborted) return;
 
@@ -131,13 +133,8 @@ export function useProjectDirectoryJoins({
         setPortfolioTotal(pfPage.total);
       }
 
-      if (peopleRes?.ok) {
-        const people = (await peopleRes.json()) as S["PersonView"][];
-        if (gen !== lookupGen.current || controller.signal.aborted) return;
-        setPeopleNames(
-          new Map(people.map((person) => [person.id, person.name])),
-        );
-      }
+      setPeopleNames(peopleResult.names);
+      setPeopleLoadedOk(peopleResult.ok);
 
       if (
         portfolioFilter &&
@@ -272,6 +269,7 @@ export function useProjectDirectoryJoins({
     extraPortfolio,
     portfolioNames,
     peopleNames,
+    peopleLoadedOk,
     metricsByProject,
     snapshotLoading,
     snapshotError,
@@ -520,9 +518,11 @@ export function ProjectGrid({
         const metrics = joins.metricsByProject.get(row.id);
         const portfolioName =
           joins.portfolioNames.get(row.data.portfolio_id) ?? "Unavailable";
-        const ownerName = row.data.owner_id
-          ? (joins.peopleNames.get(row.data.owner_id) ?? "Unavailable")
-          : "Unassigned";
+        const ownerName = resolveOwnerLabel(
+          row.data.owner_id,
+          joins.peopleNames,
+          joins.peopleLoadedOk,
+        );
         const iconName = cardIcons[index % cardIcons.length];
         const tone = `project-icon-tone-${index % 3}`;
 

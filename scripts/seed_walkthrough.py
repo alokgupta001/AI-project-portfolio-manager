@@ -121,6 +121,7 @@ async def run():
         save_json(private, credentials)
     manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
     backfill_briefing = False
+    backfill_submission_health = False
     owner = create_async_engine(owner_url)
     try:
         async with owner.begin() as conn:
@@ -185,7 +186,7 @@ async def run():
                             "Reserved identity mismatch; refusing to alter existing data"
                         )
             if args.submission:
-                from seed_submission_portfolio import PLAN_DAY
+                from seed_submission_portfolio import EVIDENCE_VERSION, PLAN_DAY
 
                 instance_id = str(await conn.scalar(sa.select(FoundationState.instance_id)))
                 if submission_marker.exists():
@@ -194,8 +195,13 @@ async def run():
                         raise RuntimeError("Submission metadata belongs to another database")
                     if len(manifest) != ready["records"]:
                         raise RuntimeError("Submission manifest is incomplete")
-                    print("Submission demo already initialized. Existing records preserved.")
-                    return
+                    if ready.get("evidence_version", 1) >= EVIDENCE_VERSION:
+                        print(
+                            "Submission demo already initialized (evidence v2). "
+                            "Existing records preserved."
+                        )
+                        return
+                    backfill_submission_health = True
                 if schedule_file.exists():
                     schedule = json.loads(schedule_file.read_text())
                     if schedule["instance_id"] != instance_id:
@@ -227,7 +233,7 @@ async def run():
             clients = {}
             try:
                 for key, _, _ in people:
-                    if backfill_briefing and key != "asha":
+                    if (backfill_briefing or backfill_submission_health) and key != "asha":
                         continue
                     client = httpx.AsyncClient(
                         transport=httpx.ASGITransport(app=app), base_url="https://seed.local"
@@ -251,11 +257,13 @@ async def run():
                             "preserve it and inspect its status"
                         )
 
-                async def command(actor, method, path, body=None, revision=None, key=None):
+                async def command(
+                    actor, method, path, body=None, revision=None, key=None, *, shift=True
+                ):
                     headers = {"idempotency-key": str(seed_id(key or path))}
                     if revision is not None:
                         headers["if-match"] = str(revision)
-                    if args.submission and isinstance(body, dict):
+                    if args.submission and shift and isinstance(body, dict):
                         date_fields = {
                             "start_date",
                             "end_date",
@@ -287,10 +295,12 @@ async def run():
                         )
                     return response.json()
 
-                async def add(actor, kind, name, **values):
+                async def add(actor, kind, name, *, shift=True, **values):
                     key = kind + ":" + name
                     if key in manifest:
-                        record = await command(actor, "GET", f"/delivery/{kind}/{manifest[key]}")
+                        record = await command(
+                            actor, "GET", f"/delivery/{kind}/{manifest[key]}", shift=shift
+                        )
                     else:
                         record = await command(
                             actor,
@@ -298,10 +308,14 @@ async def run():
                             "/delivery/" + kind,
                             {"kind": kind, "name": name, **values},
                             key=key,
+                            shift=shift,
                         )
                         manifest[key] = record["id"]
                         save_json(manifest_file, manifest)
                     return record["id"]
+
+                async def add_raw(actor, kind, name, **values):
+                    return await add(actor, kind, name, shift=False, **values)
 
                 async def seed_current_briefing():
                     from datetime import date
@@ -321,6 +335,34 @@ async def run():
                 if backfill_briefing:
                     await seed_current_briefing()
                     print("Added current fictional project evidence to the existing capstone.")
+                    return
+
+                if backfill_submission_health:
+                    from seed_submission_portfolio import EVIDENCE_VERSION, seed_health_evidence
+
+                    stats = await seed_health_evidence(
+                        add_raw,
+                        command,
+                        calendar_id=manifest["calendars:India weekday calendar — v1"],
+                        goal_id=manifest["goals:Reduce customer onboarding effort"],
+                        priya_resource_id=manifest["resources:Priya delivery capacity"],
+                        cop_project_id=manifest["projects:Customer Onboarding Portal"],
+                        base_day=date.fromisoformat(schedule["date"]),
+                        today_day=now().astimezone(ZoneInfo("Asia/Kolkata")).date(),
+                    )
+                    save_json(
+                        submission_marker,
+                        {
+                            "instance_id": instance_id,
+                            "records": len(manifest),
+                            "evidence_version": EVIDENCE_VERSION,
+                        },
+                    )
+                    print(
+                        f"Backfilled Northstar Enterprise Demo health evidence v{EVIDENCE_VERSION} "
+                        f"({len(manifest)} manifest records, stats={stats}). "
+                        "Existing edits preserved."
+                    )
                     return
 
                 if not args.empty:
@@ -428,7 +470,10 @@ async def run():
                         user_id=str(seed_id("asha")),
                         effort=True,
                     )
-                    dates = {"start_date": "2026-10-12", "end_date": "2026-11-07"}
+                    dates = {
+                        "start_date": "2026-10-12",
+                        "end_date": "2027-02-01" if args.submission else "2026-11-07",
+                    }
                     await add(
                         "asha",
                         "availability",
@@ -741,12 +786,30 @@ async def run():
                         manifest["assessment"] = assessment["id"]
                         save_json(manifest_file, manifest)
                     if args.submission:
-                        from seed_submission_portfolio import seed_submission
+                        from seed_submission_portfolio import (
+                            EVIDENCE_VERSION,
+                            seed_health_evidence,
+                            seed_submission,
+                        )
 
                         await seed_submission(add, lambda key: str(seed_id(key)))
+                        await seed_health_evidence(
+                            add_raw,
+                            command,
+                            calendar_id=calendar,
+                            goal_id=goal,
+                            priya_resource_id=resource,
+                            cop_project_id=project,
+                            base_day=date.fromisoformat(schedule["date"]),
+                            today_day=now().astimezone(ZoneInfo("Asia/Kolkata")).date(),
+                        )
                         save_json(
                             submission_marker,
-                            {"instance_id": instance_id, "records": len(manifest)},
+                            {
+                                "instance_id": instance_id,
+                                "records": len(manifest),
+                                "evidence_version": EVIDENCE_VERSION,
+                            },
                         )
                     if args.capstone:
                         from seed_capstone_evidence import seed_evidence

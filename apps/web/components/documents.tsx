@@ -185,6 +185,7 @@ export function Documents({
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const generation = useRef(0);
   const selection = useRef(0);
+  const inspectGen = useRef(0);
   const citationGen = useRef(0);
   const citationFocusedRef = useRef(false);
   const userInteractedRef = useRef(false);
@@ -377,10 +378,16 @@ export function Documents({
   }, [refresh]);
 
   async function inspectCited(target: LinkedCitation) {
-    const current = ++selection.current;
+    const currentInspect = ++inspectGen.current;
+    const currentSelection = selection.current;
     try {
       const fresh = await api<Doc>(`/${target.source.id}`);
-      if (current !== selection.current) return;
+      if (
+        currentInspect !== inspectGen.current ||
+        currentSelection !== selection.current
+      ) {
+        return;
+      }
       const citedVer =
         fresh.versions.find((v) => v.id === target.version.id) ??
         target.version;
@@ -396,7 +403,7 @@ export function Documents({
       );
       await choose(fresh, citedVer, true);
     } catch (e) {
-      if (current !== selection.current) return;
+      if (currentInspect !== inspectGen.current) return;
       setError(
         e instanceof Error
           ? e.message

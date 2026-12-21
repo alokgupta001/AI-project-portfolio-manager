@@ -52,12 +52,13 @@ def clamped(value: Decimal) -> Decimal:
 async def project_briefing(project_id: UUID, request: Request, p: Principal) -> dict:
     today = now().date()
     state = await snapshot(today, today + timedelta(days=1), request, p, project_id=project_id)
+    project_row = await delivery.get(p, "projects", project_id, True)
     return dict(
         computed_at=state["computed_at"],
         amber=state["amber"],
         red=state["red"],
         project=state["projects"][0],
-        forecast=estimate(state),
+        forecast=estimate(state, project_status=project_row["status"]),
     )
 
 
@@ -339,24 +340,75 @@ async def snapshot(
             if plan and plan["forecast_cost"] is not None and budget > 0
             else None
         )
-        assigned = {
-            r["resource_id"]
-            for r in src["allocations"]
-            if r["start_date"] < today + timedelta(days=28) and r["end_date"] > today
-        }
-        futures = [future_capacity[rid] for rid in assigned]
-        capacity_known = bool(futures) and all(
-            r["scope"] == "full_resource"
-            and r["available_hours"] is not None
-            and r["excess_hours"] is not None
-            for r in futures
-        )
-        available = sum((r["available_hours"] for r in futures), ZERO) if capacity_known else None
-        staffing = (
-            clamped(sum((r["excess_hours"] for r in futures), ZERO) / available * 100)
-            if available
-            else None
-        )
+        completed = project["status"] == "completed"
+        closing_window: tuple[date, date] | None = None
+        if completed and project["actual_end_date"] is not None:
+            closing_end = project["actual_end_date"] + timedelta(days=1)
+            closing_start = project["actual_end_date"] - timedelta(days=27)
+            if project["start_date"] is not None and project["start_date"] > closing_start:
+                closing_start = project["start_date"]
+            if closing_start < closing_end:
+                closing_window = (closing_start, closing_end)
+        if completed:
+            if closing_window is None:
+                assigned = set()
+                futures = []
+                capacity_known = False
+                available = None
+                staffing = None
+            else:
+                win_start, win_end = closing_window
+                assigned = {
+                    r["resource_id"]
+                    for r in src["allocations"]
+                    if r["start_date"] < win_end and r["end_date"] > win_start
+                }
+                futures = [
+                    await capacity.summary(p, rid, win_start, win_end) for rid in sorted(assigned)
+                ]
+                for rid in sorted(assigned):
+                    if rid not in capacity_facts:
+                        inputs = await capacity.sources_for(p, rid, False)
+                        capacity_facts[rid] = [
+                            fact(kind, r, f"Capacity source for resource {rid}")
+                            for kind, rows in inputs.items()
+                            for r in rows
+                        ]
+                capacity_known = bool(futures) and all(
+                    r["scope"] == "full_resource"
+                    and r["available_hours"] is not None
+                    and r["excess_hours"] is not None
+                    for r in futures
+                )
+                available = (
+                    sum((r["available_hours"] for r in futures), ZERO) if capacity_known else None
+                )
+                staffing = (
+                    clamped(sum((r["excess_hours"] for r in futures), ZERO) / available * 100)
+                    if available
+                    else None
+                )
+        else:
+            assigned = {
+                r["resource_id"]
+                for r in src["allocations"]
+                if r["start_date"] < today + timedelta(days=28) and r["end_date"] > today
+            }
+            futures = [future_capacity[rid] for rid in assigned]
+            capacity_known = bool(futures) and all(
+                r["scope"] == "full_resource"
+                and r["available_hours"] is not None
+                and r["excess_hours"] is not None
+                for r in futures
+            )
+            available = (
+                sum((r["available_hours"] for r in futures), ZERO) if capacity_known else None
+            )
+            staffing = (
+                clamped(sum((r["excess_hours"] for r in futures), ZERO) / available * 100)
+                if available
+                else None
+            )
         schedule_note = (
             "Set the project start and target dates, capture a baseline, link a working "
             "calendar in Metric plans, and record a forecast or actual finish."
@@ -368,8 +420,17 @@ async def snapshot(
             if financial is None
             else "Positive forecast cost overrun divided by approved budget."
         )
-        if not assigned:
-            capacity_note = "Add a project allocation covering the next 28 days in Resources."
+        if completed and closing_window is None:
+            capacity_note = (
+                "Record the actual finish date and closing-window allocation in Resources."
+            )
+        elif not assigned:
+            capacity_note = (
+                f"Add a historical project allocation covering the closing window "
+                f"({closing_window[0]} to {closing_window[1]}, end excluded) in Resources."
+                if completed and closing_window is not None
+                else "Add a project allocation covering the next 28 days in Resources."
+            )
         elif p.role != "Admin":
             capacity_note = (
                 "Ask an organization Admin to inspect staffing. Your access covers only "
@@ -377,7 +438,11 @@ async def snapshot(
             )
         elif not capacity_known:
             capacity_note = (
-                "Add a working calendar and availability for each assigned resource "
+                f"Add a working calendar and availability for each assigned resource covering "
+                f"the closing window ({closing_window[0]} to {closing_window[1]}, end excluded) "
+                "in Resources."
+                if completed and closing_window is not None
+                else "Add a working calendar and availability for each assigned resource "
                 "covering all of the next 28 days in Resources."
             )
         elif not available:
@@ -385,7 +450,12 @@ async def snapshot(
                 "Review availability and leave. Assigned resources have zero available hours."
             )
         else:
-            capacity_note = "Excess planned hours divided by available hours over the next 28 days."
+            capacity_note = (
+                f"Excess planned hours divided by available hours over the completed closing "
+                f"window ({closing_window[0]} to {closing_window[1]}, end excluded)."
+                if completed and closing_window is not None
+                else "Excess planned hours divided by available hours over the next 28 days."
+            )
         risk = combined(schedule, financial, staffing)
         health = (
             "Unknown"

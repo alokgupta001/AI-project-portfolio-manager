@@ -124,7 +124,14 @@ gosu ppm celery -A ppm_worker.app:celery_app worker --loglevel=WARNING --concurr
 application_pids+=("$!")
 gosu ppm celery -A ppm_worker.app:celery_app beat --loglevel=WARNING --schedule="$data/worker/celerybeat" &
 application_pids+=("$!")
-gosu ppm node node_modules/next/dist/bin/next start apps/web --hostname 0.0.0.0 --port 3000 &
+gosu ppmweb env -i \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    HOME=/tmp \
+    NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    API_ORIGIN="${API_ORIGIN:-http://127.0.0.1:8000}" \
+    PPM_WEB_ORIGIN="${PPM_WEB_ORIGIN:-http://localhost:3109}" \
+    /usr/local/bin/node node_modules/next/dist/bin/next start apps/web --hostname 0.0.0.0 --port 3000 &
 application_pids+=("$!")
 
 set +e

@@ -8,6 +8,7 @@ import { useLiveWorkspace } from "./live-workspace";
 import { useLiveJobs } from "./live-jobs";
 import { RecordEditor } from "./delivery";
 import { ScopedPicker, choiceLabel, permittedChoice } from "./scoped-picker";
+import { fetchAllActivePeople, resolveOwnerLabel } from "./people-lookup";
 import type { Kind } from "./delivery-fields";
 
 type S = components["schemas"];
@@ -284,6 +285,10 @@ export function CommandCenter({
   const [riskFilter, setRiskFilter] = useState<HealthFilter>("All");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [portfolios, setPortfolios] = useState<Row[]>([]);
+  const [peopleNames, setPeopleNames] = useState<Map<string, string>>(
+    () => new Map(),
+  );
+  const [peopleLoadedOk, setPeopleLoadedOk] = useState<boolean | null>(null);
   const [portfolioTotal, setPortfolioTotal] = useState(0);
   const [outsidePortfolio, setOutsidePortfolio] = useState<Row | null>(null);
   const [views, setViews] = useState<Row[]>([]);
@@ -315,6 +320,26 @@ export function CommandCenter({
   const scopeKey = `${account.organization_id ?? ""}|${start}|${end}|${portfolio}`;
   const scopeRef = useRef(scopeKey);
   scopeRef.current = scopeKey;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let live = true;
+    setPeopleNames(new Map());
+    setPeopleLoadedOk(null);
+    void fetchAllActivePeople(transport, controller.signal)
+      .then((res) => {
+        if (!live) return;
+        setPeopleNames(res.names);
+        setPeopleLoadedOk(res.ok);
+      })
+      .catch(() => {
+        if (live) setPeopleLoadedOk(false);
+      });
+    return () => {
+      live = false;
+      controller.abort();
+    };
+  }, [organization, transport]);
 
   useEffect(() => {
     activeRef.current = true;
@@ -1716,8 +1741,13 @@ export function CommandCenter({
                             /5 · {d.status}
                           </p>
                           <p>
-                            Owner: {d.owner_id || "Unassigned"} · Review:{" "}
-                            {d.review_on}
+                            Owner:{" "}
+                            {resolveOwnerLabel(
+                              d.owner_id,
+                              peopleNames,
+                              peopleLoadedOk,
+                            )}{" "}
+                            · Review: {d.review_on}
                           </p>
                           <p>Mitigation: {d.mitigation || "Missing"}</p>
                           <p>Resolution: {d.resolution || "Pending"}</p>

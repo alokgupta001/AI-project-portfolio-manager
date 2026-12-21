@@ -235,8 +235,11 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 
 [Source](../../scripts/seed_submission_portfolio.py)
 
-- `plan_date` — line 69
-- `seed_submission` — line 73
+- `plan_date` — line 70
+- `seed_submission` — line 74
+- `_cost_for_profile` — line 300
+- `_list_all` — line 322
+- `seed_health_evidence` — line 338
 
 ## scripts/seed_walkthrough.py
 
@@ -246,9 +249,10 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `save_json` — line 32
 - `run` — line 39
 - `seed_id` — line 77
-- `command` — line 254
-- `add` — line 290
-- `seed_current_briefing` — line 306
+- `command` — line 260
+- `add` — line 298
+- `add_raw` — line 317
+- `seed_current_briefing` — line 320
 
 ## scripts/setup_guided_demo.py
 
@@ -1392,11 +1396,11 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `combined` — line 40
 - `clamped` — line 48
 - `project_briefing` — line 52
-- `snapshot` — line 64
-- `load` — line 83
-- `freshness` — line 145
-- `fact` — line 154
-- `metric` — line 159
+- `snapshot` — line 65
+- `load` — line 84
+- `freshness` — line 146
+- `fact` — line 155
+- `metric` — line 160
 
 ## services/api/ppm_api/modules/delivery/metrics.py
 
@@ -1874,7 +1878,7 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `MilestoneModel` — line 17
 - `probability` — line 27
 - `estimate` — line 35
-- `feature_values` — line 87
+- `feature_values` — line 109
 
 ## services/api/ppm_api/modules/ml/pipeline.py
 
@@ -2791,6 +2795,16 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `ConnectedRequest` — line 511
 - `is_disconnected` — line 512
 - `response` — line 515
+
+## tests/test_post_audit_repairs.py
+
+[Source](../../tests/test_post_audit_repairs.py)
+
+- `_state` — line 20
+- `test_a02b_milestone_insufficient_reasons_are_context_specific` — line 40
+- `test_a05_single_container_isolates_web_process` — line 61
+- `test_a01_seed_profile_cost_calibration` — line 76
+- `test_a01_completed_project_uses_closing_window_capacity` — line 88
 
 ## tests/test_project_chat_provider.py
 

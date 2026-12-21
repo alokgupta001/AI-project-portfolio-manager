@@ -1495,6 +1495,11 @@ textarea {
   text-align: left;
   vertical-align: top;
 }
+.project-timeline-table :is(th, td):not(:first-child) {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
 .delivery-sections-meta {
   display: grid;
   gap: 8px;
