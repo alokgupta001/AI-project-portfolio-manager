@@ -537,6 +537,16 @@ test("P00 authorized project links keep scope and presentation steps preserve ty
   await expect(page).toHaveURL(/step=8$/);
   await expect(message).toHaveValue("Draft question");
   await controls.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Discard unsaved changes?", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Keep editing", exact: true }).click();
+  await expect(page).toHaveURL(/step=8$/);
+  await expect(message).toHaveValue("Draft question");
+  await controls.getByRole("button", { name: "Next", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Discard and continue", exact: true })
+    .click();
   await expect(page).toHaveURL(/step=9$/);
   await expect(
     page.getByRole("heading", { name: "Recap and return", exact: true }),
