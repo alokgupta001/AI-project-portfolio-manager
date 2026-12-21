@@ -257,6 +257,7 @@ export function ML({
   const [selectedRunId, setSelectedRunId] = useState("");
   const [readingRun, setReadingRun] = useState(false);
   const runRequest = useRef(0);
+  const [runStatusError, setRunStatusError] = useState("");
   const acting = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -305,13 +306,22 @@ export function ML({
   useEffect(() => {
     if (!active || !["queued", "running"].includes(active.status)) return;
     let current = true;
+    const request = runRequest.current;
     const id = setTimeout(() => {
       void api<Run>(`/runs/${active.id}`)
         .then((run) => {
-          if (current) setActive(run);
+          if (!current || request !== runRequest.current) return;
+          if (run.id !== active.id)
+            throw new Error("The server returned a different evaluation run.");
+          setActive(run);
         })
-        .catch((e) => {
-          if (current) setError(e.message);
+        .catch((problem: unknown) => {
+          if (current && request === runRequest.current)
+            setRunStatusError(
+              problem instanceof Error
+                ? problem.message
+                : "The run status is unavailable.",
+            );
         });
     }, 1500);
     return () => {
@@ -347,6 +357,7 @@ export function ML({
     setSelectedRunId(id);
     setActive(null);
     setError("");
+    setRunStatusError("");
     setReadingRun(Boolean(id));
     if (!id) return;
     try {
@@ -667,13 +678,17 @@ export function ML({
               disabled={busy || !dataset}
               onClick={() =>
                 void action(async () => {
+                  const request = runRequest.current;
                   const run = await api<Run>("/runs", "POST", {
                     dataset_id: dataset,
                   });
-                  runRequest.current += 1;
-                  setSelectedRunId(run.id);
-                  setReadingRun(false);
-                  setActive(run);
+                  if (request === runRequest.current) {
+                    runRequest.current += 1;
+                    setSelectedRunId(run.id);
+                    setReadingRun(false);
+                    setRunStatusError("");
+                    setActive(run);
+                  }
                   setNotice("Baseline queued in the existing worker.");
                 })
               }
@@ -701,6 +716,16 @@ export function ML({
                 </label>
               </div>
               {readingRun && <p role="status">Loading evaluation run…</p>}
+              {(runStatusError || (!active && error)) &&
+                selectedRunId &&
+                !readingRun && (
+                  <button
+                    type="button"
+                    onClick={() => void inspectRun(selectedRunId)}
+                  >
+                    Retry run status
+                  </button>
+                )}
               {!readingRun && !active && (
                 <p>Select an evaluation run to inspect its evidence.</p>
               )}
@@ -712,10 +737,13 @@ export function ML({
                 >
                   <h3>Model card · {active.status}</h3>
                   <p role="status">
-                    {["queued", "running"].includes(active.status)
-                      ? "Waiting for local worker evaluation…"
-                      : `Eligibility: ${active.card.eligibility}`}
+                    {runStatusError
+                      ? "Run status could not be refreshed."
+                      : ["queued", "running"].includes(active.status)
+                        ? "Waiting for local worker evaluation…"
+                        : `Eligibility: ${active.card.eligibility}`}
                   </p>
+                  {runStatusError && <p role="alert">{runStatusError}</p>}
                   {active.card.lineage === "synthetic" && (
                     <p>
                       <strong>
