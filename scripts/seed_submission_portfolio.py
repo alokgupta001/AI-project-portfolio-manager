@@ -339,6 +339,7 @@ async def seed_health_evidence(
     add_raw,
     command,
     *,
+    manifest,
     calendar_id,
     goal_id,
     priya_resource_id,
@@ -387,11 +388,17 @@ async def seed_health_evidence(
             )
             stats["extended_cop"] = True
             stats["created_records"] += 1
-    cop_allocs = [
-        r
-        for r in await _list_all(command, "allocations", cop_project_id)
-        if r["data"].get("resource_id") == priya_resource_id and not r["data"].get("archived")
-    ]
+    cop_project = await command("asha", "GET", f"/delivery/projects/{cop_project_id}")
+    cop_archived = bool(cop_project["data"].get("archived"))
+    cop_allocs = (
+        []
+        if cop_archived
+        else [
+            r
+            for r in await _list_all(command, "allocations", cop_project_id)
+            if r["data"].get("resource_id") == priya_resource_id and not r["data"].get("archived")
+        ]
+    )
     if cop_allocs:
         max_alloc_end = max(date.fromisoformat(r["data"]["end_date"]) for r in cop_allocs)
         if max_alloc_end < cop_target_end:
@@ -407,15 +414,15 @@ async def seed_health_evidence(
             )
             stats["created_records"] += 1
 
-    projects = await _list_all(command, "projects")
-    by_name = {r["data"]["name"]: r for r in projects if not r["data"].get("archived")}
-
+    # Match targets strictly by immutable manifest IDs, never mutable project names.
     for name, (pool_key, hours, cost_mode, contribution) in HEALTH_PROFILES.items():
-        project = by_name.get(name)
-        if not project:
+        pid = manifest.get(f"projects:{name}")
+        if not pid:
             continue
-        pid = project["id"]
+        project = await command("asha", "GET", f"/delivery/projects/{pid}")
         data = project["data"]
+        if data.get("archived"):
+            continue
         is_completed = data.get("status") == "completed"
         existing_baselines = await _list_all(command, "baselines", pid)
         existing_plans = await _list_all(command, "metric_plans", pid)

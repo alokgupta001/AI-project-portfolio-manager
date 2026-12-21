@@ -382,6 +382,7 @@ export function ProjectWorkspaceHeader({
         projectData.owner_id,
         context.peopleNames,
         context.peopleLoadedOk,
+        !guided,
       )
     : "";
   const reportedHealth = projectData?.reported_health ?? "Unknown";

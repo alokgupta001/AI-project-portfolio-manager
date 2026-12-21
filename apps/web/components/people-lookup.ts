@@ -43,10 +43,12 @@ export function resolveOwnerLabel(
   ownerId: string | null | undefined,
   names: Map<string, string>,
   loadedOk: boolean | null,
+  lookupEnabled = true,
 ): string {
   if (!ownerId) return "Unassigned";
   const resolved = names.get(ownerId);
   if (resolved) return resolved;
+  if (!lookupEnabled) return "Unavailable";
   if (loadedOk === false) return "Lookup failed";
   if (loadedOk === null) return "Loading…";
   return "Inactive or unavailable";

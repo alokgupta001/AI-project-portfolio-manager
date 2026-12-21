@@ -249,10 +249,10 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `save_json` — line 32
 - `run` — line 39
 - `seed_id` — line 77
-- `command` — line 260
-- `add` — line 298
-- `add_raw` — line 317
-- `seed_current_briefing` — line 320
+- `command` — line 281
+- `add` — line 319
+- `add_raw` — line 338
+- `seed_current_briefing` — line 341
 
 ## scripts/setup_guided_demo.py
 

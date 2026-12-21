@@ -778,8 +778,8 @@ export function GroundTruthForm({
         throw new Error(apiError(errPayload, res.status));
       }
 
-      attemptRef.current = null;
       const data = (await res.json()) as GroundTruthFeedbackResponse;
+      attemptRef.current = null;
       setNotice(
         `Ground truth recorded successfully! ID: ${data.id.slice(0, 8)}… for ${data.metric_name} = ${data.actual_value}`,
       );

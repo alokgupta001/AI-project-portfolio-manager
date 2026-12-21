@@ -403,7 +403,12 @@ export function Documents({
       );
       await choose(fresh, citedVer, true);
     } catch (e) {
-      if (currentInspect !== inspectGen.current) return;
+      if (
+        currentInspect !== inspectGen.current ||
+        currentSelection !== selection.current
+      ) {
+        return;
+      }
       setError(
         e instanceof Error
           ? e.message

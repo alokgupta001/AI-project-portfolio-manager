@@ -28,7 +28,10 @@ export function RecordSelect({
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<{ id: string; name: string }[]>([]);
-  const [selectedLabel, setSelectedLabel] = useState<string>("");
+  const [selectedLabel, setSelectedLabel] = useState<{
+    key: string;
+    name: string;
+  } | null>(null);
   const [next, setNext] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,20 +74,23 @@ export function RecordSelect({
     };
   }, [api, kind, q, offset, refreshKey]);
   useEffect(() => {
+    const labelKey = value ? `${kind}:${value}` : "";
     if (!value || rows.some((r) => r.id === value)) {
-      setSelectedLabel("");
+      setSelectedLabel(null);
       return;
     }
+    setSelectedLabel(null);
     const controller = new AbortController();
     let live = true;
     if (kind === "people") {
       void fetchAllActivePeople(transport, controller.signal)
         .then((res) => {
           if (!live) return;
-          setSelectedLabel(res.names.get(value) ?? "");
+          const name = res.names.get(value) ?? "";
+          setSelectedLabel(name ? { key: labelKey, name } : null);
         })
         .catch(() => {
-          if (live) setSelectedLabel("");
+          if (live) setSelectedLabel(null);
         });
     } else {
       void api<{ data?: { name?: string }; name?: string }>(
@@ -92,10 +98,11 @@ export function RecordSelect({
       )
         .then((rec) => {
           if (!live) return;
-          setSelectedLabel(rec.data?.name ?? rec.name ?? "");
+          const name = rec.data?.name ?? rec.name ?? "";
+          setSelectedLabel(name ? { key: labelKey, name } : null);
         })
         .catch(() => {
-          if (live) setSelectedLabel("");
+          if (live) setSelectedLabel(null);
         });
     }
     return () => {
@@ -128,7 +135,9 @@ export function RecordSelect({
           <option value="">{required ? "Select…" : emptyLabel}</option>
           {value && !rows.some((r) => r.id === value) && (
             <option value={value}>
-              {selectedLabel || "Selected record (inactive or unavailable)"}
+              {(selectedLabel?.key === `${kind}:${value}`
+                ? selectedLabel.name
+                : "") || "Selected record (inactive or unavailable)"}
             </option>
           )}
           {rows.map((r) => (

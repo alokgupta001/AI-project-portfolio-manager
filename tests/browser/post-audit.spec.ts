@@ -283,7 +283,23 @@ test("A02 and A03d: project forecast control targets current project and timelin
     });
     return r.json();
   }, me.organization_id);
-  const project = projects.items?.[0];
+  const picked = await page.evaluate(
+    async ({ oid, items }: { oid: string; items: { id: string }[] }) => {
+      for (const item of items) {
+        const r = await fetch(
+          `/api/v1/delivery/milestones?project_id=${encodeURIComponent(item.id)}&limit=5`,
+          { headers: { "x-organization-id": oid } },
+        );
+        const data = await r.json().catch(() => ({ items: [] }));
+        if ((data.items?.length ?? 0) > 0) {
+          return { project: item, hasMilestones: true };
+        }
+      }
+      return { project: items[0] ?? null, hasMilestones: false };
+    },
+    { oid: me.organization_id, items: projects.items ?? [] },
+  );
+  const project = picked.project;
   test.skip(!project, "No project available in fixture org");
 
   await page.goto(`/projects/${project.id}`);
@@ -293,8 +309,9 @@ test("A02 and A03d: project forecast control targets current project and timelin
     `/projects/${project.id}/forecasts`,
   );
 
-  const hasTimeline = await page.locator(".project-timeline-table").count();
-  if (hasTimeline > 0) {
+  if (picked.hasMilestones) {
+    const timeline = page.locator(".project-timeline-table");
+    await expect(timeline).toBeVisible();
     const wraps = await page.evaluate(() => {
       const cells = Array.from(
         document.querySelectorAll(
@@ -303,6 +320,7 @@ test("A02 and A03d: project forecast control targets current project and timelin
       );
       return cells.map((el) => getComputedStyle(el).whiteSpace);
     });
+    expect(wraps.length).toBeGreaterThan(0);
     expect(wraps.every((v) => v === "nowrap")).toBe(true);
   }
 

@@ -343,11 +343,12 @@ async def snapshot(
         completed = project["status"] == "completed"
         closing_window: tuple[date, date] | None = None
         if completed and project["actual_end_date"] is not None:
-            closing_end = project["actual_end_date"] + timedelta(days=1)
-            closing_start = project["actual_end_date"] - timedelta(days=27)
+            actual_end = project["actual_end_date"]
+            closing_start = date.fromordinal(max(1, actual_end.toordinal() - 27))
+            closing_end = actual_end + timedelta(days=1) if actual_end < date.max else None
             if project["start_date"] is not None and project["start_date"] > closing_start:
                 closing_start = project["start_date"]
-            if closing_start < closing_end:
+            if closing_end is not None and closing_start < closing_end:
                 closing_window = (closing_start, closing_end)
         if completed:
             if closing_window is None:

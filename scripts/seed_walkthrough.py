@@ -193,14 +193,35 @@ async def run():
                     ready = json.loads(submission_marker.read_text())
                     if ready["instance_id"] != instance_id or not existing:
                         raise RuntimeError("Submission metadata belongs to another database")
-                    if len(manifest) != ready["records"]:
-                        raise RuntimeError("Submission manifest is incomplete")
                     if ready.get("evidence_version", 1) >= EVIDENCE_VERSION:
+                        if len(manifest) != ready["records"]:
+                            raise RuntimeError("Submission manifest is incomplete")
                         print(
                             "Submission demo already initialized (evidence v2). "
                             "Existing records preserved."
                         )
                         return
+                    # Permit resuming an interrupted older-version health backfill safely.
+                    base_records = int(ready.get("base_records", ready["records"]))
+                    required_keys = (
+                        "calendars:India weekday calendar — v1",
+                        "goals:Reduce customer onboarding effort",
+                        "resources:Priya delivery capacity",
+                        "projects:Customer Onboarding Portal",
+                    )
+                    if len(manifest) < base_records or any(
+                        k not in manifest for k in required_keys
+                    ):
+                        raise RuntimeError("Submission manifest is incomplete")
+                    if ready.get("upgrading_to_evidence_version") != EVIDENCE_VERSION:
+                        save_json(
+                            submission_marker,
+                            {
+                                **ready,
+                                "base_records": base_records,
+                                "upgrading_to_evidence_version": EVIDENCE_VERSION,
+                            },
+                        )
                     backfill_submission_health = True
                 if schedule_file.exists():
                     schedule = json.loads(schedule_file.read_text())
@@ -343,6 +364,7 @@ async def run():
                     stats = await seed_health_evidence(
                         add_raw,
                         command,
+                        manifest=manifest,
                         calendar_id=manifest["calendars:India weekday calendar — v1"],
                         goal_id=manifest["goals:Reduce customer onboarding effort"],
                         priya_resource_id=manifest["resources:Priya delivery capacity"],
@@ -796,6 +818,7 @@ async def run():
                         await seed_health_evidence(
                             add_raw,
                             command,
+                            manifest=manifest,
                             calendar_id=calendar,
                             goal_id=goal,
                             priya_resource_id=resource,

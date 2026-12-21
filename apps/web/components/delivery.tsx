@@ -2265,6 +2265,7 @@ export function Delivery({
                     reviewWork.data.owner_id,
                     projectContext.peopleNames,
                     projectContext.peopleLoadedOk,
+                    Boolean(projectId && !guided && !forecastView),
                   )}
                 </dd>
               </div>

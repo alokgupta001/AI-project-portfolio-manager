@@ -380,12 +380,17 @@ export function Agents({
     }
     let live = true;
     let focusGeneration = 0;
+    let inFlight = false;
     let pendingRevalidate = false;
     const revalidate = () => {
-      if (busyRef.current) {
+      if (busyRef.current || submittingRef.current) {
         pendingRevalidate = true;
         return;
       }
+      if (inFlight) {
+        return;
+      }
+      inFlight = true;
       pendingRevalidate = false;
       const seq = detailSeqRef.current;
       const focus = ++focusGeneration;
@@ -393,6 +398,7 @@ export function Agents({
         live &&
         mountedRef.current &&
         !busyRef.current &&
+        !submittingRef.current &&
         detailSeqRef.current === seq &&
         focusGeneration === focus;
       void api<Analysis>(`/agents/runs/${activeId}`)
@@ -418,6 +424,9 @@ export function Agents({
             setRevoked(true);
             setError(e.message);
           }
+        })
+        .finally(() => {
+          inFlight = false;
         });
     };
     const onVisibility = () => {
@@ -427,7 +436,8 @@ export function Agents({
     const timer = window.setInterval(() => {
       if (
         document.visibilityState === "visible" &&
-        (pendingRevalidate || !busyRef.current)
+        !inFlight &&
+        (pendingRevalidate || (!busyRef.current && !submittingRef.current))
       ) {
         revalidate();
       }

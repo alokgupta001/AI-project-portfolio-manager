@@ -289,6 +289,7 @@ export function CommandCenter({
     () => new Map(),
   );
   const [peopleLoadedOk, setPeopleLoadedOk] = useState<boolean | null>(null);
+  const [peopleSeq, setPeopleSeq] = useState(0);
   const [portfolioTotal, setPortfolioTotal] = useState(0);
   const [outsidePortfolio, setOutsidePortfolio] = useState<Row | null>(null);
   const [views, setViews] = useState<Row[]>([]);
@@ -339,7 +340,7 @@ export function CommandCenter({
       live = false;
       controller.abort();
     };
-  }, [organization, transport]);
+  }, [organization, peopleSeq, transport]);
 
   useEffect(() => {
     activeRef.current = true;
@@ -397,6 +398,7 @@ export function CommandCenter({
   );
 
   const refresh = useCallback(async () => {
+    setPeopleSeq((n) => n + 1);
     if (urlInvalidError) {
       requestId.current += 1;
       refreshAborts.current.forEach((c) => c.abort());

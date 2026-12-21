@@ -90,18 +90,20 @@ async def test_a01_completed_project_uses_closing_window_capacity(identity):
     pid = project["id"]
     start = date(2026, 9, 1)
     finish = date(2026, 10, 15)
-    project = (
-        await change(
-            c,
-            project,
-            status="completed",
-            start_date=start.isoformat(),
-            target_end_date=finish.isoformat(),
-            forecast_end_date=finish.isoformat(),
-            actual_end_date=finish.isoformat(),
-            reported_health="Green",
-        )
-    ).json()
+    active = await change(c, project, status="active")
+    assert active.status_code == 200, active.text
+    completed = await change(
+        c,
+        active.json(),
+        status="completed",
+        start_date=start.isoformat(),
+        target_end_date=finish.isoformat(),
+        forecast_end_date=finish.isoformat(),
+        actual_end_date=finish.isoformat(),
+        reported_health="Green",
+    )
+    assert completed.status_code == 200, completed.text
+    project = completed.json()
     base = await create(c, "baselines", project_id=pid, description="Frozen baseline")
     cal = await create(
         c,
