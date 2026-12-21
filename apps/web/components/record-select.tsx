@@ -28,9 +28,12 @@ export function RecordSelect({
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<{ id: string; name: string }[]>([]);
+  const listKey = `${kind}|${q}|${offset}|${refreshKey}`;
+  const [listLoadedKey, setListLoadedKey] = useState("");
   const [selectedLabel, setSelectedLabel] = useState<{
     key: string;
     name: string;
+    settled: boolean;
   } | null>(null);
   const [next, setNext] = useState(false);
   const [error, setError] = useState("");
@@ -56,12 +59,14 @@ export function RecordSelect({
             setNext(
               Array.isArray(p) ? items.length === 25 : offset + 25 < p.total,
             );
+            setListLoadedKey(listKey);
           }
         })
         .catch((e) => {
           if (live) {
             setRows([]);
             setError(e.message);
+            setListLoadedKey(listKey);
           }
         })
         .finally(() => {
@@ -72,14 +77,15 @@ export function RecordSelect({
       live = false;
       clearTimeout(timer);
     };
-  }, [api, kind, q, offset, refreshKey]);
+  }, [api, kind, listKey, q, offset, refreshKey]);
+  const labelKey = value ? `${kind}:${value}:${refreshKey}` : "";
+  const inRows = Boolean(value && rows.some((r) => r.id === value));
   useEffect(() => {
-    const labelKey = value ? `${kind}:${value}` : "";
-    if (!value || rows.some((r) => r.id === value)) {
+    if (!value || inRows || listLoadedKey !== listKey || error) {
       setSelectedLabel(null);
       return;
     }
-    setSelectedLabel(null);
+    setSelectedLabel({ key: labelKey, name: "", settled: false });
     const controller = new AbortController();
     let live = true;
     if (kind === "people") {
@@ -87,10 +93,12 @@ export function RecordSelect({
         .then((res) => {
           if (!live) return;
           const name = res.names.get(value) ?? "";
-          setSelectedLabel(name ? { key: labelKey, name } : null);
+          setSelectedLabel({ key: labelKey, name, settled: true });
         })
         .catch(() => {
-          if (live) setSelectedLabel(null);
+          if (live) {
+            setSelectedLabel({ key: labelKey, name: "", settled: true });
+          }
         });
     } else {
       void api<{ data?: { name?: string }; name?: string }>(
@@ -99,17 +107,35 @@ export function RecordSelect({
         .then((rec) => {
           if (!live) return;
           const name = rec.data?.name ?? rec.name ?? "";
-          setSelectedLabel(name ? { key: labelKey, name } : null);
+          setSelectedLabel({ key: labelKey, name, settled: true });
         })
         .catch(() => {
-          if (live) setSelectedLabel(null);
+          if (live) {
+            setSelectedLabel({ key: labelKey, name: "", settled: true });
+          }
         });
     }
     return () => {
       live = false;
       controller.abort();
     };
-  }, [api, kind, rows, transport, value]);
+  }, [
+    api,
+    error,
+    inRows,
+    kind,
+    labelKey,
+    listKey,
+    listLoadedKey,
+    transport,
+    value,
+  ]);
+  const fallbackOptionLabel =
+    selectedLabel?.key === labelKey && selectedLabel.settled
+      ? selectedLabel.name || "Selected record (inactive or unavailable)"
+      : listLoadedKey === listKey && error
+        ? "Selected record (inactive or unavailable)"
+        : "Loading selection…";
   return (
     <div className="reference-field">
       <label>
@@ -133,12 +159,8 @@ export function RecordSelect({
           onChange={(e) => onChange?.(e.target.value)}
         >
           <option value="">{required ? "Select…" : emptyLabel}</option>
-          {value && !rows.some((r) => r.id === value) && (
-            <option value={value}>
-              {(selectedLabel?.key === `${kind}:${value}`
-                ? selectedLabel.name
-                : "") || "Selected record (inactive or unavailable)"}
-            </option>
+          {value && !inRows && (
+            <option value={value}>{fallbackOptionLabel}</option>
           )}
           {rows.map((r) => (
             <option key={r.id} value={r.id}>

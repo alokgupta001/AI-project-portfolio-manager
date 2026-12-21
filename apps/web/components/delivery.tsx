@@ -487,7 +487,8 @@ export function RecordEditor({
       >
         {error && (
           <p role="alert" className="notice error">
-            {error} Your unsaved values are retained.
+            {/[.!?]$/.test(error) ? error : `${error}.`} Your unsaved values are
+            retained.
           </p>
         )}
         <Field label="Name">
@@ -570,6 +571,24 @@ export function RecordEditor({
                     )}
                   </Field>
                 )}
+                {row &&
+                  row.data.kind === "work_items" &&
+                  f.key === "status" && (
+                    <p className="muted">
+                      Allowed next from {row.data.status}:{" "}
+                      {(
+                        (
+                          {
+                            backlog: ["ready"],
+                            ready: ["backlog", "in_progress"],
+                            in_progress: ["ready", "done"],
+                            done: ["in_progress"],
+                          } as Record<string, string[]>
+                        )[row.data.status] ?? []
+                      ).join(", ") || "none"}{" "}
+                      (backlog → ready → in_progress → done).
+                    </p>
+                  )}
               </div>
             ))}
         </div>

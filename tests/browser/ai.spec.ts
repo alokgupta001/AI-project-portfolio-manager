@@ -498,7 +498,10 @@ test("P01 chat layout renders centered welcome, slim header, disclosure picker, 
     await expect(page).toHaveURL(new RegExp(`project=${projA}`));
     await expect(page.locator("#project-chat-title")).toBeVisible();
     await expect(
-      page.getByText(longProjName, { exact: false }).first(),
+      page
+        .locator('[aria-labelledby="project-chat-title"]')
+        .getByText(longProjName, { exact: false })
+        .first(),
     ).toBeVisible();
     await expect(
       page.locator("details").filter({ hasText: "Offline records lookup" }),

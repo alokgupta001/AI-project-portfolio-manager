@@ -672,7 +672,13 @@ async def write(
             "done": {"in_progress"},
         }
         if d["status"] not in transitions[old["status"]]:
-            fail(409, "Invalid work status transition")
+            allowed = ", ".join(sorted(transitions[old["status"]]))
+            fail(
+                409,
+                f"Invalid work status transition from {old['status']} to {d['status']}. "
+                f"Allowed next status: {allowed} "
+                "(workflow: backlog -> ready -> in_progress -> done).",
+            )
     if kind == "risks" and old and old["status"] != d["status"]:
         transitions = {
             "open": {"mitigating", "accepted", "closed"},

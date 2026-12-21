@@ -1489,8 +1489,8 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `listing` — line 575
 - `detail` — line 638
 - `write` — line 642
-- `create` — line 933
-- `update` — line 976
+- `create` — line 939
+- `update` — line 982
 
 ## services/api/ppm_api/modules/documents/access.py
 
