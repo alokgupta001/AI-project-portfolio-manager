@@ -235,11 +235,20 @@ async def _complete_turn[T: BaseModel](
     *,
     tenant: UUID | None = None,
     project: UUID | None = None,
+    sources: tuple[ChatSource, ...] = (),
 ) -> T:
     if isinstance(target, str):
         return await chat_provider.complete(client, settings, target, system, payload, schema)
     return await chat_provider.complete_target(
-        client, settings, target, system, payload, schema, tenant=tenant, project=project
+        client,
+        settings,
+        target,
+        system,
+        payload,
+        schema,
+        tenant=tenant,
+        project=project,
+        sources=sources,
     )
 
 
@@ -276,7 +285,9 @@ async def turn(
             return "That record is unavailable in your current scope.", [], []
         return "", [ChatClaim(text=next(iter(facts.values())), sources=[source])], []
     context = dict(
-        active_project=name,
+        active_project=(
+            None if isinstance(target, chat_provider.ChatTarget) and target.legacy_gemini else name
+        ),
         question=question,
         earlier_questions=[value[:360] for value in previous.questions[-2:]],
         previous_citations_exist=bool(previous.sources),
@@ -352,7 +363,14 @@ async def turn(
     if not allowed and not reads.forecasts:
         if body.project_id is None and not any(tool.project for tool in plan.tools):
             general = await _complete_turn(
-                client, settings, target, GENERAL, general_context, GeneralAnswer
+                client,
+                settings,
+                target,
+                GENERAL,
+                general_context,
+                GeneralAnswer,
+                tenant=tenant,
+                project=body.project_id,
             )
             async with authenticated(request):
                 pass
@@ -360,17 +378,33 @@ async def turn(
         return reason or "No relevant records were found. Try naming the project or record.", [], []
     output = Reply(refs=[])
     if allowed and (plan.tools or not named_tasks):
+        earlier_payload = list(earlier.items())[:8]
+        facts_payload = list(facts.items())[:16]
         payload = json.dumps(
             context
             | {
-                "earlier_cited_records_in_order": list(earlier.items())[:8],
-                "records": list(facts.items())[:16],
+                "earlier_cited_records_in_order": earlier_payload,
+                "records": facts_payload,
                 "forecast_cards": bool(reads.forecasts),
             },
             ensure_ascii=False,
             separators=(",", ":"),
         )
-        output = await _complete_turn(client, settings, target, SYNTHESIS, payload, Reply)
+        try:
+            output = await _complete_turn(
+                client,
+                settings,
+                target,
+                SYNTHESIS,
+                payload,
+                Reply,
+                tenant=tenant,
+                project=body.project_id,
+                sources=tuple(reads.sources[ref - 1] for ref, _ in earlier_payload + facts_payload),
+            )
+        except chat_provider.ChatEvidenceEgressDenied:
+            # Serve scoped citations locally when their data categories are not approved for egress.
+            output = Reply(refs=list(allowed)[:5])
     selected = [ref for ref in dict.fromkeys(output.refs) if ref in allowed]
     if not selected and not output.clarification and facts:
         selected = list(facts)[:5]

@@ -68,32 +68,41 @@ docker logs --tail 50 enterprise-ppm
 docker restart enterprise-ppm
 ```
 
-### Backup & Restore (Offline Volume Archive)
+### Backup and restore
 
-Stop the container before taking an archive so PostgreSQL, Redis AOF, objects, and private secrets stay consistent. Because the archive contains database credentials, JWT signing keys, demo sign-ins, and uploaded evidence, write it into a restricted owner-only directory (`0700`) and enforce `0600` permissions on the resulting file:
+Stop the container before archiving the volume. The archive contains the database, uploaded evidence and private credentials. Restrict the backup directory to your account. Each backup creates a separate directory and publishes the archive after tar can read it.
 
 ```powershell
 docker stop enterprise-ppm
-mkdir -p "$HOME/.ppm-backups"
-# On Linux/macOS also run: chmod 700 "$HOME/.ppm-backups"
-docker run --rm -v enterprise-ppm-data:/from:ro -v "$HOME/.ppm-backups:/backup" alpine:3.20 `
-  sh -c "umask 077 && tar -czf /backup/enterprise-ppm-backup.tar.gz -C /from ."
+$backupPath = New-Item -ItemType Directory -Force -Path (Join-Path $HOME '.ppm-backups')
+docker run --rm --network none --tmpfs /var/lib/postgresql --mount type=volume,src=enterprise-ppm-data,dst=/var/ppm,readonly --mount "type=bind,src=$($backupPath.FullName),dst=/backup" --entrypoint sh enterprise-ppm-submission:latest -ec '
+umask 077
+target=$(mktemp -d "/backup/enterprise-ppm-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+tar -czf "$target/volume.tar.gz.partial" -C /var/ppm .
+tar -tzf "$target/volume.tar.gz.partial" >/dev/null
+mv "$target/volume.tar.gz.partial" "$target/volume.tar.gz"
+printf "Completed %s/volume.tar.gz\n" "$target"
+'
 docker start enterprise-ppm
 ```
 
-On Windows, verify the backup folder's ACL restricts access to your user account only. Delete backup archives securely when no longer needed.
-
-### Rollback & Shared Model Policy Compatibility
-
-If you opt in to an NVIDIA chat entry in the shared model policy file and later roll back to an older API/worker binary that predates NVIDIA support, remove the NVIDIA profile entry from the policy file before starting the older binary (the older parser rejects the entire policy file if an unknown provider name is present).
-
-Restore into a fresh volume:
+Use a completed archive and a new volume. Replace the example folder with the directory printed by the successful backup.
 
 ```powershell
+$archiveDirectory = (Get-Item -LiteralPath 'C:\path\to\completed-backup-folder').FullName
 docker volume create enterprise-ppm-restored
-docker run --rm -v enterprise-ppm-restored:/to -v "$HOME/.ppm-backups:/backup:ro" alpine:3.20 `
-  tar -xzf /backup/enterprise-ppm-backup.tar.gz -C /to
+docker run --rm --network none --tmpfs /var/lib/postgresql --mount type=volume,src=enterprise-ppm-restored,dst=/var/ppm --mount "type=bind,src=$archiveDirectory,dst=/backup,readonly" --entrypoint tar enterprise-ppm-submission:latest --numeric-owner -xzpf /backup/volume.tar.gz -C /var/ppm
 ```
+
+Start the release with the restored volume on a separate loopback port and verify sign-in and linked records before promoting it. On Windows, confirm the backup folder's ACL restricts access to your account.
+
+### Rollback and cloud policy compatibility
+
+A binary rollback after a registry upgrade requires a database snapshot compatible with the previous binary. Before enabling migration 0021 or 0022, verify the offline archive, record the current image and plan how to retain writes made after that snapshot. Restoring the archive returns to its recorded point in time. The optional downgrade drops the corresponding registry or feedback tables. Changing the startup upgrade target leaves the applied database revision in place.
+
+Before rolling the API or worker back across the NVIDIA provider change, drain outstanding Runtime V2 runs or retain a compatible worker and the exact policy snapshot they were admitted under. The older parser rejects a shared policy containing an NVIDIA profile. Removing that profile restores policy parsing and changes the frozen policy hash used to resume runs. A retained run requires compatible code, its matching policy and current authorization.
+
+Policy-backed chat requires chat:workspace for workspace prompts or chat:project for project prompts. Each fact sent for synthesis also requires chat:project and its record category (for example chat:work_items or chat:document_citation) on the source project. The application can display authorized citations locally when record egress is unavailable. Completion rechecks current scope and credentials on each provider call. Independent Gemini settings retain the general fallback when the shared policy cannot load.
 
 ## Troubleshooting
 

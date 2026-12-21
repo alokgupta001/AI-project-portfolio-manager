@@ -398,6 +398,7 @@ export function Presentation({
           <>
             {step === 7 && (
               <ProjectChat
+                key={reviewResetKey}
                 project={project}
                 projectName={name}
                 transport={transport}

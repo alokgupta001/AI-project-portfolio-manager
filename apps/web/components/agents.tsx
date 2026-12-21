@@ -184,6 +184,7 @@ export function Agents({
   const detailSeqRef = useRef(0);
   const detailAbortRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
+  const busyRef = useRef(false);
   const scopeKey = `${account.organization_id ?? ""}:${account.id}`;
   const admin = account.role === "Admin";
   const hybrid = definitions.some(
@@ -377,11 +378,21 @@ export function Agents({
     if (!activeId || !activeStatus || !terminal.has(activeStatus) || revoked) {
       return;
     }
+    let live = true;
+    let focusGeneration = 0;
     const revalidate = () => {
+      if (busyRef.current) return;
       const seq = detailSeqRef.current;
+      const focus = ++focusGeneration;
+      const canApply = () =>
+        live &&
+        mountedRef.current &&
+        !busyRef.current &&
+        detailSeqRef.current === seq &&
+        focusGeneration === focus;
       void api<Analysis>(`/agents/runs/${activeId}`)
         .then((x) => {
-          if (!mountedRef.current || detailSeqRef.current !== seq) return;
+          if (!canApply()) return;
           setSelected(x);
           setRuns((old) =>
             old.map((r) =>
@@ -396,7 +407,7 @@ export function Agents({
           );
         })
         .catch((e) => {
-          if (!mountedRef.current || detailSeqRef.current !== seq) return;
+          if (!canApply()) return;
           if (e instanceof HttpError && [401, 403, 404].includes(e.status)) {
             clearDetail();
             setRevoked(true);
@@ -405,10 +416,19 @@ export function Agents({
         });
     };
     window.addEventListener("focus", revalidate);
-    return () => window.removeEventListener("focus", revalidate);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", revalidate);
+    };
   }, [api, activeId, activeStatus, revoked, clearDetail]);
   useEffect(() => {
-    if (!activeId || !activeStatus || terminal.has(activeStatus) || revoked) {
+    if (
+      !activeId ||
+      !activeStatus ||
+      terminal.has(activeStatus) ||
+      revoked ||
+      busy
+    ) {
       return;
     }
     let live = true;
@@ -423,7 +443,7 @@ export function Agents({
         controller.signal,
       )
         .then((x) => {
-          if (!live || detailSeqRef.current !== seq) return;
+          if (!live || busyRef.current || detailSeqRef.current !== seq) return;
           setSelected(x);
           setRuns((old) =>
             old.map((r) =>
@@ -438,7 +458,13 @@ export function Agents({
           );
         })
         .catch((e) => {
-          if (!live || detailSeqRef.current !== seq || isAbortError(e)) return;
+          if (
+            !live ||
+            busyRef.current ||
+            detailSeqRef.current !== seq ||
+            isAbortError(e)
+          )
+            return;
           clearDetail();
           if (e instanceof HttpError && [401, 403, 404].includes(e.status)) {
             setRevoked(true);
@@ -451,8 +477,10 @@ export function Agents({
       clearInterval(timer);
       controller.abort();
     };
-  }, [api, activeId, activeStatus, revoked, clearDetail]);
+  }, [api, activeId, activeStatus, revoked, busy, clearDetail]);
   async function act(fn: () => Promise<void>) {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -461,6 +489,7 @@ export function Agents({
     } catch (e) {
       if (!isAbortError(e)) setError((e as Error).message);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }

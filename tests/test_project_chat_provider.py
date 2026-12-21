@@ -11,7 +11,7 @@ from ppm_api.config import Settings
 from ppm_api.modules.ai import chat, chat_provider
 from ppm_api.modules.ai.chat import Plan, PreviousTurn, Reply
 from ppm_api.modules.ai.chat_reads import Tool
-from ppm_api.modules.ai.chat_schemas import ChatInput
+from ppm_api.modules.ai.chat_schemas import ChatInput, ChatSource
 from ppm_api.modules.ai.contracts import ModelFailure
 
 
@@ -353,6 +353,100 @@ async def test_discover_and_complete_cloud_chat_targets(tmp_path, monkeypatch):
             project=project_id,
         )
         assert gemini_plan.tools[0].name == "forecast"
+
+        fact = ChatSource(kind="work_items", project_id=project_id, id=uuid4(), name="Plan")
+        with pytest.raises(chat_provider.ChatEvidenceEgressDenied):
+            await chat_provider.complete_target(
+                client,
+                settings,
+                groq_target,
+                "Plan",
+                "health?",
+                Plan,
+                tenant=tenant_id,
+                project=project_id,
+                sources=(fact,),
+            )
+        policy = json.loads(egress_file.read_text(encoding="utf-8"))
+        scope = policy[str(tenant_id)][str(project_id)]
+        scope["groq"].append("chat:work_items")
+        egress_file.write_text(json.dumps(policy), encoding="utf-8")
+        accepted = await chat_provider.complete_target(
+            client,
+            settings,
+            groq_target,
+            "Plan",
+            "health?",
+            Plan,
+            tenant=tenant_id,
+            project=project_id,
+            sources=(fact,),
+        )
+        assert accepted.tools[0].name == "health"
+        foreign_fact = fact.model_copy(update={"project_id": uuid4()})
+        with pytest.raises(chat_provider.ChatEvidenceEgressDenied):
+            await chat_provider.complete_target(
+                client,
+                settings,
+                groq_target,
+                "Plan",
+                "health?",
+                Plan,
+                tenant=tenant_id,
+                project=project_id,
+                sources=(foreign_fact,),
+            )
+        scope["groq"] = ["unrelated:data"]
+        egress_file.write_text(json.dumps(policy), encoding="utf-8")
+        with pytest.raises(ModelFailure, match="AUTHORITY_REVOKED"):
+            await chat_provider.complete_target(
+                client,
+                settings,
+                groq_target,
+                "Plan",
+                "health?",
+                Plan,
+                tenant=tenant_id,
+                project=project_id,
+                sources=(fact,),
+            )
+        legacy_settings = cast(
+            Settings,
+            SimpleNamespace(
+                **(vars(settings) | {"ai_model_registry_path": tmp_path / "missing.json"})
+            ),
+        )
+        legacy = await chat_provider.resolve_target(
+            client,
+            legacy_settings,
+            f"gemini:{GEMINI_COMPLETION_MODEL}",
+            tenant=tenant_id,
+            project=project_id,
+        )
+        assert legacy.legacy_gemini
+        plan = await chat_provider.complete_target(
+            client,
+            legacy_settings,
+            legacy,
+            "Plan",
+            "forecast?",
+            Plan,
+            tenant=tenant_id,
+            project=project_id,
+        )
+        assert plan.tools[0].name == "forecast"
+        with pytest.raises(chat_provider.ChatEvidenceEgressDenied):
+            await chat_provider.complete_target(
+                client,
+                legacy_settings,
+                legacy,
+                "Plan",
+                "forecast?",
+                Plan,
+                tenant=tenant_id,
+                project=project_id,
+                sources=(fact,),
+            )
 
 
 @pytest.mark.asyncio

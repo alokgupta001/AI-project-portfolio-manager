@@ -16,7 +16,7 @@ from pydantic import BaseModel, ValidationError
 from ppm_api.config import Settings
 from ppm_api.modules.ai import provider as ai_provider
 from ppm_api.modules.ai.adapters import CLOUD_CHAT_ORIGINS, compatible_chat_payload
-from ppm_api.modules.ai.chat_schemas import ChatModelOption, ChatProvider
+from ppm_api.modules.ai.chat_schemas import ChatModelOption, ChatProvider, ChatSource
 from ppm_api.modules.ai.contracts import ModelFailure
 from ppm_api.modules.ai.registry import (
     ModelProfile,
@@ -24,6 +24,10 @@ from ppm_api.modules.ai.registry import (
     trusted_json,
     valid_pinned_cloud_model,
 )
+
+
+class ChatEvidenceEgressDenied(Exception):
+    """The turn is authorized to complete locally without cloud synthesis."""
 
 
 @dataclass(frozen=True)
@@ -35,6 +39,7 @@ class ChatTarget:
     mode: Literal["local", "cloud"]
     credential_ref: str | None = None
     upstream_provider: str | None = None
+    legacy_gemini: bool = False
 
     def to_option(self) -> ChatModelOption:
         return ChatModelOption(
@@ -233,8 +238,9 @@ def _profile_scope_ok(
     settings: Settings,
     tenant: UUID | None,
     project: UUID | None,
+    sources: tuple[ChatSource, ...] = (),
 ) -> bool:
-    """Enforce tenant, project and egress authorization for policy-backed cloud chat profiles."""
+    """Check the call scope and each transmitted source against one egress policy snapshot."""
     if tenant is None or tenant not in profile.allowed_tenants:
         return False
     if profile.allowed_projects and (project is None or project not in profile.allowed_projects):
@@ -249,10 +255,19 @@ def _profile_scope_ok(
     tenant_rules = egress.get(str(tenant))
     if not isinstance(tenant_rules, dict):
         return False
-    scope_key = str(project) if project is not None else "workspace"
-    scope_rules = tenant_rules.get(scope_key)
-    rule = scope_rules.get(profile.provider) if isinstance(scope_rules, dict) else None
-    return isinstance(rule, list) and len(rule) > 0
+
+    def permits(source_project: UUID | None, *categories: str) -> bool:
+        if profile.allowed_projects and source_project not in profile.allowed_projects:
+            return False
+        scope_key = str(source_project) if source_project is not None else "workspace"
+        scope_rules = tenant_rules.get(scope_key)
+        rule = scope_rules.get(profile.provider) if isinstance(scope_rules, dict) else None
+        return isinstance(rule, list) and all(category in rule for category in categories)
+
+    required = "chat:workspace" if project is None else "chat:project"
+    return permits(project, required) and all(
+        permits(source.project_id, "chat:project", f"chat:{source.kind}") for source in sources
+    )
 
 
 async def discover_targets(
@@ -345,6 +360,7 @@ async def discover_targets(
                     label=_provider_label("gemini", model),
                     mode="cloud",
                     credential_ref="PPM_AI_API_KEY",
+                    legacy_gemini=True,
                 )
             )
 
@@ -410,26 +426,51 @@ async def complete_target[T: BaseModel](
     *,
     tenant: UUID | None = None,
     project: UUID | None = None,
+    sources: tuple[ChatSource, ...] = (),
 ) -> T:
     if target.provider == "ollama":
         return await complete(client, settings, target.model, system, payload, schema)
 
-    if target.mode == "cloud" and (tenant is not None or project is not None):
-        policy = load_policy(settings)
+    if (
+        settings.ai_execution_mode != "hybrid"
+        or not settings.ai_cloud_enabled
+        or not settings.ai_real_calls_authorized
+    ):
+        raise ModelFailure("AUTHORITY_REVOKED")
+    if target.legacy_gemini:
+        if (
+            target.provider != "gemini"
+            or target.credential_ref != "PPM_AI_API_KEY"
+            or settings.ai_provider != "gemini"
+            or ai_provider.gemini_block_reason(settings) is not None
+        ):
+            raise ModelFailure("AUTHORITY_REVOKED")
+        if sources:
+            raise ChatEvidenceEgressDenied
+    else:
+        try:
+            policy = load_policy(settings)
+        except ModelFailure:
+            raise ModelFailure("AUTHORITY_REVOKED") from None
         matching = [
             profile
             for profile in policy.profiles
             if profile.provider == target.provider
             and profile.model == target.model
+            and profile.upstream_provider == target.upstream_provider
+            and _cloud_credential_ok(profile, settings) == target.credential_ref
+            and target.credential_ref is not None
             and _profile_scope_ok(profile, settings, tenant, project)
         ]
-        legacy_gemini = (
-            target.provider == "gemini"
-            and settings.ai_provider == "gemini"
-            and ai_provider.gemini_block_reason(settings) is None
-        )
-        if not matching and not legacy_gemini:
+        if not matching or (
+            target.provider == "nvidia"
+            and (not settings.chat_nvidia_enabled or target.model != settings.chat_nvidia_model)
+        ):
             raise ModelFailure("AUTHORITY_REVOKED")
+        if sources and not any(
+            _profile_scope_ok(profile, settings, tenant, project, sources) for profile in matching
+        ):
+            raise ChatEvidenceEgressDenied
 
     key = os.environ.get(target.credential_ref or "", "")
     if not key:

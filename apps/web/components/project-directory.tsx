@@ -93,13 +93,17 @@ export function useProjectDirectoryJoins({
   const snapshotGen = useRef(0);
 
   useEffect(() => {
-    if (!enabled || !organizationId) return;
-    const gen = ++lookupGen.current;
-    const controller = new AbortController();
     setPortfolios([]);
     setPortfolioTotal(0);
     setExtraPortfolio(null);
     setPeopleNames(new Map());
+  }, [enabled, organizationId]);
+
+  useEffect(() => {
+    if (!enabled || !organizationId) return;
+    const gen = ++lookupGen.current;
+    const controller = new AbortController();
+    setExtraPortfolio(null);
 
     async function loadReferences() {
       const [pfRes, peopleRes] = await Promise.all([

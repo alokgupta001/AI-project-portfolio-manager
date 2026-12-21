@@ -377,8 +377,10 @@ export function Documents({
   }, [refresh]);
 
   async function inspectCited(target: LinkedCitation) {
+    const current = ++selection.current;
     try {
       const fresh = await api<Doc>(`/${target.source.id}`);
+      if (current !== selection.current) return;
       const citedVer =
         fresh.versions.find((v) => v.id === target.version.id) ??
         target.version;
@@ -394,6 +396,7 @@ export function Documents({
       );
       await choose(fresh, citedVer, true);
     } catch (e) {
+      if (current !== selection.current) return;
       setError(
         e instanceof Error
           ? e.message
@@ -496,6 +499,7 @@ export function Documents({
               );
             }
             setSelected(null);
+            setGovernanceDirty(false);
             setNewVersion(false);
             setActive(null);
             setPreview([]);
@@ -547,6 +551,7 @@ export function Documents({
     }
     selection.current++;
     setSelected(null);
+    setGovernanceDirty(false);
     setNewVersion(false);
     setActive(null);
     setPreview([]);
@@ -791,9 +796,11 @@ export function Documents({
                 value={String(deleted)}
                 onChange={(e) => {
                   const nextDeleted = e.target.value === "true";
+                  selection.current++;
                   setDeleted(nextDeleted);
                   setOffset(0);
                   setSelected(null);
+                  setGovernanceDirty(false);
                   setNewVersion(false);
                   setActive(null);
                   setPreview([]);

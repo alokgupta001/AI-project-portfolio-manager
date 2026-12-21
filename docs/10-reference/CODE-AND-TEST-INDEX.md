@@ -848,30 +848,32 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `status` — line 98
 - `answer` — line 129
 - `_complete_turn` — line 228
-- `turn` — line 246
-- `gather` — line 416
+- `turn` — line 255
+- `gather` — line 450
 
 ## services/api/ppm_api/modules/ai/chat_provider.py
 
 [Source](../../services/api/ppm_api/modules/ai/chat_provider.py)
 
-- `ChatTarget` — line 30
-- `to_option` — line 39
-- `local_origin` — line 49
-- `local_model` — line 65
-- `read` — line 77
-- `require_model` — line 94
-- `grammar` — line 107
-- `cloud_schema` — line 121
-- `expand` — line 126
-- `_cloud_credential_ok` — line 156
-- `_check_openrouter_price` — line 192
-- `_provider_label` — line 218
-- `_profile_scope_ok` — line 231
-- `discover_targets` — line 258
-- `resolve_target` — line 354
-- `complete` — line 375
-- `complete_target` — line 403
+- `ChatEvidenceEgressDenied` — line 29
+- `ChatTarget` — line 34
+- `to_option` — line 44
+- `local_origin` — line 54
+- `local_model` — line 70
+- `read` — line 82
+- `require_model` — line 99
+- `grammar` — line 112
+- `cloud_schema` — line 126
+- `expand` — line 131
+- `_cloud_credential_ok` — line 161
+- `_check_openrouter_price` — line 197
+- `_provider_label` — line 223
+- `_profile_scope_ok` — line 236
+- `permits` — line 259
+- `discover_targets` — line 273
+- `resolve_target` — line 370
+- `complete` — line 391
+- `complete_target` — line 419
 
 ## services/api/ppm_api/modules/ai/chat_reads.py
 
@@ -1978,8 +1980,8 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `_drift_metric_names` — line 513
 - `_quantize_12_4` — line 523
 - `log_inference` — line 529
-- `record_feedback` — line 606
-- `get_model_drift_metrics` — line 676
+- `record_feedback` — line 604
+- `get_model_drift_metrics` — line 674
 
 ## services/api/ppm_api/modules/ml/tables.py
 
@@ -2805,8 +2807,8 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `fake_refresh` — line 94
 - `test_discover_and_complete_cloud_chat_targets` — line 122
 - `serve` — line 228
-- `test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter` — line 359
-- `paid_endpoint` — line 488
+- `test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter` — line 453
+- `paid_endpoint` — line 582
 
 ## tests/test_provider_setup.py
 

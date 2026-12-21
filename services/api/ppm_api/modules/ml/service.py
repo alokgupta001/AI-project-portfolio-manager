@@ -2,7 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from random import Random
 from typing import Any
 from uuid import UUID, uuid4, uuid5
@@ -514,7 +514,7 @@ def _drift_metric_names(evidence: dict[str, Any]) -> tuple[str, ...]:
     target = str(evidence.get("target") or "").strip()
     units = str(evidence.get("units") or "").strip()
     if target == "delay":
-        return ("delay", "delay_days", "calendar_days")
+        return ("delay", "delay_days", "actual_delay_days", "calendar_days")
     if target == "overrun":
         return ("overrun", "overrun_pct", "percentage_points")
     return tuple(dict.fromkeys(name for name in (target, units) if name))
@@ -523,7 +523,7 @@ def _drift_metric_names(evidence: dict[str, Any]) -> tuple[str, ...]:
 def _quantize_12_4(value: float | Decimal | None) -> Decimal | None:
     if value is None:
         return None
-    return Decimal(str(value)).quantize(Decimal("0.0001"))
+    return Decimal(str(value)).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
 
 
 async def log_inference(body: InferenceLogRequest, request: Request, p: Principal) -> dict:
@@ -555,10 +555,10 @@ async def log_inference(body: InferenceLogRequest, request: Request, p: Principa
         registry_id=body.registry_id,
         actor_id=p.user["id"],
         input_features=body.input_features,
-        predicted_value=body.predicted_value,
-        prediction_interval_lower=body.prediction_interval_lower,
-        prediction_interval_upper=body.prediction_interval_upper,
-        confidence_score=body.confidence_score,
+        predicted_value=_quantize_12_4(body.predicted_value),
+        prediction_interval_lower=_quantize_12_4(body.prediction_interval_lower),
+        prediction_interval_upper=_quantize_12_4(body.prediction_interval_upper),
+        confidence_score=_quantize_12_4(body.confidence_score),
         created_at=now(),
     )
     inserted = (
@@ -590,12 +590,10 @@ async def log_inference(body: InferenceLogRequest, request: Request, p: Principa
             existing["project_id"] != body.project_id
             or existing["registry_id"] != body.registry_id
             or existing["input_features"] != body.input_features
-            or _quantize_12_4(existing["predicted_value"]) != _quantize_12_4(body.predicted_value)
-            or _quantize_12_4(existing["prediction_interval_lower"])
-            != _quantize_12_4(body.prediction_interval_lower)
-            or _quantize_12_4(existing["prediction_interval_upper"])
-            != _quantize_12_4(body.prediction_interval_upper)
-            or _quantize_12_4(existing["confidence_score"]) != _quantize_12_4(body.confidence_score)
+            or existing["predicted_value"] != row["predicted_value"]
+            or existing["prediction_interval_lower"] != row["prediction_interval_lower"]
+            or existing["prediction_interval_upper"] != row["prediction_interval_upper"]
+            or existing["confidence_score"] != row["confidence_score"]
         ):
             delivery.fail(409, "Idempotency key already used for a different inference payload")
         return dict(existing)
@@ -632,7 +630,7 @@ async def record_feedback(body: GroundTruthFeedbackRequest, request: Request, p:
         project_id=body.project_id,
         inference_id=body.inference_id,
         metric_name=body.metric_name,
-        actual_value=body.actual_value,
+        actual_value=_quantize_12_4(body.actual_value),
         recorded_at=now(),
         created_at=now(),
     )
@@ -665,7 +663,7 @@ async def record_feedback(body: GroundTruthFeedbackRequest, request: Request, p:
             existing["project_id"] != body.project_id
             or existing["inference_id"] != body.inference_id
             or existing["metric_name"] != body.metric_name
-            or _quantize_12_4(existing["actual_value"]) != _quantize_12_4(body.actual_value)
+            or existing["actual_value"] != row["actual_value"]
         ):
             delivery.fail(409, "Idempotency key already used for a different feedback payload")
         return dict(existing)

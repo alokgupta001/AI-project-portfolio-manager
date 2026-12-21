@@ -132,7 +132,14 @@ runWithCleanup(() => {
           spec,
           `--output=test-results/${slug}`,
         ],
-        { env, encoding: "utf8", stdio: "inherit" },
+        {
+          env: {
+            ...env,
+            PLAYWRIGHT_HTML_OUTPUT_DIR: "playwright-report/" + slug,
+          },
+          encoding: "utf8",
+          stdio: "inherit",
+        },
       );
       if (result.status !== 0) failed.push(`${spec} (exit ${result.status})`);
     }
