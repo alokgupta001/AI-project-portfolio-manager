@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "@ppm/contracts/schema";
 import type { createApiClient } from "@ppm/contracts";
 import { Delivery } from "./delivery";
@@ -9,9 +9,19 @@ import { PortfolioDashboard } from "./portfolio-dashboard";
 import { ProjectBriefing } from "./project-briefing";
 import { ProjectChat } from "./project-chat";
 import { usePilotApi } from "./pilot-api";
-import { Button, Skeleton, StatePanel } from "./ui";
+import { Button, Modal, Skeleton, StatePanel } from "./ui";
 
-const steps = [
+type StepSpec = {
+  title: string;
+  purpose: string;
+  action: string;
+  result: string;
+  reviewAction?: string;
+  reviewResult?: string;
+  tab?: "milestones" | "budget_lines";
+};
+
+const steps: readonly StepSpec[] = [
   {
     title: "Start with the portfolio",
     purpose:
@@ -45,6 +55,10 @@ const steps = [
       "Find an unfinished critical gate in Milestones. Open Work items to see the delivery board.",
     result:
       "The table shows actual finish dates when recorded, and the board shows open and completed work.",
+    reviewAction:
+      "Find an unfinished critical gate in Milestones. Open Work items to inspect cards in read-only detail view.",
+    reviewResult:
+      "Actual finish dates and statuses remain visible. Editing and creation controls are hidden while Review only is on.",
     tab: "milestones",
   },
   {
@@ -65,6 +79,10 @@ const steps = [
       "Open a released document from this project. If available, inspect its checksum or download the verified original.",
     result:
       "The library shows the selected project’s authorized sources or its empty state.",
+    reviewAction:
+      "Open a released document from this project to inspect its metadata, checksum and extracted text preview.",
+    reviewResult:
+      "Authorized metadata and previews stay readable. Uploads, downloads and record changes are suppressed in Review only mode.",
   },
   {
     title: "Read the milestone forecast",
@@ -74,6 +92,10 @@ const steps = [
       "Read the input counts and generation time. Open Model evaluation, then select Refresh forecast.",
     result:
       "A new estimate uses the current records and displays the synthetic evaluation beside the baseline.",
+    reviewAction:
+      "Read the input counts, generation time and Model evaluation. Use Refresh forecast to re-read current records.",
+    reviewResult:
+      "The forecast and synthetic evaluation display read-only without changing project records.",
   },
   {
     title: "Ask the project assistant",
@@ -83,6 +105,10 @@ const steps = [
       "Type a question about the health or forecast, ask a follow-up, then open one of the cited records.",
     result:
       "Check the answer against the live records. The chat shows the local model status and offers an offline records lookup.",
+    reviewAction:
+      "Review the deterministic project evidence briefing below while AI submissions are suppressed.",
+    reviewResult:
+      "Health, risk and forecast evidence remain readable. Chat and offline lookup submissions are suppressed in Review only mode.",
   },
   {
     title: "Recap and return",
@@ -92,7 +118,12 @@ const steps = [
       "Use the selected project’s current health and forecast below to recap the walkthrough, then select Exit.",
     result: "You return to the same project and can start again from step one.",
   },
-] as const;
+];
+
+type PendingAction =
+  | { type: "step"; target: number }
+  | { type: "review"; target: boolean }
+  | { type: "exit" };
 
 export function Presentation({
   project,
@@ -110,8 +141,28 @@ export function Presentation({
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [reviewOnly, setReviewOnly] = useState(false);
+  const [reviewResetKey, setReviewResetKey] = useState(0);
+  const [guardNotice, setGuardNotice] = useState("");
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(
+    null,
+  );
+  const childStateRef = useRef<{ dirty: boolean; pending: boolean }>({
+    dirty: false,
+    pending: false,
+  });
   const title = useRef<HTMLHeadingElement>(null);
   const exit = `/projects/${project}`;
+
+  const reportChildState = useCallback(
+    (state: { dirty: boolean; pending: boolean }) => {
+      childStateRef.current = state;
+      if (!state.pending) {
+        setGuardNotice("");
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     let live = true;
@@ -142,6 +193,9 @@ export function Presentation({
           ? requested - 1
           : 0,
       );
+      childStateRef.current = { dirty: false, pending: false };
+      setGuardNotice("");
+      setPendingAction(null);
     };
     fromUrl();
     window.addEventListener("popstate", fromUrl);
@@ -152,8 +206,10 @@ export function Presentation({
     if (name) title.current?.focus();
   }, [name, step]);
 
-  function go(next: number) {
+  function performStep(next: number) {
     if (next < 0 || next >= steps.length || next === step) return;
+    childStateRef.current = { dirty: false, pending: false };
+    setGuardNotice("");
     const url = new URL(window.location.href);
     url.searchParams.set("step", String(next + 1));
     window.history.pushState(null, "", url);
@@ -161,16 +217,62 @@ export function Presentation({
     window.scrollTo({ top: 0 });
   }
 
+  function runOrGuard(action: PendingAction) {
+    if (childStateRef.current.pending) {
+      setGuardNotice(
+        "An action is still running. Wait for it to finish before switching steps, changing mode, or exiting.",
+      );
+      return;
+    }
+    if (childStateRef.current.dirty) {
+      setPendingAction(action);
+      return;
+    }
+    executeAction(action);
+  }
+
+  function executeAction(action: PendingAction) {
+    if (action.type === "step") {
+      performStep(action.target);
+    } else if (action.type === "review") {
+      if (childStateRef.current.dirty) {
+        setReviewResetKey((n) => n + 1);
+      }
+      childStateRef.current = { dirty: false, pending: false };
+      setGuardNotice("");
+      setReviewOnly(action.target);
+    } else {
+      window.location.assign(exit);
+    }
+  }
+
+  function go(next: number) {
+    if (next < 0 || next >= steps.length || next === step) return;
+    runOrGuard({ type: "step", target: next });
+  }
+
+  function toggleReviewOnly() {
+    runOrGuard({ type: "review", target: !reviewOnly });
+  }
+
+  function handleExit(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (childStateRef.current.pending || childStateRef.current.dirty) {
+      event.preventDefault();
+      runOrGuard({ type: "exit" });
+    }
+  }
+
   function keys(event: React.KeyboardEvent<HTMLElement>) {
     const target = event.target as HTMLElement;
     if (
       event.defaultPrevented ||
+      pendingAction !== null ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
       event.shiftKey ||
       target.closest(
-        "input, textarea, select, [contenteditable], dialog, [role=slider], .table-scroll",
+        "input, textarea, select, [contenteditable], dialog, [role=dialog], [role=slider], .table-scroll",
       )
     )
       return;
@@ -197,61 +299,88 @@ export function Presentation({
   if (!name) return <Skeleton label="Loading presentation project" />;
 
   const current = steps[step];
+  const presenterAction =
+    reviewOnly && current.reviewAction ? current.reviewAction : current.action;
+  const audienceResult =
+    reviewOnly && current.reviewResult ? current.reviewResult : current.result;
+
   return (
     <div className="presentation-flow" onKeyDown={keys}>
+      <div className="presentation-topbar">
+        <a
+          className="button secondary presentation-exit"
+          href={exit}
+          onClick={handleExit}
+        >
+          Exit
+        </a>
+        <div className="presentation-topbar-meta">
+          <button
+            type="button"
+            className={
+              reviewOnly
+                ? "presentation-mode-toggle active"
+                : "presentation-mode-toggle"
+            }
+            aria-pressed={reviewOnly}
+            onClick={toggleReviewOnly}
+          >
+            <span className="presentation-mode-dot" aria-hidden="true" />
+            <span>{reviewOnly ? "Review only · On" : "Review only · Off"}</span>
+          </button>
+          <span className="presentation-project-pill" title={name}>
+            {name}
+          </span>
+        </div>
+      </div>
+
       <section
-        className="panel presentation-guide stack"
+        className="presentation-stage presentation-guide"
         aria-labelledby="presentation-title"
       >
-        <div className="section-heading">
-          <span className="muted">
+        <div className="presentation-stage-head">
+          <span className="presentation-eyebrow">
             {name} · Step {step + 1} of {steps.length}
           </span>
-          <a className="button secondary" href={exit}>
-            Exit
-          </a>
+          <span
+            className={
+              reviewOnly
+                ? "presentation-stage-badge active"
+                : "presentation-stage-badge"
+            }
+          >
+            {reviewOnly ? "Review only" : "Standard mode"}
+          </span>
         </div>
         <h1 id="presentation-title" tabIndex={-1} ref={title}>
           {current.title}
         </h1>
-        <p>{current.purpose}</p>
-        <dl>
+        <p className="presentation-purpose">{current.purpose}</p>
+        <p className="presentation-mode-note" role="status">
+          {reviewOnly
+            ? "Review only · Local UI mode. Write, upload, download-ticket, and AI submission controls are hidden or suppressed here. Your permissions are unchanged and authorized records remain visible. Pages outside Presentation use their usual permissions."
+            : "Standard mode · Uses your current permissions. Turn on Review only to hide write and submission controls during a walkthrough."}
+        </p>
+        <dl className="presentation-guide-grid">
           <div>
             <dt>Presenter action</dt>
-            <dd>{current.action}</dd>
+            <dd>{presenterAction}</dd>
           </div>
           <div>
             <dt>What the audience sees</dt>
-            <dd>{current.result}</dd>
+            <dd>{audienceResult}</dd>
           </div>
         </dl>
-        <nav className="actions" aria-label="Presentation controls">
-          <Button
-            variant="secondary"
-            onClick={() => go(step - 1)}
-            disabled={step === 0}
-          >
-            Back
-          </Button>
-          <Button
-            onClick={() => go(step + 1)}
-            disabled={step === steps.length - 1}
-          >
-            Next
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => go(0)}
-            disabled={step === 0}
-          >
-            Restart
-          </Button>
-        </nav>
       </section>
+
+      {guardNotice && (
+        <p role="alert" className="notice error presentation-alert">
+          {guardNotice}
+        </p>
+      )}
+
       <div className="stack presentation-live" key={step}>
-        {step === 0 && (
-          <PortfolioDashboard transport={transport} presentProject={project} />
-        )}
+        {step === 0 && <PortfolioDashboard transport={transport} />}
         {(step === 1 || "tab" in current) && (
           <Delivery
             account={account}
@@ -261,16 +390,21 @@ export function Presentation({
               id: project,
               tab: "tab" in current ? current.tab : undefined,
             }}
+            reviewOnly={reviewOnly}
+            onStateChange={reportChildState}
           />
         )}
         {(step === 2 || step === 6 || step === 7 || step === 8) && (
           <>
             {step === 7 && (
               <ProjectChat
+                key={reviewResetKey}
                 project={project}
                 projectName={name}
                 transport={transport}
                 guided
+                reviewOnly={reviewOnly}
+                onStateChange={reportChildState}
               />
             )}
             <ProjectBriefing
@@ -278,19 +412,112 @@ export function Presentation({
               transport={transport}
               guided
               section={
-                step === 6 ? "forecast" : step === 8 ? undefined : "health"
+                step === 6
+                  ? "forecast"
+                  : step === 8
+                    ? undefined
+                    : reviewOnly && step === 7
+                      ? undefined
+                      : "health"
               }
             />
           </>
         )}
         {step === 5 && (
           <Documents
+            key={reviewResetKey}
             account={account}
             transport={transport}
             scopedProject={project}
+            reviewOnly={reviewOnly}
+            onStateChange={reportChildState}
           />
         )}
       </div>
+
+      <nav className="presentation-controls" aria-label="Presentation controls">
+        <div className="presentation-nav-left">
+          <Button
+            variant="secondary"
+            onClick={() => go(0)}
+            disabled={step === 0}
+          >
+            Restart
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => go(step - 1)}
+            disabled={step === 0}
+          >
+            Back
+          </Button>
+        </div>
+        <div
+          className="presentation-dots"
+          role="group"
+          aria-label="Presentation steps"
+        >
+          {steps.map((s, index) => (
+            <button
+              key={s.title}
+              type="button"
+              className={
+                index === step
+                  ? "presentation-dot current"
+                  : index < step
+                    ? "presentation-dot done"
+                    : "presentation-dot"
+              }
+              aria-label={`Step ${index + 1} of ${steps.length}: ${s.title}`}
+              aria-current={index === step ? "step" : undefined}
+              onClick={() => go(index)}
+            >
+              <span className="presentation-dot-bar" aria-hidden="true" />
+              <span className="presentation-sr-only">
+                Step {index + 1}: {s.title}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="presentation-nav-right">
+          <Button
+            onClick={() => go(step + 1)}
+            disabled={step === steps.length - 1}
+          >
+            Next
+          </Button>
+        </div>
+      </nav>
+
+      <Modal
+        open={pendingAction !== null}
+        onClose={() => setPendingAction(null)}
+        title="Discard unsaved changes?"
+      >
+        <p>
+          You have unsaved edits in this step. Switching now will discard those
+          unsaved values.
+        </p>
+        <div className="actions">
+          <Button
+            variant="secondary"
+            autoFocus
+            onClick={() => setPendingAction(null)}
+          >
+            Keep editing
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              const action = pendingAction;
+              setPendingAction(null);
+              if (action) executeAction(action);
+            }}
+          >
+            Discard and continue
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

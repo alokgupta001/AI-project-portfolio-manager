@@ -357,11 +357,11 @@ test("a provider outage is visible and a reply cannot cross a scope switch", asy
     readFileSync("artifacts/local/capstone/manifest.json", "utf8"),
   );
   const first = manifest["projects:Customer Onboarding Portal"];
-  await page.route("**/api/v1/ai/chat/status", async (route) => {
+  await page.route("**/api/v1/ai/chat/status*", async (route) => {
     await route.fulfill({ json: { state: "ready", model: "browser-test" } });
   });
   await page.route(
-    "**/api/v1/ai/chat/status",
+    "**/api/v1/ai/chat/status*",
     (route) =>
       route.fulfill({
         json: { state: "unavailable", model: null },

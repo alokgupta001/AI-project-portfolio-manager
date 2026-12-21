@@ -201,13 +201,18 @@ export function AI({
   return (
     <div className="module-page">
       <ChatWorkspace transport={transport} />
-      <header>
+      <header id="ai-operations" style={{ scrollMarginTop: "88px" }}>
         <p className="eyebrow">CONTROLLED EVIDENCE RUNTIME</p>
-        <h1>AI operations & evidence</h1>
+        <h1 id="ai-operations-heading" tabIndex={-1}>
+          AI operations &amp; evidence
+        </h1>
         <p>
           Read-only source previews with current citations. Agent findings and
           plan edits are unavailable.
         </p>
+        <a className="button secondary" href="#project-chat-title">
+          Back to AI Chat
+        </a>
       </header>
       {loading && <p role="status">Loading AI configuration…</p>}
       {error && (

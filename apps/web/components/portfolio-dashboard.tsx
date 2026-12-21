@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import type { components } from "@ppm/contracts/schema";
 import { Icon } from "./icon";
 import { usePilotApi } from "./pilot-api";
-import { RecordSelect } from "./record-select";
 import { Button, Skeleton, StatePanel } from "./ui";
 
 type Snapshot = components["schemas"]["CommandSnapshot"];
@@ -15,19 +14,12 @@ const categories = [
   { health: "Unknown", label: "Unknown", color: "var(--dashboard-unknown)" },
 ] as const;
 
-export function PortfolioDashboard({
-  transport,
-  presentProject,
-}: {
-  transport: typeof fetch;
-  presentProject?: string;
-}) {
+export function PortfolioDashboard({ transport }: { transport: typeof fetch }) {
   const api = usePilotApi(transport);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [filter, setFilter] = useState("");
-  const [portfolio, setPortfolio] = useState("");
 
   useEffect(() => {
     let current = true;
@@ -40,11 +32,7 @@ export function PortfolioDashboard({
         .slice(0, 10);
     void api<Snapshot>(
       "command/snapshot?" +
-        new URLSearchParams({
-          start: day(-30),
-          end: day(1),
-          ...(portfolio && { portfolio_id: portfolio }),
-        }),
+        new URLSearchParams({ start: day(-30), end: day(1) }),
     )
       .then((result) => {
         if (current) setSnapshot(result);
@@ -55,7 +43,7 @@ export function PortfolioDashboard({
     return () => {
       current = false;
     };
-  }, [api, portfolio, refresh]);
+  }, [api, refresh]);
 
   const projects = snapshot?.projects ?? [];
   const groups = categories.map((category) => ({
@@ -80,7 +68,16 @@ export function PortfolioDashboard({
   );
   const selected = groups.find((group) => group.health === filter);
   const queue = selected?.projects ?? attention;
-  const presented = projects.find((project) => project.id === presentProject);
+  const commandHref = (targetPortfolio?: string) => {
+    const params = new URLSearchParams();
+    if (snapshot) {
+      params.set("start", snapshot.start);
+      params.set("end", snapshot.end);
+    }
+    if (targetPortfolio) params.set("portfolio", targetPortfolio);
+    const query = params.toString();
+    return query ? `/command-center?${query}` : "/command-center";
+  };
 
   return (
     <div className="portfolio-dashboard">
@@ -88,28 +85,11 @@ export function PortfolioDashboard({
         <div>
           <h1>Portfolio dashboard</h1>
           <p>See what’s on track and where to look closer.</p>
-          {presented && (
-            <p>
-              Presenting <strong>{presented.name}</strong>.
-            </p>
-          )}
         </div>
-        <a className="button primary" href="/command-center">
+        <a className="button primary" href={commandHref()}>
           Open command center <Icon name="arrow" size={18} />
         </a>
       </header>
-      <RecordSelect
-        transport={transport}
-        kind="portfolios"
-        label="Dashboard portfolio"
-        value={portfolio}
-        emptyLabel="All portfolios"
-        onChange={(value) => {
-          setPortfolio(value);
-          setFilter("");
-        }}
-        refreshKey={refresh}
-      />
       {error && (
         <StatePanel
           title="Portfolio health is unavailable"
@@ -223,7 +203,7 @@ export function PortfolioDashboard({
                           href={
                             selected
                               ? `/projects/${project.id}`
-                              : `/command-center?portfolio=${project.portfolio_id}`
+                              : commandHref(project.portfolio_id)
                           }
                         >
                           <span>
@@ -254,7 +234,7 @@ export function PortfolioDashboard({
                 </p>
               )}
               {queue.length > 4 && (
-                <a href="/command-center">
+                <a href={commandHref()}>
                   Review all {queue.length} in command center
                 </a>
               )}

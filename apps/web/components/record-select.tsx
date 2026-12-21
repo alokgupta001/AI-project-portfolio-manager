@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { fetchAllActivePeople } from "./people-lookup";
 import { usePilotApi } from "./pilot-api";
 
 export function RecordSelect({
@@ -27,6 +28,13 @@ export function RecordSelect({
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<{ id: string; name: string }[]>([]);
+  const listKey = `${kind}|${q}|${offset}|${refreshKey}`;
+  const [listLoadedKey, setListLoadedKey] = useState("");
+  const [selectedLabel, setSelectedLabel] = useState<{
+    key: string;
+    name: string;
+    settled: boolean;
+  } | null>(null);
   const [next, setNext] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,12 +59,14 @@ export function RecordSelect({
             setNext(
               Array.isArray(p) ? items.length === 25 : offset + 25 < p.total,
             );
+            setListLoadedKey(listKey);
           }
         })
         .catch((e) => {
           if (live) {
             setRows([]);
             setError(e.message);
+            setListLoadedKey(listKey);
           }
         })
         .finally(() => {
@@ -67,7 +77,65 @@ export function RecordSelect({
       live = false;
       clearTimeout(timer);
     };
-  }, [api, kind, q, offset, refreshKey]);
+  }, [api, kind, listKey, q, offset, refreshKey]);
+  const labelKey = value ? `${kind}:${value}:${refreshKey}` : "";
+  const inRows = Boolean(value && rows.some((r) => r.id === value));
+  useEffect(() => {
+    if (!value || inRows || listLoadedKey !== listKey || error) {
+      setSelectedLabel(null);
+      return;
+    }
+    setSelectedLabel({ key: labelKey, name: "", settled: false });
+    const controller = new AbortController();
+    let live = true;
+    if (kind === "people") {
+      void fetchAllActivePeople(transport, controller.signal)
+        .then((res) => {
+          if (!live) return;
+          const name = res.names.get(value) ?? "";
+          setSelectedLabel({ key: labelKey, name, settled: true });
+        })
+        .catch(() => {
+          if (live) {
+            setSelectedLabel({ key: labelKey, name: "", settled: true });
+          }
+        });
+    } else {
+      void api<{ data?: { name?: string }; name?: string }>(
+        `delivery/${kind}/${encodeURIComponent(value)}`,
+      )
+        .then((rec) => {
+          if (!live) return;
+          const name = rec.data?.name ?? rec.name ?? "";
+          setSelectedLabel({ key: labelKey, name, settled: true });
+        })
+        .catch(() => {
+          if (live) {
+            setSelectedLabel({ key: labelKey, name: "", settled: true });
+          }
+        });
+    }
+    return () => {
+      live = false;
+      controller.abort();
+    };
+  }, [
+    api,
+    error,
+    inRows,
+    kind,
+    labelKey,
+    listKey,
+    listLoadedKey,
+    transport,
+    value,
+  ]);
+  const fallbackOptionLabel =
+    selectedLabel?.key === labelKey && selectedLabel.settled
+      ? selectedLabel.name || "Selected record (inactive or unavailable)"
+      : listLoadedKey === listKey && error
+        ? "Selected record (inactive or unavailable)"
+        : "Loading selection…";
   return (
     <div className="reference-field">
       <label>
@@ -91,8 +159,8 @@ export function RecordSelect({
           onChange={(e) => onChange?.(e.target.value)}
         >
           <option value="">{required ? "Select…" : emptyLabel}</option>
-          {value && !rows.some((r) => r.id === value) && (
-            <option value={value}>Current selection</option>
+          {value && !inRows && (
+            <option value={value}>{fallbackOptionLabel}</option>
           )}
           {rows.map((r) => (
             <option key={r.id} value={r.id}>

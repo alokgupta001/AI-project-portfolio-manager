@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
   type ButtonHTMLAttributes,
 } from "react";
 
@@ -108,15 +109,27 @@ export function Modal({
   title,
   children,
   drawer = false,
+  id,
+  className = "",
+  dismissOnBackdrop = false,
+  trapFocus = false,
+  closeOnEscape = false,
+  returnFocusTo,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
   drawer?: boolean;
+  id?: string;
+  className?: string;
+  dismissOnBackdrop?: boolean;
+  trapFocus?: boolean;
+  closeOnEscape?: boolean;
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const id = useId();
+  const headingId = useId();
   const requestClose = () => {
     if (
       ref.current?.querySelector('form[data-unsaved="true"]') &&
@@ -130,7 +143,8 @@ export function Modal({
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog || !open) return;
-    const previous = document.activeElement as HTMLElement | null;
+    const previous =
+      returnFocusTo?.current ?? (document.activeElement as HTMLElement | null);
     dialog.showModal();
     dialog.querySelector<HTMLElement>('[data-autofocus="true"]')?.focus();
     const overflow = document.body.style.overflow;
@@ -140,19 +154,62 @@ export function Modal({
       document.body.style.overflow = overflow;
       previous?.focus();
     };
-  }, [open]);
+  }, [open, returnFocusTo]);
   return (
     <dialog
       ref={ref}
+      id={id}
       aria-label={title}
-      className={drawer ? "modal drawer" : "modal"}
+      className={["modal", drawer && "drawer", className]
+        .filter(Boolean)
+        .join(" ")}
+      onClick={(event) => {
+        if (!dismissOnBackdrop || event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < bounds.left ||
+          event.clientX >= bounds.right ||
+          event.clientY < bounds.top ||
+          event.clientY >= bounds.bottom
+        ) {
+          requestClose();
+        }
+      }}
+      onKeyDownCapture={(event) => {
+        if (!closeOnEscape || event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        requestClose();
+      }}
+      onKeyDown={(event) => {
+        if (!trapFocus || event.key !== "Tab") return;
+        const controls = Array.from(
+          event.currentTarget.querySelectorAll<HTMLElement>(
+            "a[href], button, input, select, textarea, [tabindex]",
+          ),
+        ).filter(
+          (control) =>
+            control.tabIndex >= 0 &&
+            !control.matches(":disabled") &&
+            control.getClientRects().length > 0,
+        );
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (
+          (event.shiftKey && document.activeElement === first) ||
+          (!event.shiftKey && document.activeElement === last)
+        ) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault();
         requestClose();
       }}
     >
       <div className="dialog-heading">
-        <h2 id={id}>{title}</h2>
+        <h2 id={headingId}>{title}</h2>
         <Button
           variant="secondary"
           onClick={requestClose}

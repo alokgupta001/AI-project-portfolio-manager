@@ -8,16 +8,26 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, cast
 from urllib.parse import quote, urlparse
+from uuid import UUID
 
 import httpx
 from pydantic import BaseModel, ValidationError
 
 from ppm_api.config import Settings
 from ppm_api.modules.ai import provider as ai_provider
-from ppm_api.modules.ai.adapters import CLOUD_CHAT_ORIGINS
-from ppm_api.modules.ai.chat_schemas import ChatModelOption, ChatProvider
+from ppm_api.modules.ai.adapters import CLOUD_CHAT_ORIGINS, compatible_chat_payload
+from ppm_api.modules.ai.chat_schemas import ChatModelOption, ChatProvider, ChatSource
 from ppm_api.modules.ai.contracts import ModelFailure
-from ppm_api.modules.ai.registry import ModelProfile, load_policy
+from ppm_api.modules.ai.registry import (
+    ModelProfile,
+    load_policy,
+    trusted_json,
+    valid_pinned_cloud_model,
+)
+
+
+class ChatEvidenceEgressDenied(Exception):
+    """The turn is authorized to complete locally without cloud synthesis."""
 
 
 @dataclass(frozen=True)
@@ -29,6 +39,7 @@ class ChatTarget:
     mode: Literal["local", "cloud"]
     credential_ref: str | None = None
     upstream_provider: str | None = None
+    legacy_gemini: bool = False
 
     def to_option(self) -> ChatModelOption:
         return ChatModelOption(
@@ -217,12 +228,54 @@ def _provider_label(provider: ChatProvider, model: str) -> str:
         "puter": "Cloud · Puter",
         "openrouter": "Cloud · OpenRouter",
         "mistral": "Cloud · Mistral",
+        "nvidia": "Cloud · NVIDIA",
     }
     return f"{names[provider]} ({model})"
 
 
+def _profile_scope_ok(
+    profile: ModelProfile,
+    settings: Settings,
+    tenant: UUID | None,
+    project: UUID | None,
+    sources: tuple[ChatSource, ...] = (),
+) -> bool:
+    """Check the call scope and each transmitted source against one egress policy snapshot."""
+    if tenant is None or tenant not in profile.allowed_tenants:
+        return False
+    if profile.allowed_projects and (project is None or project not in profile.allowed_projects):
+        return False
+    egress_path = getattr(settings, "ai_egress_policy_path", None)
+    if egress_path is None:
+        return False
+    try:
+        egress = trusted_json(egress_path, settings)
+    except ModelFailure:
+        return False
+    tenant_rules = egress.get(str(tenant))
+    if not isinstance(tenant_rules, dict):
+        return False
+
+    def permits(source_project: UUID | None, *categories: str) -> bool:
+        if profile.allowed_projects and source_project not in profile.allowed_projects:
+            return False
+        scope_key = str(source_project) if source_project is not None else "workspace"
+        scope_rules = tenant_rules.get(scope_key)
+        rule = scope_rules.get(profile.provider) if isinstance(scope_rules, dict) else None
+        return isinstance(rule, list) and all(category in rule for category in categories)
+
+    required = "chat:workspace" if project is None else "chat:project"
+    return permits(project, required) and all(
+        permits(source.project_id, "chat:project", f"chat:{source.kind}") for source in sources
+    )
+
+
 async def discover_targets(
-    client: httpx.AsyncClient, settings: Settings
+    client: httpx.AsyncClient,
+    settings: Settings,
+    *,
+    tenant: UUID | None = None,
+    project: UUID | None = None,
 ) -> tuple[list[ChatTarget], bool]:
     """Return all currently usable chat targets plus whether any chat mode is configured."""
     targets: list[ChatTarget] = []
@@ -261,7 +314,16 @@ async def discover_targets(
                     "puter",
                     "openrouter",
                     "mistral",
+                    "nvidia",
                 }:
+                    continue
+                if profile.provider == "nvidia" and (
+                    not settings.chat_nvidia_enabled
+                    or profile.model != settings.chat_nvidia_model
+                    or not valid_pinned_cloud_model(profile.model)
+                ):
+                    continue
+                if not _profile_scope_ok(profile, settings, tenant, project):
                     continue
                 provider = cast(ChatProvider, profile.provider)
                 if profile.enabled:
@@ -298,6 +360,7 @@ async def discover_targets(
                     label=_provider_label("gemini", model),
                     mode="cloud",
                     credential_ref="PPM_AI_API_KEY",
+                    legacy_gemini=True,
                 )
             )
 
@@ -305,9 +368,16 @@ async def discover_targets(
 
 
 async def resolve_target(
-    client: httpx.AsyncClient, settings: Settings, requested_id: str | None
+    client: httpx.AsyncClient,
+    settings: Settings,
+    requested_id: str | None,
+    *,
+    tenant: UUID | None = None,
+    project: UUID | None = None,
 ) -> ChatTarget:
-    targets, any_configured = await discover_targets(client, settings)
+    targets, any_configured = await discover_targets(
+        client, settings, tenant=tenant, project=project
+    )
     if not targets:
         raise ModelFailure("CONFIGURATION" if not any_configured else "UNAVAILABLE")
     if requested_id:
@@ -353,9 +423,54 @@ async def complete_target[T: BaseModel](
     system: str,
     payload: str,
     schema: type[T],
+    *,
+    tenant: UUID | None = None,
+    project: UUID | None = None,
+    sources: tuple[ChatSource, ...] = (),
 ) -> T:
     if target.provider == "ollama":
         return await complete(client, settings, target.model, system, payload, schema)
+
+    if (
+        settings.ai_execution_mode != "hybrid"
+        or not settings.ai_cloud_enabled
+        or not settings.ai_real_calls_authorized
+    ):
+        raise ModelFailure("AUTHORITY_REVOKED")
+    if target.legacy_gemini:
+        if (
+            target.provider != "gemini"
+            or target.credential_ref != "PPM_AI_API_KEY"
+            or settings.ai_provider != "gemini"
+            or ai_provider.gemini_block_reason(settings) is not None
+        ):
+            raise ModelFailure("AUTHORITY_REVOKED")
+        if sources:
+            raise ChatEvidenceEgressDenied
+    else:
+        try:
+            policy = load_policy(settings)
+        except ModelFailure:
+            raise ModelFailure("AUTHORITY_REVOKED") from None
+        matching = [
+            profile
+            for profile in policy.profiles
+            if profile.provider == target.provider
+            and profile.model == target.model
+            and profile.upstream_provider == target.upstream_provider
+            and _cloud_credential_ok(profile, settings) == target.credential_ref
+            and target.credential_ref is not None
+            and _profile_scope_ok(profile, settings, tenant, project)
+        ]
+        if not matching or (
+            target.provider == "nvidia"
+            and (not settings.chat_nvidia_enabled or target.model != settings.chat_nvidia_model)
+        ):
+            raise ModelFailure("AUTHORITY_REVOKED")
+        if sources and not any(
+            _profile_scope_ok(profile, settings, tenant, project, sources) for profile in matching
+        ):
+            raise ChatEvidenceEgressDenied
 
     key = os.environ.get(target.credential_ref or "", "")
     if not key:
@@ -466,6 +581,10 @@ async def complete_target[T: BaseModel](
                 chat_body["reasoning_effort"] = "low"
             elif target.model.startswith("qwen/"):
                 chat_body["reasoning_effort"] = "none"
+        elif target.provider == "nvidia":
+            chat_body = compatible_chat_payload(
+                target.provider, target.model, system, payload, 448, chat_body["response_format"]
+            )
         elif target.provider == "openrouter":
             await _check_openrouter_price(client, origin, target.model, target.upstream_provider)
             chat_body["max_tokens"] = 448

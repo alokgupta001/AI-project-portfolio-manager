@@ -32,19 +32,41 @@ class MilestoneModel(BaseModel):
         return 1 / (1 + exp(-max(-50, min(50, score))))
 
 
-def estimate(state: dict, model_path: Path = MODEL) -> dict[str, Any]:
+def estimate(
+    state: dict, model_path: Path = MODEL, *, project_status: str | None = None
+) -> dict[str, Any]:
     stamp = state["computed_at"]
     today = stamp.astimezone(ZoneInfo(state["timezone"])).date()
     records = state["records"]
-    milestones = [
+    open_milestones = [
         row
         for row in records
-        if row["data"].kind == "milestones"
-        and row["data"].actual_date is None
-        and today <= row["data"].due_date <= today + timedelta(days=HORIZON)
+        if row["data"].kind == "milestones" and row["data"].actual_date is None
+    ]
+    milestones = [
+        row
+        for row in open_milestones
+        if today <= row["data"].due_date <= today + timedelta(days=HORIZON)
     ]
     if not milestones:
-        return dict(status="insufficient", reason="Add an unfinished milestone due within 30 days.")
+        if project_status == "completed":
+            reason = (
+                "This project is completed with no upcoming unfinished milestone due "
+                "within 30 days."
+            )
+        elif any(row["data"].due_date < today for row in open_milestones):
+            reason = (
+                "Open milestones are already overdue; milestone forecasts cover "
+                "unfinished milestones due in 0 to 30 days."
+            )
+        elif any(row["data"].due_date > today + timedelta(days=HORIZON) for row in open_milestones):
+            reason = (
+                "The next unfinished milestone is more than 30 days away; "
+                "milestone forecasts cover 0 to 30 days."
+            )
+        else:
+            reason = "Add an unfinished milestone due within 30 days."
+        return dict(status="insufficient", reason=reason)
     gate = min(milestones, key=lambda row: (row["data"].due_date, row["data"].name, row["id"]))
     work = [row["data"] for row in records if row["data"].kind == "work_items"]
     if not work:

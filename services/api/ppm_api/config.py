@@ -82,6 +82,10 @@ class Settings(BaseSettings):
     chat_ollama_base_url: str | None = None
     chat_ollama_model: str | None = None
     chat_ollama_model_digest: str = Field(default="", pattern=r"^(?:[a-f0-9]{64})?$")
+    # Independent, opt-in NVIDIA Build / NIM chat assistant.
+    chat_nvidia_enabled: bool = False
+    chat_nvidia_model: str = Field(default="nvidia/nemotron-3-ultra-550b-a55b", max_length=160)
+    ai_nvidia_api_key: SecretStr = SecretStr("")
 
     @model_validator(mode="after")
     def validate_mail(self) -> "Settings":

@@ -1,5 +1,26 @@
 # Documentation update tracker
 
+## 11 November 2026 — merged checkpoint and Sprint 13 readiness
+
+[Verified closeout](../10-reference/SPRINT-12.1-CLOSEOUT.md): PR #8 merged into main at
+`81b08e8` on 11 November (08:03 IST), from reviewed head `db566b9`.
+Both final hosted CI jobs and CodeRabbit passed; all seven inline threads are
+resolved. Reviews are comments, not human approval. The final hosted run records
+587 backend passes and 30 browser passes with five gated browser skips.
+
+Sprint 12.1 software is complete and merged. Both authorized experiments are
+stopped separately with `insufficient_data`, zero reserved cases measured and
+`human_reviewed=false`; **S12.1-A4 is unmet and AT17 remains BLOCKED**.
+Recorded normal schema is 0020; no database or runtime state was rechecked here.
+The [Sprint 13 readiness plan](SPRINT_13_READINESS_PLAN.md) orders eligibility/promotion,
+inference history/feedback, then dashboards. Sprint 13 is **planned, not started**;
+disabled-model implementation and genuine qualification are separate gates.
+Current authorization is documentation/planning only. No pilot restart, provider
+call/settings change, database change, commit, push or deployment.
+
+Earlier entries below are historical checkpoints; their pending/open/uncommitted
+statements describe their dates and are superseded by this verified closeout.
+
 ## 30 October 2026 — ordinary guided cloud timeout
 
 [Approved timeout follow-up](../03-sprints/active/sprint-12.1/TIMEOUT_FOLLOWUP.md): new ordinary cloud guided reviews can wait up to **60 seconds**, recorded per run. Normal schema is **0020** after a forward-only migration; all 83 table hashes matched. Existing fixture pilots retain **22 seconds**, the **20-second gate**, and their stopped results. Legacy runs retain their original limit. Shared quotas, $0 policy and access remain unchanged; **AT17 stays BLOCKED**. No new model call, PR, push, deployment or Sprint 13 work.
@@ -112,7 +133,7 @@ Audit date: 9 October 2026. Every existing Markdown file was inventoried and scr
 
 | Document | Canonical path | Type | Current accuracy | Required changes | Related feature/gap IDs | Sprint association | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | [.pytest_cache/README.md](../../.pytest_cache/README.md) | guide/reference | Structural/link screening; retained historical/reference purpose | Detailed semantic review when owning feature changes | See FEATURE_DOCUMENT_MAPPING (all 156 requirements / 36 gaps) | cross-sprint / unverified association | REVIEWED — NO CHANGE NEEDED |
+| README.md | `.pytest_cache/README.md` (generated local cache; excluded from submission) | guide/reference | Generated tool cache excluded from clean checkout | No change needed | See FEATURE_DOCUMENT_MAPPING (all 156 requirements / 36 gaps) | local cache / excluded | REVIEWED — EXCLUDED GENERATED CACHE |
 | ANTIGRAVITY.md | [ANTIGRAVITY.md](../../ANTIGRAVITY.md) | Sprint 09 impacted documentation | Source/evidence reconciled for the documented 09 slice | Preserve semantic/approval/release and archived Word gates; see documentation closure | F-065–074; G-011–014 | 09; extensions 10/11/15/22/23 | UPDATED — SPRINT 09 SCOPE CHECKED |
 | CHANGELOG.md | [CHANGELOG.md](../../CHANGELOG.md) | Sprint 09 history | Implementation and documentation follow-up recorded | Retain actual local scope and open gates | F-065–074; G-011–014 | 09 | UPDATED — SPRINT 09 SCOPE CHECKED |
 | README.md | [README.md](../../README.md) | Sprint 09 impacted documentation | Source/evidence reconciled for the documented 09 slice | Preserve semantic/approval/release and archived Word gates; see documentation closure | F-065–074; G-011–014 | 09; extensions 10/11/15/22/23 | UPDATED — SPRINT 09 SCOPE CHECKED |

@@ -1,0 +1,72 @@
+{
+  "run_id": "993b5830de451463711fe4a5940cee065bb619148126a92f2d49a9c0a6929ae3",
+  "dataset_hash": "07a2e7b7512507c0410f754dd278fe139a94d209c6eddc9c2fcc6a408304e606",
+  "config_hash": "f33c02b278bd428ccbb874dcbe042dc081345bf65298d0ab3224b62d9b458607",
+  "code_hash": "0ea85d416692ad81fbf263c5f424b462a23aa011ba020a8056bfb69204f4ff1b",
+  "license": "CC0-1.0",
+  "horizon_days": 30,
+  "counts": {
+    "test": 30,
+    "train": 30,
+    "validation": 30
+  },
+  "scores": {
+    "Training average": {
+      "validation": 3.604444444444445,
+      "test": 3.1666666666666665
+    },
+    "Ridge regression": {
+      "validation": 3.7773884606167485,
+      "test": 3.437480901574985
+    }
+  },
+  "model_card": {
+    "lineage": "synthetic",
+    "target": "delay",
+    "held_out_case": {
+      "absolute_error_days": 7.902791506335268,
+      "actual_delay_days": 11.0,
+      "baseline_delay_days": 3.933333333333333,
+      "entity_id": "fixture-084",
+      "evidence_ref": "fixture:outcome-084",
+      "features": {
+        "allocation_percent": null,
+        "bugs": 5.0,
+        "dependencies": 0.0,
+        "scope_change": -2.0,
+        "spend_ratio": 0.436,
+        "velocity": 46.0
+      },
+      "forecast_date": "2025-09-01T00:00:00+00:00",
+      "label_available_at": "2025-09-20T00:00:00+00:00",
+      "predicted_delay_days": 3.097208493664732
+    }
+  },
+  "artifacts": {
+    "coefficients": {
+      "ridge": {
+        "coef": [
+          -1.4971220572357269, 1.0663715061059007, -1.0850597012769194,
+          0.1734965058625564, 0.10345108770780255, -0.7223233538655492,
+          0.03578860845707268
+        ],
+        "intercept": 3.9333333333333336
+      }
+    },
+    "preprocessing": {
+      "ridge": {
+        "indicator_features": [5],
+        "mean": [
+          33.3, 9.6, 4.433333333333334, 0.4985999999999999, 5.4,
+          66.86666666666666, 0.16666666666666666
+        ],
+        "scale": [
+          11.908400396358864, 5.834380858325929, 4.439844842133813,
+          0.3329200704873969, 3.4794635601866366, 19.644733532312305,
+          0.37267799624996495
+        ],
+        "statistics": [34.0, 10.5, 4.0, 0.495, 6.0, 63.0]
+      }
+    }
+  }
+}

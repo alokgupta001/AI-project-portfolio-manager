@@ -9,7 +9,7 @@ from ppm_api.modules.command.schemas import MilestoneForecast
 from ppm_api.modules.documents.schemas import Strict
 from ppm_api.shared.record_schemas import Kind
 
-ChatProvider = Literal["ollama", "gemini", "groq", "puter", "openrouter", "mistral"]
+ChatProvider = Literal["ollama", "gemini", "groq", "puter", "openrouter", "mistral", "nvidia"]
 
 
 class ChatModelOption(Strict):

@@ -108,7 +108,7 @@ export function Tutorial({
     {
       title: "Your navigation hub",
       description:
-        "Plan & deliver brings your daily work together. Evidence & intelligence connects the records behind decisions. Use Ctrl or Cmd + K to find a page or a permitted record.",
+        "Workspace and Planning bring your daily work together. Evidence & intelligence connects the records behind decisions. Use Ctrl or Cmd + K to find a page or a permitted record.",
       icon: "overview",
       route: pathname,
       action: "Explore the navigation",

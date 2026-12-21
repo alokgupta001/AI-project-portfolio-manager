@@ -1,7 +1,14 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePathname } from "next/navigation";
-import { Button, Modal, Badge } from "./ui";
+import { Button, Modal } from "./ui";
 import { Icon, type IconName } from "./icon";
 import { Tutorial } from "./tutorial";
 
@@ -60,20 +67,20 @@ export function AuthFrame({ children }: { children: ReactNode }) {
       <aside className="auth-story">
         <Brand />
         <div>
-          <p className="eyebrow">CLARITY. ALIGNMENT. IMPACT.</p>
-          <h2>
-            A clearer view.
-            <br />A stronger portfolio.
-          </h2>
-          <p>One workspace for your people, delivery and decisions.</p>
+          <h2>Portfolio analytics</h2>
+          <p>
+            Track delivery, review project evidence, and manage resources across
+            your organization.
+          </p>
           <div className="orbit-art" aria-hidden="true">
             <span />
             <span />
             <span />
-            <b>P</b>
+            <b>
+              <Icon name="command" size={40} />
+            </b>
           </div>
         </div>
-        <p className="muted">Your organization's next chapter starts here.</p>
       </aside>
       <div className="auth-content">
         <div className="auth-top">
@@ -89,6 +96,7 @@ import { RecordSearch, PersonalFeed } from "./pilot";
 export function Shell({
   userId,
   organizationId,
+  organizationName,
   children,
   transport,
   name,
@@ -97,6 +105,7 @@ export function Shell({
 }: {
   userId: string;
   organizationId: string;
+  organizationName?: string;
   children: ReactNode;
   transport: typeof fetch;
   name: string;
@@ -108,41 +117,56 @@ export function Shell({
   const [palette, setPalette] = useState(false);
   const [notifications, setNotifications] = useState(false);
   const [query, setQuery] = useState("");
+  const rail = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const paletteOrigin = useRef<HTMLElement | null>(null);
+  const openPalette = useCallback((source: HTMLElement | null) => {
+    paletteOrigin.current = source;
+    setQuery("");
+    setPalette(true);
+  }, []);
+  const drawerId = useId();
   const groups: {
     name: string;
     items: { name: string; href: string; icon: IconName }[];
   }[] = [
     {
-      name: "Plan & deliver",
+      name: "Workspace",
       items: [
         { name: "Workspace overview", href: "/", icon: "overview" },
-        { name: "Projects", href: "/projects", icon: "projects" },
         { name: "Portfolios", href: "/portfolios", icon: "portfolios" },
+        { name: "Projects", href: "/projects", icon: "projects" },
+        { name: "Command center", href: "/command-center", icon: "command" },
+      ],
+    },
+    {
+      name: "Planning",
+      items: [
         { name: "Resource planning", href: "/resources", icon: "resources" },
         {
           name: "Maturity assessments",
           href: "/assessments",
           icon: "assessments",
         },
-        { name: "Command center", href: "/command-center", icon: "command" },
+        { name: "Document library", href: "/documents", icon: "documents" },
       ],
     },
     {
       name: "Evidence & intelligence",
       items: [
-        { name: "Document library", href: "/documents", icon: "documents" },
+        { name: "AI Chat", href: "/ai", icon: "ai" },
+        { name: "Agents & recommendations", href: "/agents", icon: "agents" },
+        { name: "History & baselines", href: "/ml", icon: "history" },
+        { name: "Model registry", href: "/ml/registry", icon: "history" },
         {
           name: "Integrations & jobs",
           href: "/integrations",
           icon: "integrations",
         },
-        { name: "AI Chat", href: "/ai", icon: "ai" },
-        { name: "Agents & recommendations", href: "/agents", icon: "agents" },
-        { name: "History & baselines", href: "/ml", icon: "history" },
       ],
     },
     {
-      name: "Workspace",
+      name: "Account & administration",
       items: [
         ...(role === "Admin"
           ? [
@@ -171,16 +195,81 @@ export function Shell({
   const results = destinations.filter((d) =>
     d.name.toLowerCase().includes(query.toLowerCase()),
   );
+  const presentation = path.startsWith("/present/");
+  const currentPath = presentation ? "/projects" : path;
+  const active = destinations.reduce<(typeof destinations)[number] | undefined>(
+    (selected, item) =>
+      !item.href.includes("#") &&
+      (currentPath === item.href ||
+        (item.href !== "/" && currentPath.startsWith(item.href + "/"))) &&
+      (!selected || item.href.length > selected.href.length)
+        ? item
+        : selected,
+    undefined,
+  );
+  const pageName = presentation
+    ? "Project presentation"
+    : path === "/"
+      ? "Overview"
+      : path.endsWith("/forecasts") && path.startsWith("/projects/")
+        ? "ML Forecasts"
+        : path === "/ml/delay"
+          ? "Delay prediction"
+          : path === "/ai"
+            ? "AI operations & evidence"
+            : path === "/organization"
+              ? "Organization setup"
+              : (active?.name ?? "Account & access");
+
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setPalette((v) => !v);
-      }
+    const handler = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        (!event.ctrlKey && !event.metaKey) ||
+        event.key.toLowerCase() !== "k"
+      )
+        return;
+
+      const target = event.target instanceof Element ? event.target : null;
+      if (
+        target?.closest(
+          'input, select, textarea, [contenteditable]:not([contenteditable="false"])',
+        ) ||
+        document.querySelector(
+          'dialog[open], [role="dialog"][aria-modal="true"]',
+        )
+      )
+        return;
+
+      event.preventDefault();
+      openPalette(target instanceof HTMLElement ? target : null);
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, []);
+  }, [openPalette]);
+
+  useEffect(() => {
+    setMenu(false);
+  }, [path]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const compact = window.matchMedia("(max-width: 1030px)");
+    const reopenRail = () => {
+      if (compact.matches) return;
+      setMenu(false);
+      window.requestAnimationFrame(() => {
+        const link = rail.current?.querySelector<HTMLElement>(
+          '[aria-current="page"]',
+        );
+        (link ?? main.current)?.focus();
+      });
+    };
+    compact.addEventListener("change", reopenRail);
+    return () => compact.removeEventListener("change", reopenRail);
+  }, [menu]);
+
   const navigation = (
     <>
       <nav aria-label="Primary navigation">
@@ -192,13 +281,7 @@ export function Shell({
                 key={d.href}
                 href={d.href}
                 onClick={() => setMenu(false)}
-                aria-current={
-                  !d.href.includes("#") &&
-                  (path === d.href ||
-                    (d.href !== "/" && path.startsWith(d.href + "/")))
-                    ? "page"
-                    : undefined
-                }
+                aria-current={active?.href === d.href ? "page" : undefined}
               >
                 <Icon name={d.icon} size={18} />
                 <span className="nav-text">{d.name}</span>
@@ -208,10 +291,22 @@ export function Shell({
         ))}
       </nav>
       <div className="sidebar-bottom">
-        <Badge>Local workspace</Badge>
-        <a href="/system">
+        <a className="sidebar-diagnostics" href="/system">
           <Icon name="pulse" size={17} />
           Service diagnostics <span aria-hidden="true">↗</span>
+        </a>
+        <a
+          className="sidebar-account"
+          href="/account"
+          aria-label={`Account & access for ${name}`}
+        >
+          <span className="avatar" aria-hidden="true">
+            {name.slice(0, 1).toUpperCase()}
+          </span>
+          <span className="sidebar-identity">
+            <strong>{name}</strong>
+            <span>{role}</span>
+          </span>
         </a>
       </div>
     </>
@@ -221,8 +316,11 @@ export function Shell({
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
-      <aside className="sidebar">
+      <aside ref={rail} className="sidebar">
         <Brand />
+        {organizationName && (
+          <p className="sidebar-organization">{organizationName}</p>
+        )}
         {navigation}
       </aside>
       <div className="shell-body">
@@ -232,10 +330,16 @@ export function Shell({
             className="mobile-menu"
             onClick={() => setMenu(true)}
             aria-label="Open navigation"
+            aria-expanded={menu}
+            aria-haspopup="dialog"
+            aria-controls={drawerId}
           >
             <Icon name="menu" />
           </Button>
-          <div className="organization-control">{organizationControl}</div>
+          <div className="shell-context">
+            <div className="organization-control">{organizationControl}</div>
+            <span className="shell-page-name">{pageName}</span>
+          </div>
           <div className="top-actions">
             <Tutorial
               userId={userId}
@@ -245,10 +349,7 @@ export function Shell({
             <Button
               variant="secondary"
               className="search-trigger"
-              onClick={() => {
-                setQuery("");
-                setPalette(true);
-              }}
+              onClick={(event) => openPalette(event.currentTarget)}
               aria-label="Search workspace commands"
             >
               <Icon name="search" size={18} />
@@ -272,56 +373,38 @@ export function Shell({
             </a>
           </div>
         </header>
-        <main id="main-content" tabIndex={-1} className="workspace-content">
+        <main
+          ref={main}
+          id="main-content"
+          tabIndex={-1}
+          className="workspace-content"
+        >
           <nav className="breadcrumbs" aria-label="Breadcrumb">
             <a href="/">Workspace</a>
             <span aria-hidden="true">/</span>
-            <span aria-current="page">
-              {path === "/"
-                ? "Overview"
-                : path === "/design-system"
-                  ? "Component gallery"
-                  : path.startsWith("/agents")
-                    ? "Agents & recommendations"
-                    : path.startsWith("/ai")
-                      ? "AI operations & evidence"
-                      : path.startsWith("/documents")
-                        ? "Document library"
-                        : path.startsWith("/integrations")
-                          ? "Integrations & jobs"
-                          : path.startsWith("/ml")
-                            ? "History & baselines"
-                            : path.startsWith("/command-center")
-                              ? "Command center"
-                              : path.startsWith("/assessments")
-                                ? "Maturity assessments"
-                                : path.startsWith("/resources")
-                                  ? "Resource planning"
-                                  : path.startsWith("/present/")
-                                    ? "Project presentation"
-                                    : path.startsWith("/projects")
-                                      ? "Projects"
-                                      : path.startsWith("/portfolios")
-                                        ? "Portfolios"
-                                        : path === "/organization"
-                                          ? "Organization setup"
-                                          : "Account & access"}
-            </span>
+            <span aria-current="page">{pageName}</span>
           </nav>
           {children}
-          <footer className="workspace-footer">
-            <span>Enterprise PPM · Local development</span>
-            <span>Portfolio & delivery · Local workspace</span>
-          </footer>
         </main>
       </div>
       <Modal
         open={menu}
         onClose={() => setMenu(false)}
         title="Navigation"
+        id={drawerId}
+        className="navigation-drawer"
         drawer
+        dismissOnBackdrop
+        trapFocus
       >
-        {navigation}
+        {menu && (
+          <>
+            {organizationName && (
+              <p className="sidebar-organization">{organizationName}</p>
+            )}
+            {navigation}
+          </>
+        )}
       </Modal>
       <Modal
         open={notifications}
@@ -335,6 +418,8 @@ export function Shell({
         open={palette}
         onClose={() => setPalette(false)}
         title="Workspace commands"
+        closeOnEscape
+        returnFocusTo={paletteOrigin}
       >
         <p className="muted">
           Search available pages, or find permitted projects, work, risks and
@@ -343,7 +428,7 @@ export function Shell({
         <label className="field">
           Find a page
           <input
-            autoFocus
+            data-autofocus="true"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

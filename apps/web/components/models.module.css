@@ -1,0 +1,129 @@
+.navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 0.75rem 1rem;
+}
+.navigation [aria-current="page"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.workspace {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 1rem;
+  align-items: start;
+}
+.split > * {
+  min-width: 0;
+}
+.picker {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.picker :is(select, input) {
+  max-width: 100%;
+}
+.evidence {
+  display: grid;
+  min-width: 0;
+  gap: 0.7rem;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.facts > div {
+  border-bottom: 1px solid var(--line);
+  padding-block: 0.3rem;
+}
+.facts dt {
+  font-weight: 600;
+}
+.facts dd {
+  margin: 0;
+}
+.comparison {
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  border-radius: var(--radius-lg);
+  padding: 0.9rem;
+}
+.barRow {
+  margin-block-start: 0.65rem;
+}
+.barRow p {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.25rem;
+}
+.track {
+  height: 0.55rem;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: var(--line);
+}
+.track span {
+  display: block;
+  height: 100%;
+  background: var(--success);
+}
+.lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.lookup input {
+  min-width: 0;
+  max-width: 100%;
+}
+.workspace [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 430px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.json {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.runDetail {
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.workspace :global(.table-scroll) table {
+  min-width: 32rem;
+  overflow-wrap: normal;
+}
+
+.barRow:first-of-type .track span {
+  background: var(--muted);
+}

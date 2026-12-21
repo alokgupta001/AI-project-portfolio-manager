@@ -150,6 +150,8 @@ services:
       PPM_AI_PROVIDER: disabled
       PPM_AI_REAL_CALLS_AUTHORIZED: "false"
       PPM_AI_API_KEY: ""
+      PPM_CHAT_NVIDIA_ENABLED: "false"
+      PPM_AI_NVIDIA_API_KEY: ""
     command: [python, scripts/test_backend.py]
     volumes: []
     depends_on:

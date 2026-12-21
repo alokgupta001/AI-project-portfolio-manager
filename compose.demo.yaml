@@ -8,9 +8,13 @@ services:
   api:
     environment:
       PPM_CHAT_OLLAMA_ENABLED: "false"
+      PPM_CHAT_NVIDIA_ENABLED: "false"
+      PPM_AI_NVIDIA_API_KEY: ""
       PPM_APP_ENV: demo
       PPM_DATABASE_URL: postgresql+asyncpg://ppm_app:${PPM_APP_PASSWORD}@postgres:5432/ppm_demo
   worker:
     environment:
       PPM_APP_ENV: demo
+      PPM_CHAT_NVIDIA_ENABLED: "false"
+      PPM_AI_NVIDIA_API_KEY: ""
       PPM_DATABASE_URL: postgresql+asyncpg://ppm_app:${PPM_APP_PASSWORD}@postgres:5432/ppm_demo

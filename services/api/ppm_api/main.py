@@ -35,7 +35,7 @@ from ppm_api.modules.ml.router import router as ml_router
 from ppm_api.modules.selection.router import router as selection_router
 from ppm_api.modules.workspace.router import router as pilot_router
 from ppm_api.schemas import (
-    SCHEMA_REVISION,
+    SUPPORTED_SCHEMA_REVISIONS,
     DependencyStatus,
     ErrorBody,
     ErrorDetail,
@@ -234,7 +234,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if result.scalar_one_or_none() is None:
                     raise RuntimeError("Missing migration checkpoint")
                 revision = await conn.scalar(text("SELECT version_num FROM alembic_version"))
-                if revision != SCHEMA_REVISION:
+                if revision not in SUPPORTED_SCHEMA_REVISIONS:
                     raise RuntimeError("Schema revision mismatch")
 
         async def redis_probe() -> None:
@@ -276,7 +276,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             async with request.app.state.engine.connect() as conn:
                 row = (await conn.execute(select(FoundationState))).mappings().one()
+                revision = await conn.scalar(text("SELECT version_num FROM alembic_version"))
             return FoundationResponse(
+                schema_revision=revision,
                 instance_id=row["instance_id"],
                 initialized_at=row["created_at"],
                 environment=request.app.state.settings.app_env,

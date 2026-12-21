@@ -11,7 +11,7 @@ from ppm_api.config import Settings
 from ppm_api.modules.ai import chat, chat_provider
 from ppm_api.modules.ai.chat import Plan, PreviousTurn, Reply
 from ppm_api.modules.ai.chat_reads import Tool
-from ppm_api.modules.ai.chat_schemas import ChatInput
+from ppm_api.modules.ai.chat_schemas import ChatInput, ChatSource
 from ppm_api.modules.ai.contracts import ModelFailure
 
 
@@ -123,10 +123,27 @@ async def test_discover_and_complete_cloud_chat_targets(tmp_path, monkeypatch):
     import hashlib
     from datetime import UTC, datetime
     from decimal import Decimal
+    from uuid import uuid4
 
     from ppm_api.modules.ai.provider import GEMINI_COMPLETION_MODEL
 
+    tenant_id = uuid4()
+    project_id = uuid4()
     policy_file = tmp_path / "policy.json"
+    egress_file = tmp_path / "egress.json"
+    egress_file.write_text(
+        json.dumps(
+            {
+                str(tenant_id): {
+                    str(project_id): {
+                        "groq": ["chat:project"],
+                        "gemini": ["chat:project"],
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
     groq_key = "test-groq-secret"
     gemini_key = "test-gemini-secret"
 
@@ -140,6 +157,8 @@ async def test_discover_and_complete_cloud_chat_targets(tmp_path, monkeypatch):
                         "provider": "groq",
                         "model": "openai/gpt-oss-20b",
                         "enabled": True,
+                        "allowed_tenants": [str(tenant_id)],
+                        "allowed_projects": [str(project_id)],
                         "billing_class": "verified_free",
                         "quota_scope": "groq:test",
                         "credential_ref": "PPM_TEST_GROQ_KEY",
@@ -155,6 +174,8 @@ async def test_discover_and_complete_cloud_chat_targets(tmp_path, monkeypatch):
                         "provider": "gemini",
                         "model": GEMINI_COMPLETION_MODEL,
                         "enabled": True,
+                        "allowed_tenants": [str(tenant_id)],
+                        "allowed_projects": [str(project_id)],
                         "billing_class": "verified_free",
                         "quota_scope": "gemini:test",
                         "credential_ref": "PPM_AI_API_KEY",
@@ -200,6 +221,7 @@ async def test_discover_and_complete_cloud_chat_targets(tmp_path, monkeypatch):
             ai_gemini_free_tier_key_sha256=hashlib.sha256(gemini_key.encode()).hexdigest(),
             ai_gemini_daily_call_limit=20,
             ai_model_registry_path=policy_file,
+            ai_egress_policy_path=egress_file,
         ),
     )
 
@@ -253,26 +275,178 @@ async def test_discover_and_complete_cloud_chat_targets(tmp_path, monkeypatch):
         raise AssertionError(f"Unexpected URL {request.url}")
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
-        targets, configured = await chat_provider.discover_targets(client, settings)
+        # Tenant B must not see Tenant A's policy-backed Groq target
+        other_targets, _ = await chat_provider.discover_targets(
+            client, settings, tenant=uuid4(), project=project_id
+        )
+        assert all(t.id != "groq:openai/gpt-oss-20b" for t in other_targets)
+
+        # Workspace scope (project=None) stays denied without an explicit workspace egress rule
+        ws_denied, _ = await chat_provider.discover_targets(
+            client, settings, tenant=tenant_id, project=None
+        )
+        assert all(t.id != "groq:openai/gpt-oss-20b" for t in ws_denied)
+
+        # Workspace scope succeeds only when both allowed_projects and workspace egress allow it
+        ws_policy = json.loads(policy_file.read_text(encoding="utf-8"))
+        ws_policy["profiles"][0]["allowed_projects"] = []
+        ws_policy_file = tmp_path / "ws-policy.json"
+        ws_policy_file.write_text(json.dumps(ws_policy), encoding="utf-8")
+        ws_egress = json.loads(egress_file.read_text(encoding="utf-8"))
+        ws_egress[str(tenant_id)]["workspace"] = {"groq": ["chat:workspace"]}
+        ws_egress_file = tmp_path / "ws-egress.json"
+        ws_egress_file.write_text(json.dumps(ws_egress), encoding="utf-8")
+        ws_settings = cast(
+            Settings,
+            SimpleNamespace(
+                **(
+                    settings.__dict__
+                    | {
+                        "ai_model_registry_path": ws_policy_file,
+                        "ai_egress_policy_path": ws_egress_file,
+                    }
+                )
+            ),
+        )
+        ws_allowed, _ = await chat_provider.discover_targets(
+            client, ws_settings, tenant=tenant_id, project=None
+        )
+        assert any(t.id == "groq:openai/gpt-oss-20b" for t in ws_allowed)
+
+        targets, configured = await chat_provider.discover_targets(
+            client, settings, tenant=tenant_id, project=project_id
+        )
         assert configured is True
         assert [t.id for t in targets] == [
             "groq:openai/gpt-oss-20b",
             f"gemini:{GEMINI_COMPLETION_MODEL}",
         ]
         groq_target = await chat_provider.resolve_target(
-            client, settings, "groq:openai/gpt-oss-20b"
+            client, settings, "groq:openai/gpt-oss-20b", tenant=tenant_id, project=project_id
         )
         groq_plan = await chat_provider.complete_target(
-            client, settings, groq_target, "Plan only", "health?", Plan
+            client,
+            settings,
+            groq_target,
+            "Plan only",
+            "health?",
+            Plan,
+            tenant=tenant_id,
+            project=project_id,
         )
         assert groq_plan.tools[0].name == "health"
         gemini_target = await chat_provider.resolve_target(
-            client, settings, f"gemini:{GEMINI_COMPLETION_MODEL}"
+            client,
+            settings,
+            f"gemini:{GEMINI_COMPLETION_MODEL}",
+            tenant=tenant_id,
+            project=project_id,
         )
         gemini_plan = await chat_provider.complete_target(
-            client, settings, gemini_target, "Plan only", "forecast?", Plan
+            client,
+            settings,
+            gemini_target,
+            "Plan only",
+            "forecast?",
+            Plan,
+            tenant=tenant_id,
+            project=project_id,
         )
         assert gemini_plan.tools[0].name == "forecast"
+
+        fact = ChatSource(kind="work_items", project_id=project_id, id=uuid4(), name="Plan")
+        with pytest.raises(chat_provider.ChatEvidenceEgressDenied):
+            await chat_provider.complete_target(
+                client,
+                settings,
+                groq_target,
+                "Plan",
+                "health?",
+                Plan,
+                tenant=tenant_id,
+                project=project_id,
+                sources=(fact,),
+            )
+        policy = json.loads(egress_file.read_text(encoding="utf-8"))
+        scope = policy[str(tenant_id)][str(project_id)]
+        scope["groq"].append("chat:work_items")
+        egress_file.write_text(json.dumps(policy), encoding="utf-8")
+        accepted = await chat_provider.complete_target(
+            client,
+            settings,
+            groq_target,
+            "Plan",
+            "health?",
+            Plan,
+            tenant=tenant_id,
+            project=project_id,
+            sources=(fact,),
+        )
+        assert accepted.tools[0].name == "health"
+        foreign_fact = fact.model_copy(update={"project_id": uuid4()})
+        with pytest.raises(chat_provider.ChatEvidenceEgressDenied):
+            await chat_provider.complete_target(
+                client,
+                settings,
+                groq_target,
+                "Plan",
+                "health?",
+                Plan,
+                tenant=tenant_id,
+                project=project_id,
+                sources=(foreign_fact,),
+            )
+        scope["groq"] = ["unrelated:data"]
+        egress_file.write_text(json.dumps(policy), encoding="utf-8")
+        with pytest.raises(ModelFailure, match="AUTHORITY_REVOKED"):
+            await chat_provider.complete_target(
+                client,
+                settings,
+                groq_target,
+                "Plan",
+                "health?",
+                Plan,
+                tenant=tenant_id,
+                project=project_id,
+                sources=(fact,),
+            )
+        legacy_settings = cast(
+            Settings,
+            SimpleNamespace(
+                **(vars(settings) | {"ai_model_registry_path": tmp_path / "missing.json"})
+            ),
+        )
+        legacy = await chat_provider.resolve_target(
+            client,
+            legacy_settings,
+            f"gemini:{GEMINI_COMPLETION_MODEL}",
+            tenant=tenant_id,
+            project=project_id,
+        )
+        assert legacy.legacy_gemini
+        plan = await chat_provider.complete_target(
+            client,
+            legacy_settings,
+            legacy,
+            "Plan",
+            "forecast?",
+            Plan,
+            tenant=tenant_id,
+            project=project_id,
+        )
+        assert plan.tools[0].name == "forecast"
+        with pytest.raises(chat_provider.ChatEvidenceEgressDenied):
+            await chat_provider.complete_target(
+                client,
+                legacy_settings,
+                legacy,
+                "Plan",
+                "forecast?",
+                Plan,
+                tenant=tenant_id,
+                project=project_id,
+                sources=(fact,),
+            )
 
 
 @pytest.mark.asyncio
@@ -280,13 +454,32 @@ async def test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter(tmp_path
     import hashlib
     from datetime import UTC, datetime
     from decimal import Decimal
+    from uuid import uuid4
 
     from ppm_api.modules.ai.contracts import ModelFailure
     from ppm_api.modules.ai.provider import GEMINI_COMPLETION_MODEL
 
+    tenant_id = uuid4()
+    project_id = uuid4()
     gemini_key = "test-gemini-secret"
     or_key = "test-openrouter-secret"
+    nv_key = "test-nvidia-secret"
     policy_file = tmp_path / "policy.json"
+    egress_file = tmp_path / "egress.json"
+    egress_file.write_text(
+        json.dumps(
+            {
+                str(tenant_id): {
+                    str(project_id): {
+                        "gemini": ["chat:project"],
+                        "openrouter": ["chat:project"],
+                        "nvidia": ["chat:project"],
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
     policy_file.write_text(
         json.dumps(
             {
@@ -297,6 +490,8 @@ async def test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter(tmp_path
                         "provider": "gemini",
                         "model": "gemini-2.5-pro",
                         "enabled": True,
+                        "allowed_tenants": [str(tenant_id)],
+                        "allowed_projects": [str(project_id)],
                         "billing_class": "verified_free",
                         "quota_scope": "gemini:test",
                         "credential_ref": "PPM_AI_API_KEY",
@@ -313,10 +508,29 @@ async def test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter(tmp_path
                         "model": "meta-llama/llama-3.3-70b-instruct:free",
                         "upstream_provider": "chutes",
                         "enabled": True,
+                        "allowed_tenants": [str(tenant_id)],
+                        "allowed_projects": [str(project_id)],
                         "billing_class": "verified_free",
                         "quota_scope": "openrouter:test",
                         "credential_ref": "PPM_TEST_OR_KEY",
                         "credential_sha256": hashlib.sha256(or_key.encode()).hexdigest(),
+                        "free_tier_confirmed": True,
+                        "data_policy_confirmed": True,
+                        "requests_per_minute": 1,
+                        "requests_per_day": 10,
+                        "tokens_per_minute": 8000,
+                    },
+                    {
+                        "id": "nvidia-moving",
+                        "provider": "nvidia",
+                        "model": "moving-latest",
+                        "enabled": True,
+                        "allowed_tenants": [str(tenant_id)],
+                        "allowed_projects": [str(project_id)],
+                        "billing_class": "verified_free",
+                        "quota_scope": "nvidia:test",
+                        "credential_ref": "PPM_TEST_NV_KEY",
+                        "credential_sha256": hashlib.sha256(nv_key.encode()).hexdigest(),
                         "free_tier_confirmed": True,
                         "data_policy_confirmed": True,
                         "requests_per_minute": 1,
@@ -330,6 +544,7 @@ async def test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter(tmp_path
     )
     monkeypatch.setenv("PPM_AI_API_KEY", gemini_key)
     monkeypatch.setenv("PPM_TEST_OR_KEY", or_key)
+    monkeypatch.setenv("PPM_TEST_NV_KEY", nv_key)
     settings = cast(
         Settings,
         SimpleNamespace(
@@ -338,6 +553,8 @@ async def test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter(tmp_path
             chat_ollama_model_digest="",
             chat_ollama_base_url=None,
             chat_ollama_model=None,
+            chat_nvidia_enabled=True,
+            chat_nvidia_model="moving-latest",
             ai_ollama_base_url="http://127.0.0.1:11434",
             ai_ollama_model="qwen3:1.7b",
             ai_ollama_keep_alive=60,
@@ -358,6 +575,7 @@ async def test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter(tmp_path
             ai_gemini_free_tier_key_sha256=hashlib.sha256(gemini_key.encode()).hexdigest(),
             ai_gemini_daily_call_limit=20,
             ai_model_registry_path=policy_file,
+            ai_egress_policy_path=egress_file,
         ),
     )
 
@@ -370,25 +588,45 @@ async def test_cloud_chat_blocks_unconfirmed_gemini_and_paid_openrouter(tmp_path
         raise AssertionError("Completion must not be called when OpenRouter pricing is non-zero")
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(paid_endpoint)) as client:
-        targets, _ = await chat_provider.discover_targets(client, settings)
+        targets, _ = await chat_provider.discover_targets(
+            client, settings, tenant=tenant_id, project=project_id
+        )
         # Positive spend blocks Gemini; non-zero spend also disables _cloud_credential_ok
         assert targets == []
         settings_zero = cast(
             Settings,
             SimpleNamespace(**(settings.__dict__ | {"ai_spend_limit_usd": Decimal("0")})),
         )
-        targets, _ = await chat_provider.discover_targets(client, settings_zero)
-        # Wrong Gemini model in policy fails closed; only OpenRouter + fallback exact Gemini remain
+        targets, _ = await chat_provider.discover_targets(
+            client, settings_zero, tenant=tenant_id, project=project_id
+        )
+        # Wrong Gemini model and unpinned NVIDIA model fail closed;
+        # only OpenRouter + fallback exact Gemini remain
         assert [t.id for t in targets] == [
             "openrouter:meta-llama/llama-3.3-70b-instruct:free",
             f"gemini:{GEMINI_COMPLETION_MODEL}",
         ]
         with pytest.raises(ModelFailure) as unknown_err:
-            await chat_provider.resolve_target(client, settings_zero, "gemini:gemini-2.5-pro")
+            await chat_provider.resolve_target(
+                client, settings_zero, "gemini:gemini-2.5-pro", tenant=tenant_id, project=project_id
+            )
         assert unknown_err.value.code == "MODEL_NOT_INSTALLED"
         or_target = await chat_provider.resolve_target(
-            client, settings_zero, "openrouter:meta-llama/llama-3.3-70b-instruct:free"
+            client,
+            settings_zero,
+            "openrouter:meta-llama/llama-3.3-70b-instruct:free",
+            tenant=tenant_id,
+            project=project_id,
         )
         with pytest.raises(ModelFailure) as spend_err:
-            await chat_provider.complete_target(client, settings_zero, or_target, "Plan", "?", Plan)
+            await chat_provider.complete_target(
+                client,
+                settings_zero,
+                or_target,
+                "Plan",
+                "?",
+                Plan,
+                tenant=tenant_id,
+                project=project_id,
+            )
         assert spend_err.value.code == "SPENDING_NOT_AUTHORIZED"

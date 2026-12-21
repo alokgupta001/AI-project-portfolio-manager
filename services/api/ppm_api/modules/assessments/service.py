@@ -201,7 +201,11 @@ async def save_answers(
     a = await get(p, T.assessments, assessment_id)
     revision(request, a)
     if a["status"] not in ("draft", "returned"):
-        fail(409, "Answers are editable only in draft or returned assessments")
+        fail(
+            409,
+            f"Answers are editable only in draft or returned assessments "
+            f"(current status: {a['status']}).",
+        )
     v = await get(p, T.framework_versions, a["framework_version_id"])
     qs = questions(v["snapshot"])
     seen = set()
@@ -259,7 +263,10 @@ async def submit_assessment(
     a = await get(p, T.assessments, assessment_id)
     revision(request, a)
     if a["status"] not in ("draft", "returned"):
-        fail(409, "Only draft or returned assessments can be submitted")
+        fail(
+            409,
+            f"Only draft or returned assessments can be submitted (current status: {a['status']}).",
+        )
     data = await finalize_check(p, a)
     row = (
         (
@@ -299,8 +306,17 @@ async def review_assessment(
     revision(request, a)
     if a["status"] not in ("submitted", "in_review"):
         fail(409, "Review requires a submitted assessment")
-    if payload.action == "start" and (a["status"] != "submitted" or payload.adjustments):
-        fail(409, "Start review from submitted without adjustments")
+    if payload.action == "start" and a["status"] != "submitted":
+        fail(
+            409,
+            f"Start review from submitted without adjustments (current status: {a['status']}).",
+        )
+    if payload.action == "start" and payload.adjustments:
+        fail(
+            409,
+            "Start review from submitted without adjustments "
+            "(remove adjustments before starting review).",
+        )
     seen = set()
     for adj in payload.adjustments:
         answer = await get(p, T.answers, adj.answer_id)

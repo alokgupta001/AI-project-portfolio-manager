@@ -13,6 +13,7 @@ PROVIDERS = {
     "groq": ("PPM_AI_GROQ_API_KEY", "https://api.groq.com/openai/v1/models"),
     "openrouter": ("PPM_AI_OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/key"),
     "mistral": ("PPM_AI_MISTRAL_API_KEY", "https://api.mistral.ai/v1/models"),
+    "nvidia": ("PPM_AI_NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1/models"),
     "puter": ("PPM_AI_PUTER_API_KEY", "https://api.puter.com/whoami"),
     "deepinfra": ("PPM_AI_DEEPINFRA_API_KEY", "https://api.deepinfra.com/payment/checklist"),
 }

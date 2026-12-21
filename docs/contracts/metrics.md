@@ -50,7 +50,7 @@ Rule `risk-rule-v1` uses three operational components on 0–100: schedule, fina
 
 - Schedule component: clamp(100 × positive working-day delay / max(1, baseline duration working days), 0, 100). If no forecast exists, the component is unavailable; a separate overdue flag still appears.
 - Financial component: clamp(100 × positive forecast cost overrun / approved budget, 0, 100); budget zero or missing forecast makes component unavailable.
-- Capacity component: clamp(100 × aggregate excess hours / aggregate available hours, 0, 100) over the next four weeks for assigned resources, using full-resource allocations. If hidden allocations cannot be aggregated by policy, display insufficient scope. Zero capacity is unknown plus explicit overload flag.
+- Capacity component: clamp(100 × aggregate excess hours / aggregate available hours, 0, 100) over the next four weeks for assigned resources, using full-resource allocations. For `completed` projects with a recorded `actual_end_date`, the rule evaluates the project's historical closing window `[max(start_date, actual_end_date − 27d), actual_end_date + 1d)` instead of requiring future staffing; if `actual_end_date` or closing-window capacity evidence is missing, the component remains unavailable with a closing-evidence explanation. If hidden allocations cannot be aggregated by policy, display insufficient scope. Zero capacity is unknown plus explicit overload flag.
 - Combined risk = 0.40 × schedule + 0.35 × financial + 0.25 × capacity, rounded once at display to one decimal. Low `<30`, Medium `30–<60`, High `>=60`. These are illustrative operational thresholds needing product validation, not failure probabilities.
 - Computed health = 100 − combined risk only for this rule. Green means risk `<30`, Amber `30–<60`, Red `>=60`. The health label includes rule version and coverage. Unknown risk means unknown health.
 - Reported health remains the separately timestamped human Green/Amber/Red/Unknown. A discrepancy flag appears when computed severity exceeds reported severity, or when a missed critical milestone contradicts reported Green even if combined risk is unavailable. Show both the metric and the critical flag without silently overwriting reported status.
@@ -74,3 +74,14 @@ M11/M12 now use the versioned [assessment contract](assessment.md). Decimal scor
 ## Sprint 07 implemented dashboard metrics
 
 [Command center contract](command-center.md) now implements shared M01/M02/M04/M06/M07–M10/M13–M15 and `risk-rule-v1` current-state health. Missing inputs, period filters, currency grouping, source freshness, frozen closure points and baseline-calendar choices are explicit. Proposed predictive metrics remain unimplemented.
+
+
+## PPM-13-001 qualification boundary
+
+The [eligibility contract](ml.md#ppm-13-001--disabled-registry-contract-v1) binds units
+without changing M01–M20. Existing local delay experiments use calendar-day labels;
+they do not implement M16's working-day/calendar target. Overrun evaluation uses
+percentage-point error, never a currency amount. There is no conversion of Brier,
+PR-AUC, bootstrap summaries or rule scores into qualified probabilities/intervals.
+Production sample, calibration/coverage, target and subgroup thresholds are absent
+and BLOCKED; the existing 12/4/4 row minima remain pipeline mechanics only.

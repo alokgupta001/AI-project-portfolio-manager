@@ -15,6 +15,7 @@ import {
 import { WorkspaceHome } from "../../components/workspace-home";
 import { ReplayTutorialButton } from "../../components/tutorial";
 import { ML } from "../../components/ml";
+import { DelayDemo } from "../../components/delay-demo";
 import { Integrations } from "../../components/integrations";
 import { AI } from "../../components/ai";
 import { Agents } from "../../components/agents";
@@ -23,8 +24,8 @@ import { CommandCenter } from "../../components/command-center";
 import { Assessments } from "../../components/assessments";
 import { Capacity } from "../../components/capacity";
 import { Delivery } from "../../components/delivery";
-import { Gallery } from "../../components/gallery";
 import { Presentation } from "../../components/presentation";
+import { Gallery } from "../../components/gallery";
 import {
   ConfirmDialog,
   DataTable,
@@ -89,9 +90,11 @@ function checked<T>(result: {
 export default function IdentityClient({
   mode,
   capstone = false,
+  delayDemo = false,
   presentationProject,
 }: {
   capstone?: boolean;
+  delayDemo?: boolean;
   presentationProject?: string;
   mode:
     | "signup"
@@ -135,6 +138,7 @@ export default function IdentityClient({
   const [events, setEvents] = useState<Audit[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [auditCursor, setAuditCursor] = useState<string | null>(null);
+  const [auditError, setAuditError] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -147,23 +151,19 @@ export default function IdentityClient({
       await api().GET("/api/v1/auth/sessions"),
     ).items;
     let nextMembers: Member[] = [];
-    let nextEvents: Audit[] = [];
     let nextCursor: string | null = null;
-    let nextAuditCursor: string | null = null;
     if (user.role === "Admin") {
       const list = checked(await api().GET("/api/v1/organization/members"));
       nextMembers = list.items;
       nextCursor = list.next_cursor ?? null;
-      const history = checked(await api().GET("/api/v1/organization/audit"));
-      nextEvents = history.items;
-      nextAuditCursor = history.next_cursor ?? null;
     }
     activeOrganization = user.organization_id || "";
     setSessions(nextSessions);
     setMembers(nextMembers);
-    setEvents(nextEvents);
+    setEvents([]);
     setCursor(nextCursor);
-    setAuditCursor(nextAuditCursor);
+    setAuditCursor(null);
+    setAuditError("");
     setAccount(user);
   }
   useEffect(() => {
@@ -200,6 +200,30 @@ export default function IdentityClient({
         })
         .finally(() => setLoading(false));
   }, [mode]);
+  useEffect(() => {
+    if (mode !== "account" || account?.role !== "Admin") return;
+    const organizationId = account.organization_id;
+    let current = true;
+    void api()
+      .GET("/api/v1/organization/audit")
+      .then((response) => {
+        if (!current || activeOrganization !== organizationId) return;
+        const history = checked(response);
+        setEvents(history.items);
+        setAuditCursor(history.next_cursor ?? null);
+      })
+      .catch((problem: unknown) => {
+        if (current && activeOrganization === organizationId)
+          setAuditError(
+            problem instanceof Error
+              ? problem.message
+              : "Access audit is unavailable.",
+          );
+      });
+    return () => {
+      current = false;
+    };
+  }, [account, mode]);
   async function action(work: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -522,7 +546,13 @@ export default function IdentityClient({
           transport={transport}
         />
       )}
-      {account?.organization_id && mode === "ml" && (
+      {account?.organization_id && mode === "ml" && delayDemo && (
+        <DelayDemo
+          key={account.organization_id}
+          canInspect={account.role === "Admin"}
+        />
+      )}
+      {account?.organization_id && mode === "ml" && !delayDemo && (
         <ML
           key={account.organization_id}
           account={account}
@@ -838,6 +868,7 @@ export default function IdentityClient({
               </section>
               <section className="panel wide">
                 <h2>Access audit</h2>
+                {auditError && <p role="alert">{auditError}</p>}
                 <DataTable
                   key={account.organization_id}
                   rows={events}
@@ -906,6 +937,11 @@ export default function IdentityClient({
       <Shell
         userId={account.id}
         organizationId={account.organization_id || ""}
+        organizationName={
+          account.organizations.find(
+            (item) => item.id === account.organization_id,
+          )?.name
+        }
         key={account.organization_id}
         transport={transport}
         name={account.name}

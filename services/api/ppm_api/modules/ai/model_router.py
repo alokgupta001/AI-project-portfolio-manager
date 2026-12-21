@@ -10,7 +10,12 @@ from uuid import UUID
 from ppm_api.config import Settings
 from ppm_api.modules.ai import provider as ai_provider
 from ppm_api.modules.ai.contracts import ModelFailure, TaskClass
-from ppm_api.modules.ai.registry import ModelPolicy, ModelProfile, trusted_json
+from ppm_api.modules.ai.registry import (
+    ModelPolicy,
+    ModelProfile,
+    trusted_json,
+    valid_pinned_cloud_model,
+)
 
 
 @dataclass(frozen=True)
@@ -105,10 +110,8 @@ def eligibility(p: ModelProfile, r: RouteRequirements, s: Settings) -> str | Non
         if p.upstream_provider != "openai-completion" or p.model != "gpt-4.1-mini-2025-04-14":
             return "CONFIGURATION"
         return None
-    if p.provider in ("groq", "openrouter", "mistral"):
-        if not re.fullmatch(r"[A-Za-z0-9_.:/-]+", p.model) or any(
-            word in p.model.lower() for word in ("latest", "auto", "router")
-        ):
+    if p.provider in ("groq", "openrouter", "mistral", "nvidia"):
+        if not valid_pinned_cloud_model(p.model):
             return "CONFIGURATION"
         if p.provider == "openrouter" and (
             not p.model.endswith(":free") or not p.upstream_provider

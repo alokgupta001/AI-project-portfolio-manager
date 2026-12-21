@@ -1,21 +1,151 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { components } from "@ppm/contracts/schema";
 import { apiError } from "./api-error";
 import { Button, Field, StatePanel } from "./ui";
 import { RecordSelect } from "./record-select";
 import { SelectionPilot } from "./selection-pilot";
+import styles from "./agents.module.css";
 
 type S = components["schemas"];
 type Analysis = S["AnalysisView"];
 type Summary = S["AnalysisSummary"];
-type Item = S["FindingView"] | S["SuggestionView"];
+type Finding = S["FindingView"];
+type Suggestion = S["SuggestionView"];
+type Item = Finding | Suggestion;
+type QueueFilter = "all" | "pending" | "accepted" | "dismissed";
+type SelectionKey = {
+  runId: string;
+  itemKind: "finding" | "suggestion";
+  key: string;
+};
+
 const terminal = new Set([
   "succeeded",
   "partially_succeeded",
   "failed",
   "cancelled",
 ]);
+const SCORE_PATTERN = /^(?:100(?:\.0{1,4})?|\d{1,2}(?:\.\d{1,4})?)$/;
+
+class HttpError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException || error instanceof Error) &&
+    error.name === "AbortError"
+  );
+}
+
+function isSuggestion(value: Item): value is Suggestion {
+  return "dimension_id" in value;
+}
+
+function latestReview(reviews: S["ReviewView"][]): S["ReviewView"] | undefined {
+  if (reviews.length === 0) return undefined;
+  let latest = reviews[0];
+  for (let i = 1; i < reviews.length; i += 1) {
+    if (reviews[i].revision >= latest.revision) latest = reviews[i];
+  }
+  return latest;
+}
+
+function itemReviewStatus(item: Item): "pending" | "accepted" | "dismissed" {
+  const last = latestReview(item.reviews);
+  if (!last) return "pending";
+  return last.decision === "accepted" ? "accepted" : "dismissed";
+}
+
+function statusLabel(status: "pending" | "accepted" | "dismissed"): string {
+  if (status === "accepted") return "Accepted";
+  if (status === "dismissed") return "Dismissed";
+  return "Pending";
+}
+
+function validateReason(raw: string): string | null {
+  if (raw.length > 1000) return "Review reason must be 1 to 1000 characters.";
+  const trimmed = raw.trim();
+  if (trimmed.length < 1)
+    return "Enter a review reason (1 to 1000 characters).";
+  if (trimmed.length > 1000)
+    return "Review reason must be 1 to 1000 characters.";
+  return null;
+}
+
+function validateScore(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!SCORE_PATTERN.test(trimmed)) {
+    return "Approved score must be 0 to 100 with at most 4 decimal places.";
+  }
+  return null;
+}
+
+function resolveSpan(
+  evidence: S["EvidenceView"][],
+  span: S["Span"],
+):
+  | { ok: true; source: S["EvidenceView"]; excerpt: string }
+  | { ok: false; message: string } {
+  const matches = evidence.filter((s) => s.source === span.source);
+  if (matches.length === 0) {
+    return {
+      ok: false,
+      message: "Evidence reference unavailable or missing in this run.",
+    };
+  }
+  if (matches.length > 1) {
+    return {
+      ok: false,
+      message:
+        "Evidence reference ambiguous (multiple matching sources in this run).",
+    };
+  }
+  const source = matches[0];
+  if (
+    !Number.isInteger(span.start) ||
+    !Number.isInteger(span.end) ||
+    span.start < 0 ||
+    span.end <= span.start
+  ) {
+    return {
+      ok: false,
+      message: "Evidence span bounds are invalid for this source.",
+    };
+  }
+  const chars = Array.from(source.text);
+  if (span.end > chars.length) {
+    return {
+      ok: false,
+      message: "Evidence span bounds are invalid for this source.",
+    };
+  }
+  return {
+    ok: true,
+    source,
+    excerpt: chars.slice(span.start, span.end).join(""),
+  };
+}
+
+function findItemBySelection(
+  analysis: Analysis | null,
+  sel: SelectionKey | null,
+): Item | null {
+  if (!analysis || !sel || analysis.run.id !== sel.runId) return null;
+  const list: Item[] =
+    sel.itemKind === "suggestion" ? analysis.suggestions : analysis.findings;
+  return list.find((entry) => entry.key === sel.key) ?? null;
+}
+
+function displayScore(value: string | number | null, fallback: string): string {
+  return value === null ? fallback : String(value);
+}
 
 export function Agents({
   account,
@@ -37,13 +167,25 @@ export function Agents({
   const [assessments, setAssessments] = useState<S["AssessmentRecord"][]>([]);
   const [documents, setDocuments] = useState<S["DocumentView"][]>([]);
   const [versions, setVersions] = useState<string[]>([]);
-  const [item, setItem] = useState<Item | null>(null);
+  const [selection, setSelection] = useState<SelectionKey | null>(null);
+  const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
+  const [filterNotice, setFilterNotice] = useState("");
   const [reason, setReason] = useState("");
   const [approved, setApproved] = useState("");
+  const [reviewError, setReviewError] = useState("");
+  const [reviewNotice, setReviewNotice] = useState("");
+  const [revoked, setRevoked] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [offset, setOffset] = useState(0);
+  const mountedRef = useRef(true);
+  const detailSeqRef = useRef(0);
+  const detailAbortRef = useRef<AbortController | null>(null);
+  const submittingRef = useRef(false);
+  const busyRef = useRef(false);
+  const scopeKey = `${account.organization_id ?? ""}:${account.id}`;
   const admin = account.role === "Admin";
   const hybrid = definitions.some(
     (d) => d.execution_policy === "hybrid_on_demand",
@@ -52,18 +194,52 @@ export function Agents({
   const guidedProjects = definitions[0]?.guided_project_ids ?? [];
   const guidedAccess = guidedEnabled && guidedProjects.length > 0;
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      detailSeqRef.current += 1;
+      detailAbortRef.current?.abort();
+      detailAbortRef.current = null;
+    };
+  }, []);
+  useEffect(() => {
     if (guidedEnabled) setMode("guided");
   }, [guidedEnabled]);
+  const cancelPendingDetail = useCallback(() => {
+    detailSeqRef.current += 1;
+    detailAbortRef.current?.abort();
+    detailAbortRef.current = null;
+  }, []);
+  const clearDetail = useCallback(() => {
+    cancelPendingDetail();
+    setSelected(null);
+    setSelection(null);
+    setQueueFilter("all");
+    setFilterNotice("");
+    setReason("");
+    setApproved("");
+    setReviewError("");
+    setReviewNotice("");
+    setRevoked(false);
+    setDetailLoading(false);
+  }, [cancelPendingDetail]);
+  useEffect(() => {
+    clearDetail();
+    setRuns([]);
+    setError("");
+  }, [scopeKey, clearDetail]);
   const api = useCallback(
     async <T,>(
       path: string,
       method = "GET",
       body?: unknown,
       revision?: number,
+      signal?: AbortSignal,
     ): Promise<T> => {
       const response = await transport(
         new Request(window.location.origin + "/api/v1" + path, {
           method,
+          signal,
           headers: {
             "content-type": "application/json",
             "idempotency-key": crypto.randomUUID(),
@@ -72,10 +248,13 @@ export function Agents({
           body: body === undefined ? undefined : JSON.stringify(body),
         }),
       );
-      if (!response.ok)
-        throw new Error(
-          apiError(await response.json().catch(() => null), response.status),
+      if (!response.ok) {
+        const message = apiError(
+          await response.json().catch(() => null),
+          response.status,
         );
+        throw new HttpError(message, response.status);
+      }
       return response.json();
     },
     [transport],
@@ -92,7 +271,7 @@ export function Agents({
     let live = true;
     void refresh()
       .catch((e) => {
-        if (live) setError(e.message);
+        if (live && !isAbortError(e)) setError(e.message);
       })
       .finally(() => {
         if (live) setLoading(false);
@@ -109,7 +288,7 @@ export function Agents({
           if (live) setAssessments(x.filter((a) => a.can_read_evidence));
         })
         .catch((e) => {
-          if (live) setError(e.message);
+          if (live && !isAbortError(e)) setError(e.message);
         });
     return () => {
       live = false;
@@ -137,96 +316,399 @@ export function Agents({
             ]);
         })
         .catch((e) => {
-          if (live) setError(e.message);
+          if (live && !isAbortError(e)) setError(e.message);
         });
     return () => {
       live = false;
     };
   }, [api, project]);
+  const openRun = useCallback(
+    async (runId: string) => {
+      clearDetail();
+      setError("");
+      const seq = ++detailSeqRef.current;
+      const controller = new AbortController();
+      detailAbortRef.current = controller;
+      setDetailLoading(true);
+      try {
+        const result = await api<Analysis>(
+          `/agents/runs/${runId}`,
+          "GET",
+          undefined,
+          undefined,
+          controller.signal,
+        );
+        if (!mountedRef.current || detailSeqRef.current !== seq) return;
+        setSelected(result);
+        setRuns((old) =>
+          old.map((r) =>
+            r.run.id === result.run.id
+              ? {
+                  ...r,
+                  run: { ...r.run, status: result.run.status },
+                  semantic_status: result.semantic_status,
+                }
+              : r,
+          ),
+        );
+      } catch (e) {
+        if (
+          !mountedRef.current ||
+          detailSeqRef.current !== seq ||
+          isAbortError(e)
+        ) {
+          return;
+        }
+        if (e instanceof HttpError && [401, 403, 404].includes(e.status)) {
+          setRevoked(true);
+        }
+        setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        if (mountedRef.current && detailSeqRef.current === seq) {
+          detailAbortRef.current = null;
+          setDetailLoading(false);
+        }
+      }
+    },
+    [api, clearDetail],
+  );
   const activeId = selected?.run.id;
+  const activeStatus = selected?.run.status;
   useEffect(() => {
-    if (!activeId) return;
+    if (!activeId || !activeStatus || !terminal.has(activeStatus) || revoked) {
+      return;
+    }
     let live = true;
-    // Revalidate completed evidence too; a saved result does not retain revoked source access.
-    const timer = setInterval(() => {
+    let focusGeneration = 0;
+    let inFlight = false;
+    let pendingRevalidate = false;
+    const revalidate = () => {
+      if (busyRef.current || submittingRef.current) {
+        pendingRevalidate = true;
+        return;
+      }
+      if (inFlight) {
+        return;
+      }
+      inFlight = true;
+      pendingRevalidate = false;
+      const seq = detailSeqRef.current;
+      const focus = ++focusGeneration;
+      const canApply = () =>
+        live &&
+        mountedRef.current &&
+        !busyRef.current &&
+        !submittingRef.current &&
+        detailSeqRef.current === seq &&
+        focusGeneration === focus;
       void api<Analysis>(`/agents/runs/${activeId}`)
         .then((x) => {
-          if (live) {
-            setSelected(x);
-            setRuns((old) =>
-              old.map((r) =>
-                r.run.id === x.run.id
-                  ? {
-                      ...r,
-                      run: { ...r.run, status: x.run.status },
-                      semantic_status: x.semantic_status,
-                    }
-                  : r,
-              ),
-            );
-            setItem((old) =>
-              old
-                ? ([...x.findings, ...x.suggestions].find(
-                    (v) => v.key === old.key,
-                  ) ?? null)
-                : null,
-            );
-          }
+          if (!canApply()) return;
+          setSelected(x);
+          setRuns((old) =>
+            old.map((r) =>
+              r.run.id === x.run.id
+                ? {
+                    ...r,
+                    run: { ...r.run, status: x.run.status },
+                    semantic_status: x.semantic_status,
+                  }
+                : r,
+            ),
+          );
         })
         .catch((e) => {
-          if (live) {
-            setSelected(null);
-            setItem(null);
+          if (!canApply()) return;
+          clearDetail();
+          if (e instanceof HttpError && [401, 403, 404].includes(e.status)) {
+            setRevoked(true);
             setError(e.message);
+            return;
           }
+          setError(e instanceof Error ? e.message : String(e));
+        })
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") revalidate();
+    };
+    // Periodically revalidate open terminal runs so revoked excerpts clear even while focused.
+    const timer = window.setInterval(() => {
+      if (
+        document.visibilityState === "visible" &&
+        !inFlight &&
+        (pendingRevalidate || (!busyRef.current && !submittingRef.current))
+      ) {
+        revalidate();
+      }
+    }, 5000);
+    window.addEventListener("focus", revalidate);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", revalidate);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [api, activeId, activeStatus, revoked, clearDetail]);
+  useEffect(() => {
+    if (
+      !activeId ||
+      !activeStatus ||
+      terminal.has(activeStatus) ||
+      revoked ||
+      busy
+    ) {
+      return;
+    }
+    let live = true;
+    const seq = detailSeqRef.current;
+    const controller = new AbortController();
+    const timer = setInterval(() => {
+      void api<Analysis>(
+        `/agents/runs/${activeId}`,
+        "GET",
+        undefined,
+        undefined,
+        controller.signal,
+      )
+        .then((x) => {
+          if (!live || busyRef.current || detailSeqRef.current !== seq) return;
+          setSelected(x);
+          setRuns((old) =>
+            old.map((r) =>
+              r.run.id === x.run.id
+                ? {
+                    ...r,
+                    run: { ...r.run, status: x.run.status },
+                    semantic_status: x.semantic_status,
+                  }
+                : r,
+            ),
+          );
+        })
+        .catch((e) => {
+          if (
+            !live ||
+            busyRef.current ||
+            detailSeqRef.current !== seq ||
+            isAbortError(e)
+          )
+            return;
+          clearDetail();
+          if (e instanceof HttpError && [401, 403, 404].includes(e.status)) {
+            setRevoked(true);
+          }
+          setError(e instanceof Error ? e.message : String(e));
         });
     }, 1500);
     return () => {
       live = false;
       clearInterval(timer);
+      controller.abort();
     };
-  }, [api, activeId]);
+  }, [api, activeId, activeStatus, revoked, busy, clearDetail]);
   async function act(fn: () => Promise<void>) {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError("");
     try {
       await fn();
       await refresh();
     } catch (e) {
-      setError((e as Error).message);
+      if (!isAbortError(e)) setError((e as Error).message);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
+  const allItems = useMemo<
+    Array<{
+      entry: Item;
+      itemKind: "finding" | "suggestion";
+      status: "pending" | "accepted" | "dismissed";
+    }>
+  >(() => {
+    if (!selected) return [];
+    const findings = selected.findings.map((entry) => ({
+      entry: entry as Item,
+      itemKind: "finding" as const,
+      status: itemReviewStatus(entry),
+    }));
+    const suggestions = selected.suggestions.map((entry) => ({
+      entry: entry as Item,
+      itemKind: "suggestion" as const,
+      status: itemReviewStatus(entry),
+    }));
+    return [...findings, ...suggestions];
+  }, [selected]);
+  const filterCounts = useMemo(() => {
+    const counts = {
+      all: allItems.length,
+      pending: 0,
+      accepted: 0,
+      dismissed: 0,
+    };
+    for (const row of allItems) counts[row.status] += 1;
+    return counts;
+  }, [allItems]);
+  const filteredItems = useMemo(
+    () =>
+      queueFilter === "all"
+        ? allItems
+        : allItems.filter((row) => row.status === queueFilter),
+    [allItems, queueFilter],
+  );
+  const item = useMemo(
+    () => findItemBySelection(selected, selection),
+    [selected, selection],
+  );
   function choose(value: Item) {
-    setItem(value);
+    if (!selected) return;
+    setSelection({
+      runId: selected.run.id,
+      itemKind: isSuggestion(value) ? "suggestion" : "finding",
+      key: value.key,
+    });
     setReason("");
     setApproved("");
+    setReviewError("");
+    setReviewNotice("");
   }
+  function applyFilter(next: QueueFilter) {
+    setQueueFilter(next);
+    if (!selected) return;
+    const matching =
+      next === "all" ? allItems : allItems.filter((row) => row.status === next);
+    const stillVisible =
+      selection &&
+      matching.some(
+        (row) =>
+          row.itemKind === selection.itemKind &&
+          row.entry.key === selection.key,
+      );
+    if (stillVisible) {
+      setFilterNotice("");
+      return;
+    }
+    if (matching.length > 0) {
+      const first = matching[0];
+      setSelection({
+        runId: selected.run.id,
+        itemKind: first.itemKind,
+        key: first.entry.key,
+      });
+      setReason("");
+      setApproved("");
+      setReviewError("");
+      setReviewNotice("");
+      const label = isSuggestion(first.entry)
+        ? first.entry.dimension_name
+        : first.entry.title;
+      setFilterNotice(`Selected first visible item: ${label}.`);
+    } else {
+      setSelection(null);
+      setReason("");
+      setApproved("");
+      setReviewError("");
+      setReviewNotice("");
+      setFilterNotice(`No items in the ${next} filter.`);
+    }
+  }
+  const reasonProblem = validateReason(reason);
+  const scoreProblem =
+    item && isSuggestion(item) ? validateScore(approved) : null;
   async function review(decision: "accepted" | "rejected") {
-    if (!selected || !item) return;
-    await act(async () => {
+    if (!selected || !item || submittingRef.current) return;
+    const rErr = validateReason(reason);
+    if (rErr) {
+      setReviewError(rErr);
+      return;
+    }
+    if (decision === "accepted") {
+      if (
+        !item.available ||
+        (isSuggestion(item) && item.suggested_score === null)
+      ) {
+        setReviewError("This item cannot be accepted in its current state.");
+        return;
+      }
+      if (isSuggestion(item)) {
+        const sErr = validateScore(approved);
+        if (sErr) {
+          setReviewError(sErr);
+          return;
+        }
+      }
+    }
+    const runId = selected.run.id;
+    const itemKey = item.key;
+    const itemKind = isSuggestion(item) ? "suggestion" : "finding";
+    const revision = item.review_revision;
+    const seq = ++detailSeqRef.current;
+    submittingRef.current = true;
+    setBusy(true);
+    setReviewError("");
+    setReviewNotice("");
+    setError("");
+    try {
+      const trimmedScore = approved.trim();
       const result = await api<Analysis>(
-        `/agents/runs/${selected.run.id}/reviews/${encodeURIComponent(item.key)}`,
+        `/agents/runs/${runId}/reviews/${encodeURIComponent(itemKey)}`,
         "POST",
         {
           decision,
           reason,
           approved_score:
-            decision === "accepted" && "dimension_id" in item && approved !== ""
-              ? approved
+            decision === "accepted" &&
+            itemKind === "suggestion" &&
+            trimmedScore !== ""
+              ? trimmedScore
               : null,
         },
-        item.review_revision,
+        revision,
       );
+      if (!mountedRef.current || detailSeqRef.current !== seq) return;
       setSelected(result);
-      setItem(
-        [...result.findings, ...result.suggestions].find(
-          (x) => x.key === item.key,
-        ) ?? null,
-      );
+      setSelection({ runId: result.run.id, itemKind, key: itemKey });
       setReason("");
-    });
+      setApproved("");
+      setReviewNotice(
+        decision === "accepted"
+          ? "Review recorded as accepted. Project records remain unchanged."
+          : "Review recorded as rejected (dismissed). Project records remain unchanged.",
+      );
+      await refresh();
+    } catch (e) {
+      if (!mountedRef.current || detailSeqRef.current !== seq) return;
+      if (e instanceof HttpError && (e.status === 412 || e.status === 428)) {
+        try {
+          const fresh = await api<Analysis>(`/agents/runs/${runId}`);
+          if (mountedRef.current && detailSeqRef.current === seq) {
+            setSelected(fresh);
+            setReviewError(
+              "Review changed on the server. Authoritative revision reloaded; review the updated history before submitting again.",
+            );
+          }
+        } catch {
+          if (mountedRef.current && detailSeqRef.current === seq) {
+            setReviewError(
+              "Review changed on the server, but the current revision could not be loaded. Your draft is preserved.",
+            );
+          }
+        }
+      } else {
+        setReviewError(
+          e instanceof Error ? e.message : "Could not save review decision.",
+        );
+      }
+    } finally {
+      submittingRef.current = false;
+      if (mountedRef.current) setBusy(false);
+    }
   }
   return (
     <div className="agent-workspace">
@@ -278,6 +760,10 @@ export function Agents({
           className="panel"
           onSubmit={(e) => {
             e.preventDefault();
+            detailSeqRef.current += 1;
+            detailAbortRef.current?.abort();
+            detailAbortRef.current = null;
+            setDetailLoading(false);
             void act(async () => {
               const result = await api<Analysis>("/agents/runs", "POST", {
                 project_id: project,
@@ -299,7 +785,13 @@ export function Agents({
                   : {}),
               });
               setSelected(result);
-              setItem(null);
+              setSelection(null);
+              setQueueFilter("all");
+              setFilterNotice("");
+              setReason("");
+              setApproved("");
+              setReviewError("");
+              setReviewNotice("");
             });
           }}
         >
@@ -588,14 +1080,7 @@ export function Agents({
                   <td>
                     <Button
                       disabled={busy}
-                      onClick={() =>
-                        void act(async () => {
-                          setSelected(
-                            await api<Analysis>(`/agents/runs/${r.run.id}`),
-                          );
-                          setItem(null);
-                        })
-                      }
+                      onClick={() => void openRun(r.run.id)}
                     >
                       Open run {r.run.id.slice(0, 8)}
                     </Button>
@@ -607,17 +1092,351 @@ export function Agents({
         </div>
         <Button
           disabled={offset === 0 || busy}
-          onClick={() => setOffset((x) => Math.max(0, x - 25))}
+          onClick={() => {
+            clearDetail();
+            setOffset((x) => Math.max(0, x - 25));
+          }}
         >
           Previous runs
         </Button>
         <Button
           disabled={runs.length < 25 || offset >= 10000 || busy}
-          onClick={() => setOffset((x) => x + 25)}
+          onClick={() => {
+            clearDetail();
+            setOffset((x) => x + 25);
+          }}
         >
           Next runs
         </Button>
       </section>
+      {selected && (
+        <section className="panel" aria-label="Agents & reviews workspace">
+          <div className={styles.queueHeader}>
+            <div className={styles.queueHeadingWrap}>
+              <h2 className={styles.queueHeading}>Agents &amp; reviews</h2>
+              <p className={styles.runMeta} role="status">
+                {detailLoading ? "Loading run details… · " : ""}Run{" "}
+                {selected.run.id.slice(0, 8)} · Execution: {selected.run.status}{" "}
+                · Semantic result: {selected.semantic_status}
+              </p>
+            </div>
+            <div
+              className={styles.filterGroup}
+              role="group"
+              aria-label="Filter review queue"
+            >
+              {(
+                [
+                  ["all", "All"],
+                  ["pending", "Pending"],
+                  ["accepted", "Accepted"],
+                  ["dismissed", "Dismissed"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={styles.filterBtn}
+                  aria-pressed={queueFilter === value}
+                  onClick={() => applyFilter(value)}
+                >
+                  {label} ({filterCounts[value]})
+                </button>
+              ))}
+            </div>
+          </div>
+          {filterNotice && (
+            <p role="status" className={styles.runMeta}>
+              {filterNotice}
+            </p>
+          )}
+          <div className={styles.splitPane}>
+            <div className={styles.queuePane} aria-label="Review queue">
+              <h3>Review queue</h3>
+              {filteredItems.length === 0 ? (
+                <p className={styles.emptyNotice}>
+                  No items match the {queueFilter} filter for this run.
+                </p>
+              ) : (
+                <ul className={styles.queueList}>
+                  {filteredItems.map(({ entry, itemKind, status }) => {
+                    const isSelected = Boolean(
+                      selection &&
+                      selection.runId === selected.run.id &&
+                      selection.itemKind === itemKind &&
+                      selection.key === entry.key,
+                    );
+                    const heading = isSuggestion(entry)
+                      ? entry.dimension_name
+                      : entry.title;
+                    const kindText = isSuggestion(entry)
+                      ? "maturity suggestion"
+                      : `${entry.kind} · ${entry.severity}`;
+                    return (
+                      <li key={`${itemKind}:${entry.key}`}>
+                        <button
+                          type="button"
+                          className={styles.queueCard}
+                          aria-current={isSelected ? "true" : undefined}
+                          onClick={() => choose(entry)}
+                        >
+                          <span className={styles.queueCardMain}>
+                            <span className={styles.queueCardTitle}>
+                              {heading}
+                            </span>
+                            <span className={styles.queueCardMeta}>
+                              {kindText}
+                            </span>
+                          </span>
+                          <span className={styles.queueBadges}>
+                            <span
+                              className={
+                                status === "accepted"
+                                  ? `${styles.statusPill} ${styles.statusAccepted}`
+                                  : status === "dismissed"
+                                    ? `${styles.statusPill} ${styles.statusDismissed}`
+                                    : styles.statusPill
+                              }
+                            >
+                              {statusLabel(status)}
+                            </span>
+                            {!entry.available && (
+                              <span
+                                className={`${styles.statusPill} ${styles.statusUnavailable}`}
+                              >
+                                Evidence unavailable
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            <section
+              className={styles.detailPane}
+              aria-label="Evidence and review"
+            >
+              <h3>Evidence and human review</h3>
+              {!item ? (
+                <p className={styles.emptyNotice}>
+                  Select a finding or dimension suggestion from the review queue
+                  or tables below to inspect supporting evidence and record a
+                  human decision.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    <strong>
+                      {isSuggestion(item) ? item.dimension_name : item.title}
+                    </strong>{" "}
+                    · {statusLabel(itemReviewStatus(item))}
+                    {!item.available && " · Evidence unavailable"}
+                  </p>
+                  <p>{item.improvement}</p>
+                  {isSuggestion(item) ? (
+                    <>
+                      <div className={styles.metricsGrid}>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>
+                            Original deterministic
+                          </span>
+                          <span className={styles.metricValue}>
+                            {displayScore(item.original_score, "Unknown")}
+                          </span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>
+                            AI suggestion
+                          </span>
+                          <span className={styles.metricValue}>
+                            {displayScore(item.suggested_score, "Unavailable")}
+                          </span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>
+                            Reviewer approved
+                          </span>
+                          <span className={styles.metricValue}>
+                            {displayScore(
+                              item.approved_score,
+                              "No approved score",
+                            )}
+                          </span>
+                        </div>
+                        <div className={styles.metricTile}>
+                          <span className={styles.metricLabel}>
+                            Support confidence (0–1, separate from score)
+                          </span>
+                          <span className={styles.metricValue}>
+                            {displayScore(item.confidence, "Unknown")}
+                          </span>
+                        </div>
+                      </div>
+                      {item.gaps.length > 0 && (
+                        <ul>
+                          {item.gaps.map((g) => (
+                            <li key={g}>{g}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  ) : (
+                    <div className={styles.metricsGrid}>
+                      <div className={styles.metricTile}>
+                        <span className={styles.metricLabel}>
+                          Kind / signal / severity
+                        </span>
+                        <span className={styles.metricValue}>
+                          {item.kind} · {item.signal} · {item.severity}
+                        </span>
+                      </div>
+                      <div className={styles.metricTile}>
+                        <span className={styles.metricLabel}>
+                          Support confidence (0–1, separate from score)
+                        </span>
+                        <span className={styles.metricValue}>
+                          {displayScore(item.confidence, "Unknown")}
+                        </span>
+                      </div>
+                      <div className={styles.metricTile}>
+                        <span className={styles.metricLabel}>Basis</span>
+                        <span className={styles.metricValue}>
+                          {item.epistemic} · {item.semantic_status}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {!item.available && (
+                    <StatePanel kind="empty" title="Evidence unavailable">
+                      Sources changed, were revoked, or are missing. Acceptance
+                      is disabled.
+                    </StatePanel>
+                  )}
+                  {item.spans.map((span, i) => {
+                    const resolved = resolveSpan(selected.evidence, span);
+                    if (!resolved.ok) {
+                      return (
+                        <p key={i} className={styles.spanUnavailable}>
+                          {resolved.message}
+                        </p>
+                      );
+                    }
+                    return (
+                      <details key={i} className={styles.spanCard} open>
+                        <summary>
+                          {resolved.source.location} · characters {span.start}–
+                          {span.end}
+                        </summary>
+                        <p className={styles.runMeta}>
+                          Version {resolved.source.version} · SHA-256{" "}
+                          {resolved.source.sha256}
+                        </p>
+                        <blockquote>{resolved.excerpt}</blockquote>
+                      </details>
+                    );
+                  })}
+                  <h4>Immutable review history</h4>
+                  {item.reviews.length === 0 && <p>No human decision yet.</p>}
+                  <ol className={styles.decisionList}>
+                    {[...item.reviews]
+                      .sort((a, b) => a.revision - b.revision)
+                      .map((r) => (
+                        <li key={r.id} className={styles.decisionItem}>
+                          <span>
+                            {r.decision} · revision {r.revision} ·{" "}
+                            {new Date(r.created_at).toLocaleString()} ·{" "}
+                            {r.actor_id}
+                          </span>
+                          <p>{r.reason}</p>
+                          {r.approved_score !== null && (
+                            <p>Approved maturity score: {r.approved_score}</p>
+                          )}
+                        </li>
+                      ))}
+                  </ol>
+                  {reviewError && (
+                    <p role="alert" className={styles.validationText}>
+                      {reviewError}
+                    </p>
+                  )}
+                  {reviewNotice && (
+                    <p role="status" className={styles.runMeta}>
+                      {reviewNotice}
+                    </p>
+                  )}
+                  {selected.can_review ? (
+                    <>
+                      <Field label="Review reason">
+                        <textarea
+                          value={reason}
+                          onChange={(e) => {
+                            setReason(e.target.value);
+                            setReviewError("");
+                          }}
+                        />
+                      </Field>
+                      {reason.length > 0 && reasonProblem && (
+                        <p role="alert" className={styles.validationText}>
+                          {reasonProblem}
+                        </p>
+                      )}
+                      {isSuggestion(item) && (
+                        <>
+                          <Field label="Approved maturity score override (optional, 0–100)">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={approved}
+                              onChange={(e) => {
+                                setApproved(e.target.value);
+                                setReviewError("");
+                              }}
+                            />
+                          </Field>
+                          {scoreProblem && (
+                            <p role="alert" className={styles.validationText}>
+                              {scoreProblem}
+                            </p>
+                          )}
+                        </>
+                      )}
+                      <div className={styles.formActions}>
+                        <Button
+                          disabled={
+                            busy ||
+                            Boolean(reasonProblem) ||
+                            Boolean(scoreProblem) ||
+                            !item.available ||
+                            (isSuggestion(item) &&
+                              item.suggested_score === null)
+                          }
+                          onClick={() => void review("accepted")}
+                        >
+                          Accept as reviewed
+                        </Button>
+                        <Button
+                          disabled={busy || Boolean(reasonProblem)}
+                          onClick={() => void review("rejected")}
+                        >
+                          Reject suggestion
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <p>
+                      An independent authorized reviewer must record this
+                      decision.
+                    </p>
+                  )}
+                </>
+              )}
+            </section>
+          </div>
+        </section>
+      )}
       {selected && (
         <section className="panel">
           <h2>Run details</h2>
@@ -897,99 +1716,6 @@ export function Agents({
               </tbody>
             </table>
           </div>
-        </section>
-      )}
-      {selected && item && (
-        <section className="panel" aria-label="Evidence and review">
-          <h2>Evidence and human review</h2>
-          <p>{item.improvement}</p>
-          {"gaps" in item && (
-            <ul>
-              {item.gaps.map((g) => (
-                <li key={g}>{g}</li>
-              ))}
-            </ul>
-          )}
-          {!item.available && (
-            <StatePanel kind="empty" title="Evidence unavailable">
-              Sources changed, were revoked, or are missing. Acceptance is
-              disabled.
-            </StatePanel>
-          )}
-          {item.spans.map((span, i) => {
-            const source = selected.evidence.find(
-              (s) => s.source === span.source,
-            );
-            return source ? (
-              <details key={i} open>
-                <summary>
-                  {source.location} · characters {span.start}–{span.end}
-                </summary>
-                <p>
-                  Version {source.version} · SHA-256 {source.sha256}
-                </p>
-                <blockquote>
-                  {Array.from(source.text).slice(span.start, span.end).join("")}
-                </blockquote>
-              </details>
-            ) : null;
-          })}
-          <h3>Immutable review history</h3>
-          {item.reviews.length === 0 && <p>No human decision yet.</p>}
-          <ol>
-            {item.reviews.map((r) => (
-              <li key={r.id}>
-                {r.decision} · revision {r.revision} ·{" "}
-                {new Date(r.created_at).toLocaleString()} · {r.actor_id}
-                <p>{r.reason}</p>
-                {r.approved_score !== null && (
-                  <p>Approved maturity score: {r.approved_score}</p>
-                )}
-              </li>
-            ))}
-          </ol>
-          {selected.can_review ? (
-            <>
-              <Field label="Review reason">
-                <textarea
-                  value={reason}
-                  maxLength={1000}
-                  onChange={(e) => setReason(e.target.value)}
-                />
-              </Field>
-              {"dimension_id" in item && (
-                <Field label="Approved maturity score override (optional, 0–100)">
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.0001"
-                    value={approved}
-                    onChange={(e) => setApproved(e.target.value)}
-                  />
-                </Field>
-              )}
-              <Button
-                disabled={
-                  busy ||
-                  !reason.trim() ||
-                  !item.available ||
-                  ("suggested_score" in item && item.suggested_score === null)
-                }
-                onClick={() => void review("accepted")}
-              >
-                Accept as reviewed
-              </Button>
-              <Button
-                disabled={busy || !reason.trim()}
-                onClick={() => void review("rejected")}
-              >
-                Reject suggestion
-              </Button>
-            </>
-          ) : (
-            <p>An independent authorized reviewer must record this decision.</p>
-          )}
         </section>
       )}
       <section className="panel">

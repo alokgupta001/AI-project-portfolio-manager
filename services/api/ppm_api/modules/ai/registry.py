@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
@@ -23,9 +24,19 @@ def digest(value: object) -> str:
     return hashlib.sha256(canonical(value).encode()).hexdigest()
 
 
+def valid_pinned_cloud_model(model: str) -> bool:
+    """Require an explicit pinned cloud model ID and reject moving aliases."""
+    return bool(
+        re.fullmatch(r"[A-Za-z0-9_.:/-]{1,160}", model)
+        and not any(word in model.lower() for word in ("latest", "auto", "router"))
+    )
+
+
 class ModelProfile(Strict):
     id: str = Field(pattern=r"^[a-z0-9_-]{1,64}$")
-    provider: Literal["ollama", "gemini", "groq", "puter", "openrouter", "mistral", "openai"]
+    provider: Literal[
+        "ollama", "gemini", "groq", "puter", "openrouter", "mistral", "nvidia", "openai"
+    ]
     model: str = Field(min_length=1, max_length=160)
     enabled: bool = False
     billing_class: Literal["local", "verified_free", "paid", "unknown"] = "unknown"

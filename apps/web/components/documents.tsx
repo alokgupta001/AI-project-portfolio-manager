@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "@ppm/contracts/schema";
 import { apiError } from "./api-error";
 import {
+  Badge,
   Button,
   Field,
   StatePanel,
@@ -14,6 +15,13 @@ import { RecordSelect } from "./record-select";
 type S = components["schemas"];
 type Doc = S["DocumentView"];
 type Version = S["VersionView"];
+type LinkedCitation = {
+  source: Doc;
+  version: Version;
+  chunk: S["ChunkView"];
+  latestNumber: number;
+};
+
 const categories = [
   "SRS",
   "BRD",
@@ -25,30 +33,132 @@ const categories = [
   "policy",
 ] as const;
 
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value: string | null | undefined): value is string {
+  return Boolean(value && uuidPattern.test(value));
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException || error instanceof Error) &&
+    error.name === "AbortError"
+  );
+}
+
+function maxVersionNumber(versions: Version[]): number {
+  return versions.reduce((max, v) => Math.max(max, v.number), 0);
+}
+
+function describeVersionState(
+  version: Version,
+  versions: Version[],
+  deleted: boolean,
+  previewLoaded: boolean,
+  previewEmpty: boolean,
+  isFirstPage: boolean,
+): { label: string; tone: "neutral" | "success" | "warning" } {
+  if (version.status === "purged") {
+    return { label: "Purged", tone: "neutral" };
+  }
+  if (deleted) {
+    return { label: "Deleted (retained)", tone: "neutral" };
+  }
+  if (version.status === "queued" || version.status === "processing") {
+    return { label: "Processing", tone: "warning" };
+  }
+  if (version.status === "failed") {
+    return { label: "Failed", tone: "warning" };
+  }
+  if (version.status === "quarantined") {
+    return { label: "Restricted", tone: "warning" };
+  }
+  if (version.status !== "ready") {
+    return { label: version.status, tone: "neutral" };
+  }
+  if (previewLoaded && previewEmpty && isFirstPage) {
+    return { label: "Empty", tone: "neutral" };
+  }
+  return version.number === maxVersionNumber(versions)
+    ? { label: "Current version", tone: "success" }
+    : { label: "Older version", tone: "warning" };
+}
+
+function statusTone(
+  status: string | undefined,
+): "neutral" | "success" | "warning" {
+  if (status === "ready") return "success";
+  if (
+    status === "queued" ||
+    status === "processing" ||
+    status === "quarantined" ||
+    status === "failed"
+  ) {
+    return "warning";
+  }
+  return "neutral";
+}
+
+function readCitationQuery(scopedProject?: string) {
+  if (scopedProject) {
+    return {
+      visible: false,
+      valid: false,
+      projectId: "",
+      chunkId: "",
+      documentId: "",
+    };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const hasCitation = params.has("citation") || params.has("document");
+  if (!hasCitation) {
+    return {
+      visible: false,
+      valid: false,
+      projectId: "",
+      chunkId: "",
+      documentId: "",
+    };
+  }
+  const projectId = params.get("project") || "";
+  const chunkId = params.get("citation") || "";
+  const documentId = params.get("document") || "";
+  const valid = isUuid(projectId) && isUuid(chunkId) && isUuid(documentId);
+  return { visible: true, valid, projectId, chunkId, documentId };
+}
+
 export function Documents({
   account,
   transport,
   scopedProject,
+  reviewOnly = false,
+  onStateChange,
 }: {
   account: S["AccountView"];
   transport: typeof fetch;
   scopedProject?: string;
+  reviewOnly?: boolean;
+  onStateChange?: (state: { dirty: boolean; pending: boolean }) => void;
 }) {
   const [items, setItems] = useState<Doc[]>([]);
   const [selected, setSelected] = useState<Doc | null>(null);
   const [active, setActive] = useState<Version | null>(null);
   const [preview, setPreview] = useState<S["ChunkView"][]>([]);
+  const [previewLoaded, setPreviewLoaded] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState("");
   const [hits, setHits] = useState<S["SearchHit"][]>([]);
   const [job, setJob] = useState<S["JobStatus"] | null>(null);
   const [references, setReferences] = useState<S["EvidenceReference"][]>([]);
   const [attachment, setAttachment] = useState("");
   const [focusChunk, setFocusChunk] = useState("");
-  const [linked, setLinked] = useState<{
-    title: string;
-    chunk: S["ChunkView"];
-  }>();
+  const [citationQuery] = useState(() => readCitationQuery(scopedProject));
   const [citationAttempt, setCitationAttempt] = useState(0);
-  const citationRequest = useRef(0);
+  const [linked, setLinked] = useState<LinkedCitation>();
+  const [linkedLoading, setLinkedLoading] = useState(false);
+  const [linkedError, setLinkedError] = useState("");
+  const [linkedRetryable, setLinkedRetryable] = useState(false);
   const [orphans, setOrphans] = useState<string[] | null>(null);
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
@@ -58,15 +168,16 @@ export function Documents({
   const [page, setPage] = useState(0);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<(typeof categories)[number]>("SRS");
-  const [projectFilter] = useState(
-    () =>
-      scopedProject ||
-      new URLSearchParams(window.location.search).get("project") ||
-      "",
-  );
+  const [projectFilter] = useState(() => {
+    if (scopedProject) return scopedProject;
+    const raw =
+      new URLSearchParams(window.location.search).get("project") || "";
+    return isUuid(raw) ? raw : "";
+  });
   const [project, setProject] = useState(projectFilter);
   const [newVersion, setNewVersion] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [governanceDirty, setGovernanceDirty] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -74,18 +185,43 @@ export function Documents({
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const generation = useRef(0);
   const selection = useRef(0);
+  const inspectGen = useRef(0);
+  const citationGen = useRef(0);
+  const citationFocusedRef = useRef(false);
+  const userInteractedRef = useRef(false);
+  const citationHeadingRef = useRef<HTMLHeadingElement>(null);
+  const detailHeadingRef = useRef<HTMLHeadingElement>(null);
   const viewer = account.role === "Viewer";
   const admin = account.role === "Admin";
+  const formDirty =
+    !reviewOnly &&
+    Boolean(title.trim() || file || attachment.trim() || governanceDirty);
+
+  useEffect(() => {
+    onStateChange?.({ dirty: formDirty, pending: busy });
+  }, [formDirty, busy, onStateChange]);
+  useEffect(
+    () => () => {
+      onStateChange?.({ dirty: false, pending: false });
+    },
+    [onStateChange],
+  );
+
   const api = useCallback(
     async <T,>(
       path: string,
       method = "GET",
       body?: unknown,
       revision?: number,
+      signal?: AbortSignal,
     ): Promise<T> => {
+      if (reviewOnly && method !== "GET") {
+        throw new Error("Action suppressed in Review only mode.");
+      }
       const response = await transport(
         new Request(window.location.origin + "/api/v1/documents" + path, {
           method,
+          signal,
           headers: {
             "content-type": "application/json",
             "idempotency-key": crypto.randomUUID(),
@@ -100,8 +236,16 @@ export function Documents({
         );
       return response.json();
     },
-    [transport],
+    [reviewOnly, transport],
   );
+
+  const clearCitation = useCallback((message = "", retryable = false) => {
+    citationGen.current += 1;
+    setLinked(undefined);
+    setLinkedLoading(false);
+    setLinkedError(message);
+    setLinkedRetryable(retryable);
+  }, []);
 
   const refresh = useCallback(async () => {
     const current = ++generation.current;
@@ -113,35 +257,110 @@ export function Documents({
       setTotal(result.total);
     }
   }, [api, q, offset, deleted, projectFilter]);
+
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const chunkId = params.get("citation");
-    const documentId = params.get("document");
-    if (scopedProject || !chunkId || !documentId) return;
-    const request = ++citationRequest.current;
+    if (!citationQuery.visible) return;
+    if (!citationQuery.valid) {
+      clearCitation(
+        "This citation link is incomplete or invalid. No source details are shown.",
+        false,
+      );
+      return;
+    }
+    const current = ++citationGen.current;
+    const controller = new AbortController();
+    let live = true;
+    citationFocusedRef.current = false;
+    setLinked(undefined);
+    setLinkedError("");
+    setLinkedRetryable(false);
+    setLinkedLoading(true);
+    const isCurrent = () =>
+      live && current === citationGen.current && !controller.signal.aborted;
+
     void Promise.all([
-      api<S["ChunkView"]>(`/citations/${chunkId}`),
-      api<Doc>(`/${documentId}`),
+      api<S["ChunkView"]>(
+        `/citations/${citationQuery.chunkId}`,
+        "GET",
+        undefined,
+        undefined,
+        controller.signal,
+      ),
+      api<Doc>(
+        `/${citationQuery.documentId}`,
+        "GET",
+        undefined,
+        undefined,
+        controller.signal,
+      ),
     ])
       .then(([chunk, source]) => {
+        if (!isCurrent()) return;
         if (
-          source.project_id !== projectFilter ||
-          !source.versions.some((v) => v.id === chunk.version_id)
-        )
-          throw new Error("This citation does not match the selected source.");
-        if (request === citationRequest.current)
-          setLinked({ title: source.title, chunk });
-      })
-      .catch((e: Error) => {
-        if (request === citationRequest.current) {
-          setLinked(undefined);
-          setError(e.message);
+          !chunk ||
+          !source ||
+          chunk.id !== citationQuery.chunkId ||
+          source.id !== citationQuery.documentId ||
+          !Array.isArray(source.versions) ||
+          source.project_id !== citationQuery.projectId ||
+          typeof chunk.version_id !== "string" ||
+          typeof chunk.location !== "string" ||
+          typeof chunk.method !== "string" ||
+          typeof chunk.text !== "string"
+        ) {
+          throw new Error(
+            "This citation could not be verified for the selected project and source version.",
+          );
         }
+        const citedVersion = source.versions.find(
+          (v) => v.id === chunk.version_id && v.document_id === source.id,
+        );
+        if (!citedVersion || citedVersion.status !== "ready") {
+          throw new Error(
+            "This cited source version is unavailable or not ready for review.",
+          );
+        }
+        setLinked({
+          source,
+          version: citedVersion,
+          chunk,
+          latestNumber: maxVersionNumber(source.versions),
+        });
+      })
+      .catch((e: unknown) => {
+        if (!isCurrent() || isAbortError(e)) return;
+        setLinked(undefined);
+        setLinkedError(
+          "This cited source could not be verified in your current scope.",
+        );
+        setLinkedRetryable(true);
+      })
+      .finally(() => {
+        if (isCurrent()) setLinkedLoading(false);
       });
+
     return () => {
-      citationRequest.current++;
+      live = false;
+      citationGen.current += 1;
+      controller.abort();
     };
-  }, [api, citationAttempt, projectFilter, scopedProject]);
+  }, [api, citationAttempt, citationQuery, clearCitation]);
+
+  useEffect(() => {
+    if (!linked || citationFocusedRef.current || userInteractedRef.current)
+      return;
+    const activeEl = document.activeElement;
+    const canFocus =
+      !activeEl ||
+      activeEl === document.body ||
+      activeEl === document.documentElement ||
+      activeEl === citationHeadingRef.current;
+    if (canFocus && citationHeadingRef.current) {
+      citationHeadingRef.current.focus();
+      citationFocusedRef.current = true;
+    }
+  }, [linked]);
+
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -158,30 +377,97 @@ export function Documents({
     };
   }, [refresh]);
 
-  async function choose(d: Doc, version?: Version) {
+  async function inspectCited(target: LinkedCitation) {
+    const currentInspect = ++inspectGen.current;
+    const currentSelection = selection.current;
+    try {
+      const fresh = await api<Doc>(`/${target.source.id}`);
+      if (
+        currentInspect !== inspectGen.current ||
+        currentSelection !== selection.current
+      ) {
+        return;
+      }
+      const citedVer =
+        fresh.versions.find((v) => v.id === target.version.id) ??
+        target.version;
+      setLinked((prev) =>
+        prev && prev.source.id === fresh.id
+          ? {
+              ...prev,
+              source: fresh,
+              version: citedVer,
+              latestNumber: maxVersionNumber(fresh.versions),
+            }
+          : prev,
+      );
+      await choose(fresh, citedVer, true);
+    } catch (e) {
+      if (
+        currentInspect !== inspectGen.current ||
+        currentSelection !== selection.current
+      ) {
+        return;
+      }
+      setError(
+        e instanceof Error
+          ? e.message
+          : "This cited source could not be reloaded.",
+      );
+    }
+  }
+
+  async function choose(d: Doc, version?: Version, focusDetail = false) {
+    if (d.id !== selected?.id) setGovernanceDirty(false);
     const current = ++selection.current;
+    const nextVersion = version || d.versions[0] || null;
     setSelected(d);
-    setActive(version || d.versions[0] || null);
+    setActive(nextVersion);
     setPreview([]);
+    setPreviewLoaded(false);
+    setPreviewError("");
     setPage(0);
     setJob(null);
     setReferences([]);
     setFocusChunk("");
     setError("");
-    const v = version || d.versions[0];
-    if (v?.status === "ready" && !deleted) {
+    if (focusDetail) {
+      setTimeout(() => {
+        if (current === selection.current) detailHeadingRef.current?.focus();
+      }, 0);
+    }
+    if (nextVersion?.status === "ready" && !deleted) {
+      setPreviewLoading(true);
       try {
-        const result = await api<S["ChunkView"][]>(`/versions/${v.id}/preview`);
-        if (current === selection.current) setPreview(result);
+        const result = await api<S["ChunkView"][]>(
+          `/versions/${nextVersion.id}/preview`,
+        );
+        if (current !== selection.current) return;
+        setPreview(result);
+        setPreviewLoaded(true);
+      } catch (e) {
+        if (current !== selection.current) return;
+        setPreview([]);
+        setPreviewLoaded(false);
+        setPreviewError(
+          e instanceof Error ? e.message : "Preview is unavailable.",
+        );
+      } finally {
+        if (current === selection.current) setPreviewLoading(false);
+      }
+      try {
         const links = await api<S["EvidenceReference"][]>(
-          `/versions/${v.id}/assessment-links`,
+          `/versions/${nextVersion.id}/assessment-links`,
         );
         if (current === selection.current) setReferences(links);
-      } catch (e) {
-        if (current === selection.current) setError((e as Error).message);
+      } catch {
+        if (current === selection.current) setReferences([]);
       }
+    } else {
+      setPreviewLoading(false);
     }
   }
+
   useEffect(() => {
     if (
       !selected ||
@@ -198,7 +484,7 @@ export function Documents({
             api<S["JobStatus"]>(`/versions/${active.id}/job`).catch(() => null),
           ]);
           if (!live) return;
-          const v = d.versions.find((v) => v.id === active.id);
+          const v = d.versions.find((item) => item.id === active.id);
           const parsed =
             v?.status === "ready" && v.status !== active.status
               ? await api<S["ChunkView"][]>(`/versions/${v.id}/preview`)
@@ -208,16 +494,29 @@ export function Documents({
           setJob(progress);
           if (v && v.status !== active.status) {
             setActive(v);
-            if (parsed) setPreview(parsed);
+            if (parsed) {
+              setPreview(parsed);
+              setPreviewLoaded(true);
+              setPreviewError("");
+            }
             await refresh();
           }
         } catch (e) {
           if (live) {
             setError((e as Error).message);
+            if (linked?.source.id === selected.id) {
+              clearCitation(
+                "This cited source is no longer available in your current scope.",
+                false,
+              );
+            }
             setSelected(null);
+            setGovernanceDirty(false);
             setNewVersion(false);
             setActive(null);
             setPreview([]);
+            setPreviewLoaded(false);
+            setPreviewError("");
             setHits([]);
           }
         }
@@ -227,7 +526,7 @@ export function Documents({
       live = false;
       clearInterval(timer);
     };
-  }, [api, selected, active, refresh]);
+  }, [api, clearCitation, linked, selected, active, refresh]);
 
   async function perform(action: () => Promise<void>) {
     setBusy(true);
@@ -242,6 +541,7 @@ export function Documents({
       setBusy(false);
     }
   }
+
   async function readFile(value: File) {
     if (value.size > 8 * 1024 * 1024 || value.size === 0)
       throw new Error("Choose a file from 1 byte to 8 MiB.");
@@ -251,31 +551,83 @@ export function Documents({
       binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     return btoa(binary);
   }
-  function invalidateCitation(documentId: string) {
-    if (
-      new URLSearchParams(window.location.search).get("document") !== documentId
-    )
-      return;
-    citationRequest.current++;
-    setLinked(undefined);
-  }
+
   async function command(path: string, method = "POST", body?: unknown) {
-    if (!selected) return;
+    if (reviewOnly || !selected) return;
     await api(path, method, body, selected.revision);
-    if (method === "DELETE" || path.endsWith("/purge"))
-      invalidateCitation(selected.id);
+    if (
+      (method === "DELETE" || path.endsWith("/purge")) &&
+      linked?.source.id === selected.id
+    ) {
+      clearCitation("This cited source is no longer available.", false);
+    }
     selection.current++;
     setSelected(null);
+    setGovernanceDirty(false);
     setNewVersion(false);
     setActive(null);
     setPreview([]);
+    setPreviewLoaded(false);
+    setPreviewError("");
     setHits([]);
     setNotice("Saved. Source access and retention are checked on the server.");
   }
 
+  async function loadPreviewPage(nextOffset: number) {
+    if (!active) return;
+    const current = ++selection.current;
+    setPreviewLoading(true);
+    setPreviewError("");
+    try {
+      const next = await api<S["ChunkView"][]>(
+        `/versions/${active.id}/preview?offset=${nextOffset}`,
+      );
+      if (current !== selection.current) return;
+      setPreview(next);
+      setPreviewLoaded(true);
+      setPage(nextOffset);
+    } catch (e) {
+      if (current !== selection.current) return;
+      setPreview([]);
+      setPreviewLoaded(false);
+      setPreviewError(
+        e instanceof Error ? e.message : "Preview page is unavailable.",
+      );
+    } finally {
+      if (current === selection.current) setPreviewLoading(false);
+    }
+  }
+
+  const versionMismatch = Boolean(
+    linked &&
+    selected &&
+    selected.id === linked.source.id &&
+    active &&
+    active.id !== linked.version.id,
+  );
+  const activeState =
+    selected && active
+      ? describeVersionState(
+          active,
+          selected.versions,
+          deleted,
+          previewLoaded,
+          preview.length === 0,
+          page === 0,
+        )
+      : null;
+
   return (
-    <div className="stack document-workspace">
-      <header className="page-heading">
+    <div
+      className="stack document-workspace"
+      onPointerDownCapture={() => {
+        userInteractedRef.current = true;
+      }}
+      onKeyDownCapture={() => {
+        userInteractedRef.current = true;
+      }}
+    >
+      <header className="page-heading document-header">
         <div>
           <p className="eyebrow">EVIDENCE & GOVERNANCE</p>
           <h1>Document library</h1>
@@ -284,20 +636,143 @@ export function Documents({
             locations.
           </p>
         </div>
+        <div className="document-header-actions">
+          <a className="button secondary" href="#document-library-results">
+            Find source
+          </a>
+        </div>
       </header>
+      {citationQuery.visible && (
+        <section
+          className="panel stack document-citation-panel"
+          aria-labelledby="cited-source-heading"
+        >
+          <div className="document-citation-head">
+            <h2
+              id="cited-source-heading"
+              ref={citationHeadingRef}
+              tabIndex={-1}
+            >
+              Cited source location
+            </h2>
+            {linked && (
+              <Badge
+                tone={
+                  linked.version.number === linked.latestNumber
+                    ? "success"
+                    : "warning"
+                }
+              >
+                {linked.version.number === linked.latestNumber
+                  ? `Current version · v${linked.version.number}`
+                  : `Older version · Cited v${linked.version.number} (latest v${linked.latestNumber})`}
+              </Badge>
+            )}
+          </div>
+          {linkedLoading && (
+            <p role="status">Verifying cited source location…</p>
+          )}
+          {!linkedLoading && linkedError && (
+            <StatePanel
+              title="Cited source unavailable"
+              kind="error"
+              action={
+                <div className="actions">
+                  {linkedRetryable && citationQuery.valid && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setCitationAttempt((n) => n + 1)}
+                    >
+                      Retry citation
+                    </Button>
+                  )}
+                  <a className="button secondary" href="/documents">
+                    View all permitted sources
+                  </a>
+                </div>
+              }
+            >
+              {linkedError}
+            </StatePanel>
+          )}
+          {linked && (
+            <>
+              <h3>{linked.source.title}</h3>
+              <p className="document-citation-meta">
+                Version {linked.version.number} · {linked.chunk.location} ·{" "}
+                {linked.chunk.method}
+                {typeof linked.chunk.ordinal === "number"
+                  ? ` · ordinal ${linked.chunk.ordinal}`
+                  : ""}
+              </p>
+              {versionMismatch && active && (
+                <div className="document-mismatch" role="status">
+                  <span>
+                    Version mismatch: viewing version {active.number}; citation
+                    refers to version {linked.version.number}.
+                  </span>
+                  <Button
+                    variant="secondary"
+                    onClick={() => void inspectCited(linked)}
+                  >
+                    Return to cited version
+                  </Button>
+                </div>
+              )}
+              <pre className="document-citation-excerpt">
+                {linked.chunk.text}
+              </pre>
+              <details className="document-details">
+                <summary>Version metadata</summary>
+                <p className="muted">
+                  Version metadata applies to version {linked.version.number},
+                  not quote character offsets.
+                </p>
+                <p className="muted">
+                  SHA-256: {linked.version.sha256} · {linked.version.size} bytes
+                  · {linked.version.filename} · {linked.version.parser_version}{" "}
+                  · scanner {linked.version.scanner || "not confirmed"}
+                </p>
+              </details>
+              <div className="actions">
+                <Button onClick={() => void inspectCited(linked)}>
+                  Inspect cited version
+                </Button>
+                {linked.source.project_id && (
+                  <a
+                    className="button secondary"
+                    href={`/projects/${linked.source.project_id}`}
+                  >
+                    Open project
+                  </a>
+                )}
+                <a
+                  className="button secondary"
+                  href="#document-library-results"
+                >
+                  Jump to library results
+                </a>
+              </div>
+            </>
+          )}
+          {!linkedLoading && !linked && !linkedError && (
+            <div className="actions">
+              <a className="button secondary" href="/documents">
+                View all permitted sources
+              </a>
+              <a className="button secondary" href="#document-library-results">
+                Jump to library results
+              </a>
+            </div>
+          )}
+        </section>
+      )}
       {error && (
         <StatePanel
           title="Document action unavailable"
           kind="error"
           action={
-            <Button
-              variant="secondary"
-              onClick={() =>
-                void perform(async () => {
-                  setCitationAttempt((attempt) => attempt + 1);
-                })
-              }
-            >
+            <Button variant="secondary" onClick={() => void perform(refresh)}>
               Retry library
             </Button>
           }
@@ -306,112 +781,520 @@ export function Documents({
         </StatePanel>
       )}
       {notice && <p role="status">{notice}</p>}
-      <section className="panel stack">
-        <h2>Find sources</h2>
-        {projectFilter && (
-          <div className="actions">
-            <span>Showing sources for this project.</span>
-            <a className="button secondary" href="/documents">
-              View all permitted sources
-            </a>
-          </div>
-        )}
-        <Field label="Filter document titles">
-          <input
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setOffset(0);
-            }}
-            maxLength={160}
-          />
-        </Field>
-        {admin && (
-          <Field label="Retention view">
-            <select
-              value={String(deleted)}
+      <div id="document-library-results" className="document-split">
+        <section className="panel stack document-list-pane">
+          <h2>Find sources</h2>
+          {projectFilter && (
+            <div className="actions">
+              <span>Showing sources for this project.</span>
+              <a className="button secondary" href="/documents">
+                View all permitted sources
+              </a>
+            </div>
+          )}
+          <Field label="Filter document titles">
+            <input
+              value={q}
               onChange={(e) => {
-                setDeleted(e.target.value === "true");
+                setQ(e.target.value);
                 setOffset(0);
-                setSelected(null);
-                setNewVersion(false);
-                setActive(null);
-                setPreview([]);
               }}
-            >
-              <option value="false">Active sources</option>
-              <option value="true">Deleted sources and legal holds</option>
-            </select>
+              maxLength={160}
+            />
           </Field>
-        )}
-        {loading ? (
-          <p role="status">Loading permitted sources…</p>
-        ) : items.length === 0 ? (
-          <StatePanel title="No sources in this view">
-            Upload a source you are permitted to manage, or change the title
-            filter.
-          </StatePanel>
-        ) : (
-          <div
-            className="table-scroll"
-            role="region"
-            aria-label="Permitted document list; scroll horizontally"
-            tabIndex={0}
-          >
-            <table>
-              <caption>{total} permitted sources</caption>
-              <thead>
-                <tr>
-                  <th>Title</th>
-                  <th>Category</th>
-                  <th>Latest version</th>
-                  <th>Status</th>
-                  <th>Policy</th>
-                  <th>Open</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((d) => (
-                  <tr key={d.id}>
-                    <td>{d.title}</td>
-                    <td>{d.category}</td>
-                    <td>{d.versions[0]?.number ?? "Unknown"}</td>
-                    <td>{d.versions[0]?.status ?? "Unknown"}</td>
-                    <td>{d.policy_label || "Not registered"}</td>
-                    <td>
+          {admin && (
+            <Field label="Retention view">
+              <select
+                value={String(deleted)}
+                onChange={(e) => {
+                  const nextDeleted = e.target.value === "true";
+                  selection.current++;
+                  setDeleted(nextDeleted);
+                  setOffset(0);
+                  setSelected(null);
+                  setGovernanceDirty(false);
+                  setNewVersion(false);
+                  setActive(null);
+                  setPreview([]);
+                  setPreviewLoaded(false);
+                  setPreviewError("");
+                  setHits([]);
+                  if (nextDeleted && linked) {
+                    clearCitation(
+                      "Cited source panel is hidden in deleted-source retention view.",
+                      false,
+                    );
+                  }
+                }}
+              >
+                <option value="false">Active sources</option>
+                <option value="true">Deleted sources and legal holds</option>
+              </select>
+            </Field>
+          )}
+          {loading ? (
+            <p role="status">Loading permitted sources…</p>
+          ) : items.length === 0 ? (
+            <StatePanel title="No sources in this view">
+              Upload a source you are permitted to manage, or change the title
+              filter.
+            </StatePanel>
+          ) : (
+            <div
+              className="table-scroll"
+              role="region"
+              aria-label="Permitted document list; scroll horizontally"
+              tabIndex={0}
+            >
+              <table>
+                <caption>{total} permitted sources</caption>
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Latest version</th>
+                    <th>Status</th>
+                    <th>Policy</th>
+                    <th>Open</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((d) => {
+                    const latest = d.versions[0];
+                    const isSelected = selected?.id === d.id;
+                    return (
+                      <tr
+                        key={d.id}
+                        className={
+                          isSelected ? "document-row-selected" : undefined
+                        }
+                      >
+                        <td>{d.title}</td>
+                        <td>{d.category}</td>
+                        <td>{latest?.number ?? "Unknown"}</td>
+                        <td>
+                          <Badge tone={statusTone(latest?.status)}>
+                            {latest?.status ?? "Unknown"}
+                          </Badge>
+                        </td>
+                        <td>{d.policy_label || "Not registered"}</td>
+                        <td>
+                          <Button
+                            variant="secondary"
+                            aria-current={isSelected ? "true" : undefined}
+                            disabled={busy || loading}
+                            onClick={() => void choose(d)}
+                          >
+                            Open {d.title}
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="actions">
+            <Button
+              variant="secondary"
+              disabled={offset === 0 || loading}
+              onClick={() => setOffset((v) => Math.max(0, v - 25))}
+            >
+              Previous sources
+            </Button>
+            <span>Page {offset / 25 + 1}</span>
+            <Button
+              variant="secondary"
+              disabled={offset + 25 >= total || loading}
+              onClick={() => setOffset((v) => v + 25)}
+            >
+              Next sources
+            </Button>
+          </div>
+        </section>
+        <section
+          className="panel stack document-detail-pane"
+          aria-label="Selected source details"
+        >
+          {!selected ? (
+            <StatePanel title="Select a source">
+              Choose a permitted source from the list to inspect its versions,
+              status, text locations, and permitted actions.
+            </StatePanel>
+          ) : (
+            <>
+              <div className="document-detail-head">
+                <h2 ref={detailHeadingRef} tabIndex={-1}>
+                  {selected.title}
+                </h2>
+                {active && activeState && (
+                  <Badge tone={activeState.tone}>
+                    {activeState.label} · v{active.number}
+                  </Badge>
+                )}
+              </div>
+              <p>
+                Document revision {selected.revision}.{" "}
+                {selected.legal_hold ? "Legal hold active." : "No legal hold."}{" "}
+                Retain through{" "}
+                {new Date(selected.retain_until).toLocaleString()}.
+              </p>
+              <Field label="Source version">
+                <select
+                  value={active?.id || ""}
+                  onChange={(e) =>
+                    void choose(
+                      selected,
+                      selected.versions.find((v) => v.id === e.target.value),
+                    )
+                  }
+                >
+                  {selected.versions.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      Version {v.number} · {v.filename} · {v.status}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {versionMismatch && linked && active && (
+                <div className="document-mismatch" role="status">
+                  <span>
+                    Version mismatch: viewing version {active.number}; citation
+                    refers to version {linked.version.number}.
+                  </span>
+                  <Button
+                    variant="secondary"
+                    onClick={() => void inspectCited(linked)}
+                  >
+                    Return to cited version
+                  </Button>
+                </div>
+              )}
+              {active && (
+                <>
+                  <p role="status">
+                    Processing: {active.status}
+                    {active.diagnostic ? ` · ${active.diagnostic}` : ""}
+                    {job
+                      ? ` · attempt ${job.attempt} · ${job.stages.join(" → ")}`
+                      : ""}
+                  </p>
+                  <details className="document-details">
+                    <summary>Version metadata</summary>
+                    <p className="muted">
+                      Version metadata applies to version {active.number}, not
+                      quote character offsets.
+                    </p>
+                    <p className="muted">
+                      SHA-256: {active.sha256} · {active.size} bytes ·{" "}
+                      {active.parser_version} · scanner{" "}
+                      {active.scanner || "not confirmed"}
+                    </p>
+                  </details>
+                  {active.status === "ready" &&
+                    !deleted &&
+                    (reviewOnly ? (
+                      <p className="muted">
+                        Downloads are suppressed in Review only mode. Your
+                        account permissions are unchanged.{" "}
+                        <a
+                          style={{
+                            textDecoration: "underline",
+                            textUnderlineOffset: "2px",
+                          }}
+                          href={
+                            projectFilter
+                              ? `/documents?project=${projectFilter}`
+                              : "/documents"
+                          }
+                        >
+                          Open Document library
+                        </a>{" "}
+                        uses your usual permissions.
+                      </p>
+                    ) : (
+                      <div className="actions">
+                        <Button
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            void perform(async () => {
+                              const ticket = await api<S["DownloadTicket"]>(
+                                `/versions/${active.id}/download-ticket`,
+                                "POST",
+                              );
+                              const response = await transport(
+                                new Request(
+                                  `${window.location.origin}/api/v1/documents/versions/${active.id}/download?token=${encodeURIComponent(ticket.token)}`,
+                                ),
+                              );
+                              if (!response.ok)
+                                throw new Error(
+                                  apiError(
+                                    await response.json().catch(() => null),
+                                    response.status,
+                                  ),
+                                );
+                              const url = URL.createObjectURL(
+                                await response.blob(),
+                              );
+                              const link = document.createElement("a");
+                              link.href = url;
+                              link.download = active.filename;
+                              link.click();
+                              setTimeout(() => URL.revokeObjectURL(url), 1000);
+                            })
+                          }
+                        >
+                          Download verified original
+                        </Button>
+                      </div>
+                    ))}
+                  {previewLoading && (
+                    <p role="status">Loading version preview…</p>
+                  )}
+                  {previewError && (
+                    <StatePanel
+                      title="Preview unavailable"
+                      kind="error"
+                      action={
+                        <Button
+                          variant="secondary"
+                          onClick={() => void choose(selected, active)}
+                        >
+                          Retry preview
+                        </Button>
+                      }
+                    >
+                      {previewError}
+                    </StatePanel>
+                  )}
+                  {!previewLoading &&
+                    !previewError &&
+                    active.status === "ready" &&
+                    !deleted &&
+                    previewLoaded &&
+                    preview.length === 0 && (
+                      <StatePanel title="No extracted text">
+                        This ready version contains no extracted text locations
+                        on this page.
+                      </StatePanel>
+                    )}
+                  {preview.map((c) => (
+                    <article key={c.id} className="panel">
+                      <h3>{c.location}</h3>
+                      <p>
+                        {c.method} ·{" "}
+                        {c.confidence === null
+                          ? "Confidence unknown"
+                          : `OCR confidence ${Math.round(c.confidence * 100)}%`}
+                        {typeof c.ordinal === "number"
+                          ? ` · ordinal ${c.ordinal}`
+                          : ""}
+                      </p>
+                      <pre>
+                        {focusChunk === c.id ? <mark>{c.text}</mark> : c.text}
+                      </pre>
+                    </article>
+                  ))}
+                  {active.status === "ready" && !deleted && (
+                    <div className="actions">
                       <Button
                         variant="secondary"
-                        disabled={busy || loading}
-                        onClick={() => void choose(d)}
+                        disabled={page === 0 || busy || previewLoading}
+                        onClick={() =>
+                          void loadPreviewPage(Math.max(0, page - 25))
+                        }
                       >
-                        Open {d.title}
+                        Previous locations
                       </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <div className="actions">
-          <Button
-            variant="secondary"
-            disabled={offset === 0 || loading}
-            onClick={() => setOffset((v) => Math.max(0, v - 25))}
-          >
-            Previous sources
-          </Button>
-          <span>Page {offset / 25 + 1}</span>
-          <Button
-            variant="secondary"
-            disabled={offset + 25 >= total || loading}
-            onClick={() => setOffset((v) => v + 25)}
-          >
-            Next sources
-          </Button>
-        </div>
-      </section>
-      {!viewer && (
+                      <Button
+                        variant="secondary"
+                        disabled={preview.length < 25 || busy || previewLoading}
+                        onClick={() => void loadPreviewPage(page + 25)}
+                      >
+                        Next locations
+                      </Button>
+                    </div>
+                  )}
+                  {!reviewOnly && selected.can_manage && !deleted && (
+                    <div className="actions">
+                      <Button
+                        variant="secondary"
+                        disabled={
+                          busy ||
+                          ["queued", "processing", "purged"].includes(
+                            active.status,
+                          )
+                        }
+                        onClick={() =>
+                          void perform(async () => {
+                            if (reviewOnly) return;
+                            const result = await api<S["Accepted"]>(
+                              `/versions/${active.id}/reprocess`,
+                              "POST",
+                              undefined,
+                              selected.revision,
+                            );
+                            await choose(
+                              result.document,
+                              result.document.versions.find(
+                                (v) => v.id === active.id,
+                              ),
+                            );
+                          })
+                        }
+                      >
+                        Reprocess version
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        disabled={
+                          busy ||
+                          !["queued", "processing"].includes(active.status)
+                        }
+                        onClick={() =>
+                          void perform(() =>
+                            command(`/versions/${active.id}/cancel`),
+                          )
+                        }
+                      >
+                        Cancel processing
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+              {!reviewOnly && admin && (
+                <form
+                  key={`${selected.id}-${selected.revision}`}
+                  className="stack"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (reviewOnly) return;
+                    const data = new FormData(e.currentTarget);
+                    void perform(async () => {
+                      const policy =
+                        selected.category === "policy" && data.get("owner")
+                          ? {
+                              owner_id: data.get("owner"),
+                              version_id: active?.id,
+                              applicability: data.get("applicability"),
+                              state: data.get("state"),
+                              effective_date: data.get("effective"),
+                              review_date: data.get("review"),
+                            }
+                          : null;
+                      await command(`/${selected.id}/governance`, "PATCH", {
+                        legal_hold: data.get("hold") === "on",
+                        retain_until: new Date(
+                          String(data.get("retention")),
+                        ).toISOString(),
+                        policy,
+                      });
+                      setGovernanceDirty(false);
+                    });
+                  }}
+                  onChange={() => setGovernanceDirty(true)}
+                >
+                  <h3>Policy and retention</h3>
+                  <Field label="Legal hold">
+                    <input
+                      name="hold"
+                      type="checkbox"
+                      defaultChecked={selected.legal_hold}
+                    />
+                  </Field>
+                  <Field label="Retain until (local time)">
+                    <input
+                      required
+                      type="datetime-local"
+                      name="retention"
+                      defaultValue={new Date(
+                        new Date(selected.retain_until).getTime() -
+                          new Date().getTimezoneOffset() * 60000,
+                      )
+                        .toISOString()
+                        .slice(0, 16)}
+                    />
+                  </Field>
+                  {selected.category === "policy" && (
+                    <>
+                      <PolicyOwner
+                        transport={transport}
+                        initial={selected.policy?.owner_id || ""}
+                      />
+                      <Field label="Policy applicability">
+                        <input
+                          name="applicability"
+                          maxLength={500}
+                          defaultValue={selected.policy?.applicability || ""}
+                        />
+                      </Field>
+                      <Field label="Policy state">
+                        <select
+                          name="state"
+                          defaultValue={selected.policy?.state || "draft"}
+                        >
+                          <option>draft</option>
+                          <option>current</option>
+                          <option>superseded</option>
+                        </select>
+                      </Field>
+                      <Field label="Effective date">
+                        <input
+                          name="effective"
+                          type="date"
+                          defaultValue={selected.policy?.effective_date || ""}
+                        />
+                      </Field>
+                      <Field label="Review date">
+                        <input
+                          name="review"
+                          type="date"
+                          defaultValue={selected.policy?.review_date || ""}
+                        />
+                      </Field>
+                      <p>
+                        Registers the selected ready source version. Approval
+                        workflow is pending Sprint 15.
+                      </p>
+                    </>
+                  )}
+                  <Button disabled={busy}>Save governance</Button>
+                </form>
+              )}
+              {!reviewOnly && selected.can_manage && (
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() =>
+                    setConfirmation({
+                      title: deleted
+                        ? "Purge retained source?"
+                        : "Delete source?",
+                      description: deleted
+                        ? "Permanently removes original bytes and derived text after retention expires. Legal holds block this action."
+                        : "Immediately removes retrieval and download access. Retention and legal holds preserve the original bytes.",
+                      confirm: () =>
+                        perform(() =>
+                          command(
+                            `/${selected.id}${deleted ? "/purge" : ""}`,
+                            deleted ? "POST" : "DELETE",
+                          ),
+                        ),
+                    })
+                  }
+                >
+                  {deleted ? "Purge expired source" : "Delete source"}
+                </Button>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+      {!viewer && !reviewOnly ? (
         <section className="panel stack">
           <h2>Upload evidence</h2>
           <p>
@@ -423,6 +1306,7 @@ export function Documents({
             className="stack"
             onSubmit={(e) => {
               e.preventDefault();
+              if (reviewOnly) return;
               void perform(async () => {
                 if (!file) throw new Error("Choose a source file.");
                 if (newVersion && !selected)
@@ -441,7 +1325,6 @@ export function Documents({
                   },
                   d?.revision,
                 );
-                if (d && !result.duplicate) invalidateCitation(d.id);
                 await choose(
                   result.document,
                   result.document.versions.find(
@@ -511,7 +1394,29 @@ export function Documents({
             <Button disabled={busy}>Store and process source</Button>
           </form>
         </section>
-      )}
+      ) : reviewOnly && !viewer ? (
+        <section className="panel stack">
+          <p className="muted">
+            Uploads, reprocessing, governance edits, attachment linking, and
+            deletion are suppressed in Review only mode. Authorized metadata and
+            read previews remain available.{" "}
+            <a
+              style={{
+                textDecoration: "underline",
+                textUnderlineOffset: "2px",
+              }}
+              href={
+                projectFilter
+                  ? `/documents?project=${projectFilter}`
+                  : "/documents"
+              }
+            >
+              Open Document library
+            </a>{" "}
+            uses your usual permissions.
+          </p>
+        </section>
+      ) : null}
       <section className="panel stack">
         <h2>Search source text</h2>
         <p>
@@ -580,304 +1485,6 @@ export function Documents({
           </article>
         ))}
       </section>
-      {linked && (
-        <section className="panel stack" aria-label="Cited source location">
-          <h2>{linked.title}</h2>
-          <p>{linked.chunk.location}</p>
-          <p className="chat-answer">{linked.chunk.text}</p>
-        </section>
-      )}
-      {selected && (
-        <section className="panel stack">
-          <h2>{selected.title}</h2>
-          <p>
-            Document revision {selected.revision}.{" "}
-            {selected.legal_hold ? "Legal hold active." : "No legal hold."}{" "}
-            Retain through {new Date(selected.retain_until).toLocaleString()}.
-          </p>
-          <Field label="Source version">
-            <select
-              value={active?.id || ""}
-              onChange={(e) =>
-                void choose(
-                  selected,
-                  selected.versions.find((v) => v.id === e.target.value),
-                )
-              }
-            >
-              {selected.versions.map((v) => (
-                <option key={v.id} value={v.id}>
-                  Version {v.number} · {v.filename} · {v.status}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {active && (
-            <>
-              <p role="status">
-                Processing: {active.status}
-                {active.diagnostic ? ` · ${active.diagnostic}` : ""}
-                {job
-                  ? ` · attempt ${job.attempt} · ${job.stages.join(" → ")}`
-                  : ""}
-              </p>
-              <p className="muted" style={{ overflowWrap: "anywhere" }}>
-                SHA-256: {active.sha256} · {active.size} bytes ·{" "}
-                {active.parser_version} · scanner{" "}
-                {active.scanner || "not confirmed"}
-              </p>
-              {active.status === "ready" && !deleted && (
-                <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    void perform(async () => {
-                      const ticket = await api<S["DownloadTicket"]>(
-                        `/versions/${active.id}/download-ticket`,
-                        "POST",
-                      );
-                      const response = await transport(
-                        new Request(
-                          `${window.location.origin}/api/v1/documents/versions/${active.id}/download?token=${encodeURIComponent(ticket.token)}`,
-                        ),
-                      );
-                      if (!response.ok)
-                        throw new Error(
-                          apiError(
-                            await response.json().catch(() => null),
-                            response.status,
-                          ),
-                        );
-                      const url = URL.createObjectURL(await response.blob());
-                      const link = document.createElement("a");
-                      link.href = url;
-                      link.download = active.filename;
-                      link.click();
-                      setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    })
-                  }
-                >
-                  Download verified original
-                </Button>
-              )}
-              {preview.map((c) => (
-                <article key={c.id} className="panel">
-                  <h3>{c.location}</h3>
-                  <p>
-                    {c.method} ·{" "}
-                    {c.confidence === null
-                      ? "Confidence unknown"
-                      : `OCR confidence ${Math.round(c.confidence * 100)}%`}
-                  </p>
-                  <pre
-                    style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
-                  >
-                    {focusChunk === c.id ? <mark>{c.text}</mark> : c.text}
-                  </pre>
-                </article>
-              ))}
-              {active.status === "ready" && !deleted && (
-                <div className="actions">
-                  <Button
-                    variant="secondary"
-                    disabled={page === 0 || busy}
-                    onClick={() =>
-                      void perform(async () => {
-                        setPreview(
-                          await api(
-                            `/versions/${active.id}/preview?offset=${Math.max(0, page - 25)}`,
-                          ),
-                        );
-                        setPage((v) => Math.max(0, v - 25));
-                      })
-                    }
-                  >
-                    Previous locations
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={preview.length < 25 || busy}
-                    onClick={() =>
-                      void perform(async () => {
-                        setPreview(
-                          await api(
-                            `/versions/${active.id}/preview?offset=${page + 25}`,
-                          ),
-                        );
-                        setPage((v) => v + 25);
-                      })
-                    }
-                  >
-                    Next locations
-                  </Button>
-                </div>
-              )}
-              {selected.can_manage && !deleted && (
-                <div className="actions">
-                  <Button
-                    variant="secondary"
-                    disabled={
-                      busy ||
-                      ["queued", "processing", "purged"].includes(active.status)
-                    }
-                    onClick={() =>
-                      void perform(async () => {
-                        const result = await api<S["Accepted"]>(
-                          `/versions/${active.id}/reprocess`,
-                          "POST",
-                          undefined,
-                          selected.revision,
-                        );
-                        invalidateCitation(selected.id);
-                        await choose(
-                          result.document,
-                          result.document.versions.find(
-                            (v) => v.id === active.id,
-                          ),
-                        );
-                      })
-                    }
-                  >
-                    Reprocess version
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={
-                      busy || !["queued", "processing"].includes(active.status)
-                    }
-                    onClick={() =>
-                      void perform(() =>
-                        command(`/versions/${active.id}/cancel`),
-                      )
-                    }
-                  >
-                    Cancel processing
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-          {admin && (
-            <form
-              key={`${selected.id}-${selected.revision}`}
-              className="stack"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const data = new FormData(e.currentTarget);
-                void perform(async () => {
-                  const policy =
-                    selected.category === "policy" && data.get("owner")
-                      ? {
-                          owner_id: data.get("owner"),
-                          version_id: active?.id,
-                          applicability: data.get("applicability"),
-                          state: data.get("state"),
-                          effective_date: data.get("effective"),
-                          review_date: data.get("review"),
-                        }
-                      : null;
-                  await command(`/${selected.id}/governance`, "PATCH", {
-                    legal_hold: data.get("hold") === "on",
-                    retain_until: new Date(
-                      String(data.get("retention")),
-                    ).toISOString(),
-                    policy,
-                  });
-                });
-              }}
-            >
-              <h3>Policy and retention</h3>
-              <Field label="Legal hold">
-                <input
-                  name="hold"
-                  type="checkbox"
-                  defaultChecked={selected.legal_hold}
-                />
-              </Field>
-              <Field label="Retain until (local time)">
-                <input
-                  required
-                  type="datetime-local"
-                  name="retention"
-                  defaultValue={new Date(
-                    new Date(selected.retain_until).getTime() -
-                      new Date().getTimezoneOffset() * 60000,
-                  )
-                    .toISOString()
-                    .slice(0, 16)}
-                />
-              </Field>
-              {selected.category === "policy" && (
-                <>
-                  <PolicyOwner
-                    transport={transport}
-                    initial={selected.policy?.owner_id || ""}
-                  />
-                  <Field label="Policy applicability">
-                    <input
-                      name="applicability"
-                      maxLength={500}
-                      defaultValue={selected.policy?.applicability || ""}
-                    />
-                  </Field>
-                  <Field label="Policy state">
-                    <select
-                      name="state"
-                      defaultValue={selected.policy?.state || "draft"}
-                    >
-                      <option>draft</option>
-                      <option>current</option>
-                      <option>superseded</option>
-                    </select>
-                  </Field>
-                  <Field label="Effective date">
-                    <input
-                      name="effective"
-                      type="date"
-                      defaultValue={selected.policy?.effective_date || ""}
-                    />
-                  </Field>
-                  <Field label="Review date">
-                    <input
-                      name="review"
-                      type="date"
-                      defaultValue={selected.policy?.review_date || ""}
-                    />
-                  </Field>
-                  <p>
-                    Registers the selected ready source version. Approval
-                    workflow is pending Sprint 15.
-                  </p>
-                </>
-              )}
-              <Button disabled={busy}>Save governance</Button>
-            </form>
-          )}
-          {selected.can_manage && (
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() =>
-                setConfirmation({
-                  title: deleted ? "Purge retained source?" : "Delete source?",
-                  description: deleted
-                    ? "Permanently removes original bytes and derived text after retention expires. Legal holds block this action."
-                    : "Immediately removes retrieval and download access. Retention and legal holds preserve the original bytes.",
-                  confirm: () =>
-                    perform(() =>
-                      command(
-                        `/${selected.id}${deleted ? "/purge" : ""}`,
-                        deleted ? "POST" : "DELETE",
-                      ),
-                    ),
-                })
-              }
-            >
-              {deleted ? "Purge expired source" : "Delete source"}
-            </Button>
-          )}
-        </section>
-      )}
       {selected && active?.status === "ready" && !deleted && (
         <section className="panel stack">
           <h2>Assessment evidence references</h2>
@@ -896,11 +1503,12 @@ export function Documents({
               </p>
             ))
           )}
-          {selected.can_manage && (
+          {!reviewOnly && selected.can_manage && (
             <form
               className="stack"
               onSubmit={(e) => {
                 e.preventDefault();
+                if (reviewOnly) return;
                 void perform(async () => {
                   await api(
                     `/versions/${active.id}/assessment-link`,
@@ -934,7 +1542,7 @@ export function Documents({
           )}
         </section>
       )}
-      {admin && deleted && (
+      {!reviewOnly && admin && deleted && (
         <section className="panel stack">
           <h2>Orphan cleanup</h2>
           <p>

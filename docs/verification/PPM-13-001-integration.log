@@ -1,0 +1,20 @@
+ Container ppm-registry-20261111-postgres-1 Running 
+ Container ppm-registry-20261111-redis-1 Running 
+ Container ppm-registry-20261111-redis-1 Waiting 
+ Container ppm-registry-20261111-postgres-1 Waiting 
+ Container ppm-registry-20261111-postgres-1 Healthy 
+ Container ppm-registry-20261111-redis-1 Healthy 
+ Container ppm-registry-20261111-test-run-d7abfd863a52 Creating 
+ Container ppm-registry-20261111-test-run-d7abfd863a52 Created 
+RUN: alembic upgrade head
+RUN: alembic downgrade 0020_guided_cloud_timeout
+RUN: alembic upgrade head
+RUN: alembic downgrade base
+RUN: alembic upgrade head
+RUN: alembic upgrade head
+RUN: alembic check
+No new upgrade operations detected.
+RUN: /app/.venv/bin/python -m pytest -q --tb=short tests/test_model_registry.py tests/test_sprint12.py tests/test_identity.py tests/test_selection_protocol.py tests/test_selection_pilot.py tests/test_selection_audit.py tests/test_transaction_boundary.py
+........................................................................ [ 74%]
+.........................                                                [100%]
+97 passed in 206.88s (0:03:26)

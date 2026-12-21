@@ -88,6 +88,8 @@ for (const [name, executable, args] of checks) {
       PPM_AI_REAL_CALLS_AUTHORIZED: "false",
       PPM_AI_CLOUD_ENABLED: "false",
       PPM_AI_OLLAMA_ENABLED: "false",
+      PPM_CHAT_NVIDIA_ENABLED: "false",
+      PPM_AI_NVIDIA_API_KEY: "",
     },
   });
   if (result.error) console.error(result.error.message);

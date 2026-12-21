@@ -39,5 +39,8 @@ documents the pinned image/package locks, required health and explicit reprocess
 The [AI runtime operator reference](AI-RUNTIME.md#configuration-and-spending) owns
 all PPM_AI_* fields, explicit real-call authorization, zero/default spend, model IDs,
 upper tariffs and the private optional env_file. Defaults remain disabled. The current local configuration authorizes Gemini free tier at $0 with one-time project/key confirmation; see [Gemini setup](GEMINI-FREE-TIER.md). Positive tariffs/ceilings apply only to separately authorized paid adapters, not Gemini's free-tier configuration.
+Optional NVIDIA Build / NIM chat uses `PPM_CHAT_NVIDIA_ENABLED` (default `false`),
+pinned `PPM_CHAT_NVIDIA_MODEL` (default `nvidia/nemotron-3-ultra-550b-a55b`),
+and `PPM_AI_NVIDIA_API_KEY` (`SecretStr`, stored privately in ignored `artifacts/local/ai-provider.env`).
 A tenant budget never overrides the operator ceiling. Test/browser services force
 disabled provider and no key. Never publish provider keys or private backups.

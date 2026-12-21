@@ -74,7 +74,7 @@ const guides: Record<string, Guide> = {
     tips: [
       {
         title: "Organize delivery",
-        text: "The dashboard counts visible projects by evidence health. Choose a portfolio to narrow the dashboard, then select a health category to inspect the projects behind it.",
+        text: "Portfolios group projects into a shared planning structure. Select a portfolio to explore its permitted projects and summary.",
         heading: "Portfolio dashboard",
       },
       {

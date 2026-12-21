@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
+import {
+  mkdirSync,
+  writeFileSync,
+  existsSync,
+  unlinkSync,
+  readdirSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import {
   preserveBrowserEvidence,
@@ -92,11 +98,55 @@ runWithCleanup(() => {
   writeFileSync(env.PPM_IDENTITY_FIXTURE, JSON.stringify(fixture), {
     mode: 0o600,
   });
-  run(process.execPath, [
-    "node_modules/@playwright/test/cli.js",
-    "test",
-    ...process.argv.slice(2),
-  ]);
+  const cliArgs = process.argv.slice(2);
+  if (cliArgs.length > 0) {
+    run(process.execPath, [
+      "node_modules/@playwright/test/cli.js",
+      "test",
+      ...cliArgs,
+    ]);
+  } else {
+    // Isolate per-spec login rate-limit buckets in disposable Redis DB 1 so
+    // back-to-back specs sharing fixture accounts never trigger cross-spec 429s.
+    const specs = readdirSync("tests/browser")
+      .filter((name) => name.endsWith(".spec.ts"))
+      .sort()
+      .map((name) => `tests/browser/${name}`);
+    const failed = [];
+    for (const spec of specs) {
+      run(docker, [
+        ...args,
+        "exec",
+        "-T",
+        "redis",
+        "sh",
+        "-c",
+        "redis-cli -n 1 --raw KEYS 'identity:limit:*' | xargs -r redis-cli -n 1 DEL >/dev/null",
+      ]);
+      const slug = spec.replace(/^tests\/browser\/|\.spec\.ts$/g, "");
+      const result = spawnSync(
+        process.execPath,
+        [
+          "node_modules/@playwright/test/cli.js",
+          "test",
+          spec,
+          `--output=test-results/${slug}`,
+        ],
+        {
+          env: {
+            ...env,
+            PLAYWRIGHT_HTML_OUTPUT_DIR: "playwright-report/" + slug,
+          },
+          encoding: "utf8",
+          stdio: "inherit",
+        },
+      );
+      if (result.status !== 0) failed.push(`${spec} (exit ${result.status})`);
+    }
+    if (failed.length > 0) {
+      throw new Error(`Acceptance specs failed: ${failed.join(", ")}`);
+    }
+  }
 }, [
   () => {
     if (env.PPM_IDENTITY_FIXTURE && existsSync(env.PPM_IDENTITY_FIXTURE))

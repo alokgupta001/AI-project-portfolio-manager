@@ -26,8 +26,8 @@ router = APIRouter(prefix="/api/v1/ai", tags=["AI runtime"])
 
 
 @router.get("/chat/status", response_model=ChatStatus)
-async def chat_status(request: Request, p: Auth) -> dict:
-    return await chat.status(request)
+async def chat_status(request: Request, p: Auth, project_id: UUID | None = None) -> dict:
+    return await chat.status(request, p, project_id)
 
 
 @router.post("/chat", response_model=ChatAnswer)

@@ -3,7 +3,16 @@
 import { useEffect, useState } from "react";
 import type { components } from "@ppm/contracts/schema";
 import { usePilotApi } from "./pilot-api";
+import {
+  describeForecastState,
+  formatEvaluationSummary,
+  formatForecastFeatures,
+  formatGeneratedAtWithTimezone,
+  SYNTHETIC_TRAINING_BADGE,
+  UNMEASURED_ACCURACY_COPY,
+} from "./forecast-labels";
 import { Badge, Button, Skeleton, StatePanel } from "./ui";
+import styles from "./project-briefing.module.css";
 
 type Briefing = components["schemas"]["ProjectBriefing"];
 const factors = [
@@ -18,34 +27,47 @@ export function ProjectBriefing({
   revision = 0,
   section,
   guided = false,
+  prefetched,
 }: {
   project: string;
   transport: typeof fetch;
   revision?: number;
   section?: "health" | "forecast";
   guided?: boolean;
+  prefetched?: {
+    data: Briefing | undefined;
+    error: string;
+    loading: boolean;
+    retry: () => void;
+  };
 }) {
   const api = usePilotApi(transport);
-  const [state, setState] = useState<Briefing>();
-  const [error, setError] = useState("");
+  const [localState, setLocalState] = useState<Briefing>();
+  const [localError, setLocalError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const refresh = () => setAttempt((n) => n + 1);
+  const refresh = prefetched
+    ? prefetched.retry
+    : () => setAttempt((n) => n + 1);
 
   useEffect(() => {
+    if (prefetched) return;
     let live = true;
-    setState(undefined);
-    setError("");
+    setLocalState(undefined);
+    setLocalError("");
     void api<Briefing>(`command/projects/${project}/briefing`)
       .then((result) => {
-        if (live) setState(result);
+        if (live) setLocalState(result);
       })
       .catch((e: Error) => {
-        if (live) setError(e.message);
+        if (live) setLocalError(e.message);
       });
     return () => {
       live = false;
     };
-  }, [api, project, revision, attempt]);
+  }, [api, project, revision, attempt, prefetched]);
+
+  const state = prefetched ? prefetched.data : localState;
+  const error = prefetched ? prefetched.error : localError;
 
   if (error)
     return (
@@ -70,6 +92,7 @@ export function ProjectBriefing({
   });
   const missing = components.filter((component) => component.value === null);
   const forecast = state.forecast;
+  const forecastState = describeForecastState(forecast);
   return (
     <div className={section ? "stack" : "project-briefing"}>
       {section !== "forecast" && (
@@ -169,88 +192,97 @@ export function ProjectBriefing({
         >
           <div className="section-heading">
             <h2 id="milestone-forecast-title">Milestone forecast</h2>
-            <Badge>Synthetic training data</Badge>
+            {forecastState.kind === "available" && (
+              <Badge>{SYNTHETIC_TRAINING_BADGE}</Badge>
+            )}
           </div>
-          {forecast.status === "available" ? (
-            <>
-              <p className="forecast-estimate">
-                <strong>{Math.round(forecast.probability * 100)}%</strong>{" "}
-                estimated chance of missing{" "}
-                <a
-                  href={`/projects/${project}?kind=milestones&record=${forecast.milestone_id}`}
-                  target={guided ? "_blank" : undefined}
-                  rel={guided ? "noopener" : undefined}
-                >
-                  <strong>{forecast.milestone_name}</strong>
-                </a>
-              </p>
-              <p>
-                Due{" "}
-                <time dateTime={forecast.due_date}>{forecast.due_date}</time> ·
-                Generated{" "}
-                <time dateTime={forecast.generated_at}>
-                  {new Date(forecast.generated_at).toLocaleString()}
-                </time>{" "}
-                · {forecast.model_version}
-              </p>
-              <p className="muted">
-                The model estimates whether the next unfinished milestone due
-                within 30 days will finish after its due date.
-              </p>
-              <dl className="briefing-facts">
-                <div>
-                  <dt>Days until due</dt>
-                  <dd>{forecast.features.days_remaining}</dd>
-                </div>
-                <div>
-                  <dt>Overdue open work</dt>
-                  <dd>{forecast.features.overdue_work}</dd>
-                </div>
-                <div>
-                  <dt>Blocked open work</dt>
-                  <dd>{forecast.features.blocked_work}</dd>
-                </div>
-                <div>
-                  <dt>Work completed</dt>
-                  <dd>
-                    {Math.round(forecast.features.completion_fraction * 100)}%
-                  </dd>
-                </div>
-                <div>
-                  <dt>Critical milestone</dt>
-                  <dd>{forecast.features.critical ? "Yes" : "No"}</dd>
-                </div>
-              </dl>
-              <p>
-                Work counts cover this project.{" "}
-                <a
-                  href={`/projects/${project}?kind=work_items`}
-                  target={guided ? "_blank" : undefined}
-                  rel={guided ? "noopener" : undefined}
-                >
-                  Review the work items behind the estimate
-                </a>
-                .
-              </p>
-              <details>
-                <summary>Model evaluation</summary>
-                <p>
-                  Brier loss {forecast.model_brier.toFixed(3)} versus{" "}
-                  {forecast.baseline_brier.toFixed(3)} for the constant
-                  baseline. Fit on {forecast.train_size} fictional projects and
-                  evaluated on {forecast.test_size} later fictional projects.
-                  Lower is better. Accuracy on real projects is unmeasured.
+          {forecastState.kind === "available" ? (
+            <div className={styles.forecastLayout}>
+              <div className={styles.forecastMainPanel}>
+                <h3 className={styles.milestoneTitle}>
+                  {forecastState.forecast.milestone_name}
+                </h3>
+                <p className={styles.metaText}>
+                  Due{" "}
+                  <time dateTime={forecastState.forecast.due_date}>
+                    {forecastState.forecast.due_date}
+                  </time>
                 </p>
-              </details>
-            </>
+                <div className={styles.estimateRow}>
+                  <p className={styles.percentValue}>{forecastState.percent}</p>
+                  <div className={styles.probTrack} aria-hidden="true">
+                    <span
+                      className={styles.probFill}
+                      style={{
+                        width: `${Math.round(forecastState.probability * 100)}%`,
+                      }}
+                    />
+                  </div>
+                  <p className={styles.caveat}>
+                    Estimated chance of missing{" "}
+                    <strong>{forecastState.forecast.milestone_name}</strong> by
+                    its due date. {UNMEASURED_ACCURACY_COPY}
+                  </p>
+                </div>
+                <p>
+                  <a
+                    href={`/projects/${project}?kind=milestones&record=${forecastState.forecast.milestone_id}`}
+                    target={guided ? "_blank" : undefined}
+                    rel={guided ? "noopener" : undefined}
+                  >
+                    View source milestone
+                  </a>
+                </p>
+              </div>
+              <div className={styles.forecastEvidencePanel}>
+                <h3 className={styles.evidenceHeading}>Forecast inputs</h3>
+                <p className={styles.metaText}>
+                  Generated{" "}
+                  <time dateTime={forecastState.forecast.generated_at}>
+                    {formatGeneratedAtWithTimezone(
+                      forecastState.forecast.generated_at,
+                    )}
+                  </time>
+                </p>
+                <p className={styles.modelMeta}>
+                  Model version: {forecastState.forecast.model_version}
+                </p>
+                <dl className={styles.featureGrid}>
+                  {formatForecastFeatures(forecastState.forecast.features).map(
+                    (item) => (
+                      <div key={item.key} className={styles.featureCard}>
+                        <dt>{item.label}</dt>
+                        <dd>{item.value}</dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+                <p className={styles.metaText}>
+                  Current project records are shown separately from the
+                  fictional training dataset. The model estimates whether the
+                  next unfinished milestone due within 30 days will finish after
+                  its due date.{" "}
+                  <a
+                    href={`/projects/${project}?kind=work_items`}
+                    target={guided ? "_blank" : undefined}
+                    rel={guided ? "noopener" : undefined}
+                  >
+                    Review the work items behind the estimate
+                  </a>
+                  .
+                </p>
+                <details className={styles.evalDetails}>
+                  <summary>Model evaluation</summary>
+                  <p>{formatEvaluationSummary(forecastState.forecast)}</p>
+                </details>
+              </div>
+            </div>
           ) : (
-            <p role={forecast.status === "unavailable" ? "alert" : "status"}>
-              <strong>
-                {forecast.status === "unavailable"
-                  ? "Model unavailable."
-                  : "More project data needed."}
-              </strong>{" "}
-              {forecast.reason}
+            <p
+              className={styles.statusNotice}
+              role={forecastState.kind === "unavailable" ? "alert" : "status"}
+            >
+              <strong>{forecastState.title}</strong> {forecastState.reason}
             </p>
           )}
           <div className="actions">

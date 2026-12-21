@@ -2,12 +2,14 @@
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from random import Random
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 
 import sqlalchemy as sa
 from fastapi import Request
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from ppm_api.modules.delivery import service as delivery
 from ppm_api.modules.identity.service import Principal, now
@@ -17,11 +19,14 @@ from ppm_api.modules.ml.pipeline import build_dataset, evaluate
 from ppm_api.modules.ml.schemas import (
     TARGETS,
     DatasetInput,
+    GroundTruthFeedbackRequest,
     HistoryInput,
+    InferenceLogRequest,
     RunInput,
     Target,
 )
-from ppm_api.modules.ml.tables import datasets, histories, runs
+from ppm_api.modules.ml.tables import datasets, ground_truth, histories, inferences, registry, runs
+from ppm_api.schemas import FEEDBACK_SCHEMA_REVISION
 
 
 def admin(p: Principal) -> None:
@@ -497,3 +502,242 @@ async def ml_worker(engine: Any, id_: UUID, oid: UUID, uid: UUID) -> bool:
             )
             await stage(conn, job, "failed")
         return True
+
+
+async def _feedback_schema_ready(p: Principal) -> None:
+    revision = await p.conn.scalar(sa.text("SELECT version_num FROM alembic_version"))
+    if revision != FEEDBACK_SCHEMA_REVISION:
+        delivery.fail(503, "feedback_schema_unavailable: optional 0022 migration is not applied")
+
+
+def _drift_metric_names(evidence: dict[str, Any]) -> tuple[str, ...]:
+    target = str(evidence.get("target") or "").strip()
+    units = str(evidence.get("units") or "").strip()
+    if target == "delay":
+        return ("delay", "delay_days", "actual_delay_days", "calendar_days")
+    if target == "overrun":
+        return ("overrun", "overrun_pct", "percentage_points")
+    return tuple(dict.fromkeys(name for name in (target, units) if name))
+
+
+def _quantize_12_4(value: float | Decimal | None) -> Decimal | None:
+    if value is None:
+        return None
+    return Decimal(str(value)).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+
+
+async def log_inference(body: InferenceLogRequest, request: Request, p: Principal) -> dict:
+    admin(p)
+    await _feedback_schema_ready(p)
+    await delivery.get(p, "projects", body.project_id, True)
+    org_id = p.session["organization_id"]
+    reg_row = (
+        (
+            await p.conn.execute(
+                sa.select(registry).where(
+                    registry.c.id == body.registry_id,
+                    registry.c.project_id == body.project_id,
+                    registry.c.organization_id == org_id,
+                )
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if not reg_row:
+        delivery.fail(404, "Registry entry not found for this project")
+    idem_key = request.headers.get("idempotency-key", "").strip()
+    row_id = uuid5(org_id, f"ml_inference:{idem_key}") if idem_key else uuid4()
+    row = dict(
+        id=row_id,
+        organization_id=org_id,
+        project_id=body.project_id,
+        registry_id=body.registry_id,
+        actor_id=p.user["id"],
+        input_features=body.input_features,
+        predicted_value=_quantize_12_4(body.predicted_value),
+        prediction_interval_lower=_quantize_12_4(body.prediction_interval_lower),
+        prediction_interval_upper=_quantize_12_4(body.prediction_interval_upper),
+        confidence_score=_quantize_12_4(body.confidence_score),
+        created_at=now(),
+    )
+    inserted = (
+        (
+            await p.conn.execute(
+                pg_insert(inferences)
+                .values(**row)
+                .on_conflict_do_nothing(index_elements=["id"])
+                .returning(inferences)
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if inserted is None:
+        existing = (
+            (
+                await p.conn.execute(
+                    sa.select(inferences).where(
+                        inferences.c.id == row_id,
+                        inferences.c.organization_id == org_id,
+                    )
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if not existing or (
+            existing["project_id"] != body.project_id
+            or existing["registry_id"] != body.registry_id
+            or existing["input_features"] != body.input_features
+            or existing["predicted_value"] != row["predicted_value"]
+            or existing["prediction_interval_lower"] != row["prediction_interval_lower"]
+            or existing["prediction_interval_upper"] != row["prediction_interval_upper"]
+            or existing["confidence_score"] != row["confidence_score"]
+        ):
+            delivery.fail(409, "Idempotency key already used for a different inference payload")
+        return dict(existing)
+    await delivery.audit_change(p, request, "ml_inferences", dict(inserted), None)
+    return dict(inserted)
+
+
+async def record_feedback(body: GroundTruthFeedbackRequest, request: Request, p: Principal) -> dict:
+    admin(p)
+    await _feedback_schema_ready(p)
+    await delivery.get(p, "projects", body.project_id, True)
+    org_id = p.session["organization_id"]
+    if body.inference_id is not None:
+        inf_row = (
+            (
+                await p.conn.execute(
+                    sa.select(inferences).where(
+                        inferences.c.id == body.inference_id,
+                        inferences.c.project_id == body.project_id,
+                        inferences.c.organization_id == org_id,
+                    )
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if not inf_row:
+            delivery.fail(404, "Inference record not found for this project")
+    idem_key = request.headers.get("idempotency-key", "").strip()
+    row_id = uuid5(org_id, f"ml_feedback:{idem_key}") if idem_key else uuid4()
+    row = dict(
+        id=row_id,
+        organization_id=org_id,
+        project_id=body.project_id,
+        inference_id=body.inference_id,
+        metric_name=body.metric_name,
+        actual_value=_quantize_12_4(body.actual_value),
+        recorded_at=now(),
+        created_at=now(),
+    )
+    inserted = (
+        (
+            await p.conn.execute(
+                pg_insert(ground_truth)
+                .values(**row)
+                .on_conflict_do_nothing(index_elements=["id"])
+                .returning(ground_truth)
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if inserted is None:
+        existing = (
+            (
+                await p.conn.execute(
+                    sa.select(ground_truth).where(
+                        ground_truth.c.id == row_id,
+                        ground_truth.c.organization_id == org_id,
+                    )
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if not existing or (
+            existing["project_id"] != body.project_id
+            or existing["inference_id"] != body.inference_id
+            or existing["metric_name"] != body.metric_name
+            or existing["actual_value"] != row["actual_value"]
+        ):
+            delivery.fail(409, "Idempotency key already used for a different feedback payload")
+        return dict(existing)
+    await delivery.audit_change(p, request, "ml_ground_truth", dict(inserted), None)
+    return dict(inserted)
+
+
+async def get_model_drift_metrics(registry_id: UUID, p: Principal) -> dict:
+    admin(p)
+    await _feedback_schema_ready(p)
+    org_id = p.session["organization_id"]
+    reg_row = (
+        (
+            await p.conn.execute(
+                sa.select(registry).where(
+                    registry.c.id == registry_id,
+                    registry.c.organization_id == org_id,
+                )
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if not reg_row:
+        delivery.fail(404, "Registry entry not found")
+    allowed_metrics = _drift_metric_names(reg_row["evidence"])
+    if not allowed_metrics:
+        return dict(
+            registry_id=registry_id,
+            sample_count=0,
+            mean_absolute_error=None,
+            mean_error=None,
+        )
+    query = (
+        sa.select(
+            sa.func.count().label("sample_count"),
+            sa.func.avg(
+                sa.func.abs(
+                    sa.cast(inferences.c.predicted_value, sa.Numeric)
+                    - sa.cast(ground_truth.c.actual_value, sa.Numeric)
+                )
+            ).label("mean_absolute_error"),
+            sa.func.avg(
+                sa.cast(inferences.c.predicted_value, sa.Numeric)
+                - sa.cast(ground_truth.c.actual_value, sa.Numeric)
+            ).label("mean_error"),
+        )
+        .select_from(
+            inferences.join(
+                ground_truth,
+                sa.and_(
+                    ground_truth.c.inference_id == inferences.c.id,
+                    ground_truth.c.organization_id == inferences.c.organization_id,
+                    ground_truth.c.project_id == inferences.c.project_id,
+                    ground_truth.c.metric_name.in_(allowed_metrics),
+                ),
+            )
+        )
+        .where(
+            inferences.c.registry_id == registry_id,
+            inferences.c.organization_id == org_id,
+        )
+    )
+    result = (await p.conn.execute(query)).mappings().first()
+    sample_count = int(result["sample_count"]) if result else 0
+    mae = (
+        float(result["mean_absolute_error"])
+        if result and result["mean_absolute_error"] is not None
+        else None
+    )
+    me = float(result["mean_error"]) if result and result["mean_error"] is not None else None
+    return dict(
+        registry_id=registry_id,
+        sample_count=sample_count,
+        mean_absolute_error=mae,
+        mean_error=me,
+    )
