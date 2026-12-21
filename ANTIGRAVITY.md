@@ -1,5 +1,168 @@
 # Antigravity entry point — reviewed local checkpoint
 
+## Sol 6.2 candidate — Presentation nine-step review mode
+
+`Presentation` (`apps/web/components/presentation.tsx`) and `apps/web/app/presentation.css` introduce the dark charcoal presentation stage (`#232520` light / `#1c1e19` dark, amber `#ffcf65` accent), top `Exit` + `Review only · Off`/`On` pill toggle + project identity badge, adapted presenter guidance, and wrapped bottom progress bar with named accessible step indicators (`aria-current="step"`). `Review only` defaults **OFF** on entry and re-entry in Presentation React state only (never persisted or presented as a Viewer role), passing optional default-false `reviewOnly` and `onStateChange` props to `Delivery`, `Documents`, and `ProjectChat` to hide and execution-guard delivery/project writes (opening a truthful read-only work-item modal), document upload/reprocess/cancel/governance/delete/purge/link/cleanup/download-ticket POSTs, and AI chat/offline question POSTs while preserving read-only previews, deterministic briefings, dirty-editor confirmation modals, pending-mutation switch/double-submit blocks, `?step=1..9` history, arrow-key exemptions, and unchanged outside routes.
+
+## Sol 6.2 candidate — Integrations & jobs error tracing
+
+`Integrations` (`apps/web/components/integrations.tsx`), `ConnectorControls` (`apps/web/components/connector-controls.tsx`), and locally scoped `apps/web/components/integrations.module.css` add the four **Sync summaries** cards (`Sources`, `Rows checked` as `"Not reported"`, `Accepted` over final authorized imports only, and `Needs review` counting distinct `(job, page, row)` issues separately from unlocated errors and preview validation), an accessible **Sync history table** supporting CSV/GitHub/Jira plus unavailable/deleted/null/ML jobs without conflating domains, and hardened SSE progress (`Last-Event-ID`, sequence deduplication, `resync_required` snapshot reconciliation, `access_revoked` clearing sensitive detail and stopping reconnect, org-switch resets, and synchronous double-click guards) while preserving every existing connector setup, preview, sync, conflict, and cancellation contract.
+
+## Sol 6.2 candidate — History and model registry evidence
+
+History and Model registry remain separate authorized routes. The History model card compares explicit validation metrics and labels held-out evaluation separately. Registry detail requires matching run and project identities. Serving controls, private evaluation data, server governance and existing write contracts retain their current boundaries.
+
+
+## Sol 6.2 candidate — ML forecast labels and limitations
+
+Shared typed helper `apps/web/components/forecast-labels.ts` and locally scoped `apps/web/components/project-briefing.module.css` unify forecast display across `ProjectBriefing` (`/projects/[id]/forecasts` and Presentation), `ProjectDiagnosisModal` (`/`), and `ProjectChat` (`/ai`). Available forecasts show `<Badge>Synthetic training data</Badge>`, rounded probability (`0%`/`44%`/`100%`), ISO due date, visible `"Accuracy on real projects is unmeasured."`, timezone-qualified `generated_at`, readable feature units, `model_version`, and expandable `Model evaluation` (`model_brier`, `baseline_brier`, `train_size`, `test_size`). `insufficient` uses `"More project data needed."`, `unavailable` and invalid probabilities use `"Model unavailable."` with percentages suppressed, transport errors remain distinct, and `delivery.tsx` `forecastView` adds `History & models` (`/ml`) while preserving `Project overview`, `AI Chat`, and `Present project`. Backend, APIs, contracts, `delay-forecast.tsx`, and model outputs remain unchanged.
+
+## Sol 6.2 candidate — Agents & reviews evidence inspection
+
+`Agents` (`apps/web/components/agents.tsx`) and locally scoped `apps/web/components/agents.module.css` add an **Agents & reviews** two-pane queue above the preserved `Run details` tables while retaining `Agents & recommendation center`, analysis setup, pagination, cancellation, `SelectionPilot`, and guided/pilot flows unchanged. Selection is keyed by `(runId, itemKind, key)`, drafts reset on selection change, `detailLoading` stays separate from mutation `busy` so stalled reads can be superseded via `AbortController` + `detailSeqRef`, and the 1500 ms poll stops on terminal status or `401`/`403`/`404`. `All`, `Pending`, `Accepted`, and `Dismissed` filters count each item once from its highest `review.revision`, `resolveSpan` validates same-run uniqueness and exclusive `Array.from(source.text)` Unicode code-point bounds without synthesizing links, reason (`1–1000` characters) and optional suggestion score (`0–100`, up to 4 decimals) validate explicitly without silent truncation, and `412`/`428` conflicts preserve drafts while reloading authoritative revision without auto-retry.
+
+## Sol 6.2 candidate — AI Chat inspectable source trail
+
+`AssistantTurn` in `project-chat.tsx` now displays response attribution (`provider` / `model` captured per turn) and plain-text `answer.answer` first (preserving line breaks), separates `"From current records"` with per-turn `List` / `Table` buttons (`aria-pressed`, keyed by `answer.turn`, preserving the `table`/`tabular` default and zero extra requests), adds an expandable `Sources` disclosure below each reply deduplicated by `(kind, project_id, id, document_id)` with unique counting unit and project disambiguation for duplicate names, validates `citation()` against allowed kinds and UUIDs (requiring `document_id` for `document_citation` and hiding invalid names), labels available forecasts as synthetic training data while omitting percentages on unavailable forecasts, and explicitly states when no linked records were returned. Backend APIs, contracts, `RecordSelect`, `Modal`, global `.chat-answer`, and operations controls remain unchanged.
+
+## Sol 6.2 candidate — AI Chat composer drafts and send controls
+
+`ProjectChat` (`/ai`) now adds three scope-aware starter chips on the empty state (filling only blank drafts without sending), an auto-growing `Message` textarea (`2`–`6` lines, `maxLength={1500}`, quiet char count from `1200`), guarded `Ctrl+Enter`/`Cmd+Enter` submit (keeping `Enter` for newlines and ignoring IME/repeats/modified shortcuts), a right-aligned circular `Send message` button, single-request generation tracking with `draftRevisionRef` so newer typing or deliberate clearing survives late success or failure, inline `Stop waiting` local abort without claiming server cancellation, scoped `Retry message` / `Dismiss`, the 20-turn cap, and scroll-aware `Jump to latest` honoring `prefers-reduced-motion`. All backend contracts, `RecordSelect`, `Modal`, `.chat-answer`, guided layout, and operations controls remain untouched; `tests/browser/assessment.spec.ts` carries one owner-approved `toBeEnabled()` wait before `Next dimension` to avoid the pre-existing `assessments.tsx:356` `await load()` focus race.
+
+## Sol 6.2 candidate — AI Chat conversational layout
+
+The `/ai` workspace now leads with a slim header (`AI Chat`, scope badge, `Change project` disclosure containing the existing `RecordSelect`, `Operations & evidence` link, and `New chat`), centered `760px` reading column (`What would you like to review?` empty state), right-aligned user bubbles, left-aligned unboxed assistant turns with attribution, and a normal-flow rounded composer footer pairing `AI model` + mode pill with `Send message`. The entire `AI operations & evidence` section stays mounted below with `Back to AI Chat` focus return; guided step 8 keeps its embedded layout.
+
+## Sol 6.2 candidate — Document library cited source location
+
+The `/documents` workspace now places a compact, strictly validated **Cited source location** panel directly below the heading on direct citation URLs (never in guided `scopedProject` presentations), adds a responsive list/detail split with version-freshness badges and mismatch warnings, preserves later-page excerpts and literal pre-wrapped text with expandable version metadata, and keeps all upload, search, governance, download-ticket, and permission workflows intact.
+
+## Sol 6.2 candidate — Assessment answer navigation
+
+The assessment answer area shows authorized required-answer progress and provides keyboard-accessible dimension and next-unanswered links. The existing controls stay mounted and navigation preserves autosave, review, scoring, attachments, and permissions.
+
+
+## Sol 6.2 candidate — Daily capacity review
+
+Resource planning shows full-interval allocated hours, available hours, confirmed overload and calendar coverage. The day inspector and review filters reuse the authorized daily response. Focus returns to the opening day, while weekly reconciliation, team privacy and staffing workflows keep their existing behavior.
+
+
+## Sol 6.2 candidate — Work board views and opt-in lane browsing
+
+The isolated `/projects/[id]?kind=work_items` route adds `project-board.tsx` with a zero-write **Board / List** representation toggle (**List** focuses the accessible `Work items` table), keeps the current-page board as default with zero extra lane requests and preserved card button names, and adds an opt-in **Browse by status** switch (hidden in `guided` mode) that queries one bounded 20-row page per applicable lane (`backlog`, `ready`, `in_progress`, `done`) with independent loading, error+Retry, empty, pagination, bounded last-page retry, manual `Refresh lanes`, cancellation across filter/org changes, read-only `Work item details` modal for Viewers, and all writes preserved on the existing `RecordEditor` path. Read the [latest technical handoff](docs/handoffs/LATEST.md#sol-62-candidate--work-board-views-and-opt-in-lane-browsing) for details.
+
+## Sol 6.2 candidate — Project workspace seven-section navigation
+
+The isolated `/projects/[id]` route adds `project-workspace.tsx` with a scoped header (`All projects` return link, bounded project switcher, portfolio/owner/reported-health subtitle, keyboard-reachable `Jump to delivery sections` focus jump, and real ID-based `ML Forecasts`, `AI Chat`, and `Present project` links), 7-section primary navigation (`Overview`, `Work items`, `Milestones`, `Risks`, `Finance`, `Staffing`, `Evidence`), 4 KPI drilldown cards powered by `briefing.project` and `summary` (never nullable `summary.computed_health`), bounded latest delivery update and milestone timeline table, section context panels (per-currency exact-decimal Finance summary, project-only Staffing warning, Risk factors summary, lazy-loaded read-only Evidence panel), single shared briefing fetch passed into `ProjectBriefing`, and wrapped canonical `.delivery-tabs` preserving exact 15/14 button names, order, and role bounds. Read the [latest technical handoff](docs/handoffs/LATEST.md#sol-62-candidate--project-workspace-seven-section-navigation) for details.
+
+## Sol 6.2 candidate — Projects directory table and grid views
+
+The isolated `/projects` directory retains **Table** (`.data-table`) as its default layout, adds an opt-in responsive 3→2→1-column **Grid** toggle without refetching or resetting pagination, introduces a page-scoped **Filter health (on this page)** selector (`All`, `Needs review`, `Green`, `Amber`, `Red`, `Unknown`) joined via one bounded `command/snapshot`, adds bounded `Portfolio` and `Owner` joins, preserves `?portfolio=<id>` with a `portfolioReady` initial-fetch guard, and leaves the project detail editor untouched. Read the [latest technical handoff](docs/handoffs/LATEST.md#sol-62-candidate--projects-directory-table-and-grid-views) for details.
+
+## Sol 6.2 candidate — Portfolios comparison and allocation
+
+The isolated `/portfolios` route adds a compact header with organization context and the **Activity period** control (`30` / `90` / `365` days), renders a responsive 3→2→1-column portfolio card grid scoped to the current server page using a single bounded `command/snapshot` request, and pairs lifetime **Portfolio allocation** totals (exact decimal math preserving currencies, negative remaining, partial ledgers, and zero-budget unknowns) with on-demand `Budget totals` summary lookups while preserving `Programs`, `Goal alignment`, `PortfolioDashboard` (for Presentation), and all directory CRUD/audit actions. Read the [latest technical handoff](docs/handoffs/LATEST.md#sol-62-candidate--portfolios-comparison-and-allocation) for details.
+
+## Sol 6.2 candidate — Dashboard priority review overview
+
+The isolated Dashboard (`/`) compacts the welcome header into snapshot date, timezone, and scope context, ranks a deterministic copy of flagged items inside the charcoal **Projects to review** card with **Show all N to review** focus handoff, adds the **Health** / **Spend** breakdown switch with separate-currency signed-text fallbacks, and shows bounded owner lookup plus **Budget used** in **Projects in focus**. Read the [latest technical handoff](docs/handoffs/LATEST.md#sol-62-candidate--dashboard-priority-review-overview) for details.
+
+## Sol 6.2 candidate — paged scope choices
+
+Dashboard and Command center preserve their existing selectors and offer bounded server search for larger inventories. See the [technical handoff](docs/handoffs/LATEST.md#sol-62-candidate--paged-scope-choices).
+
+
+## Sol 6.2 candidate — Command center scoped views
+
+The isolated workspace preserves dashboard scope and date intervals into `/command-center` (`start`, `end`, optional `portfolio`), validates URL filters at the navigation boundary without broad fallback fetches, looks up valid portfolios outside the first 100 choices, aborts stale refreshes and exports across scope or organization switches, and renders all four scoped views (`Executive`, `Delivery`, `Risk`, `Resource`) with KPI tiles and separate-currency totals. Read the [latest technical handoff](docs/handoffs/LATEST.md#sol-62-candidate--command-center-scoped-views) for details.
+
+## Sol 6.2 candidate — diagnosis request isolation
+
+The isolated workspace isolates Dashboard diagnosis requests by drawer, organization, project, and model with a request generation counter and `AbortController`, displays reported versus computed health and timestamps, and preserves focus return and the separate Command center evidence drawer. Read the [latest technical handoff](docs/handoffs/LATEST.md#sol-62-candidate--diagnosis-request-isolation) for scope and verification.
+
+## Sol 6.2 candidate — exact record citations
+
+The isolated workspace adds exact project-record citation navigation. Read the [latest technical handoff](docs/handoffs/LATEST.md) for scope and validation.
+
+## Sol 6.2 candidate — shared navigation
+
+The isolated Sol 6.2 branch of work uses one shared workspace rail and a modal drawer through 1030 px. The candidate keeps the authenticated routes, current role checks, existing page search, notification feed and tutorial anchors. The current candidate handoff is recorded in [the latest technical handoff](docs/handoffs/LATEST.md).
+
+## 9 December 2026 — NVIDIA Build / NIM Nemotron chat provider support
+
+Added `"nvidia"` (`https://integrate.api.nvidia.com/v1`) provider support for AI Chat (`/ai` and `/` Diagnose modal) and `model-policy-v1` validation via opt-in `PPM_CHAT_NVIDIA_ENABLED`, `PPM_CHAT_NVIDIA_MODEL`, and `PPM_AI_NVIDIA_API_KEY` (kept disabled by default and forced off in all test/demo Compose files). See the [technical handoff](docs/handoffs/LATEST.md) and [local setup guide](docs/07-setup-and-deployment/LOCAL-DEVELOPMENT.md).
+
+## 6 December 2026 — shared analytics theme on port 3000
+
+The original workspace uses the shared analytics theme and a redesigned home
+dashboard. See the [technical handoff](docs/handoffs/LATEST.md) for the scoped
+data, browser checks and rollback image.
+
+## 6 December 2026 — local port-3000 presentation
+
+The original Sprint 13 checkout now serves the graphical portfolio dashboard
+and synthetic Ridge practice scenario on port 3000. The
+[technical handoff](docs/handoffs/LATEST.md) records the presenter route,
+verification and local rollback image.
+
+## 18 November 2026 — Sprint 13 PPM-13-001, PPM-13-002, and PPM-13-003 completed
+
+**Current task checkpoint:** Sprint 13 core packages PPM-13-001, PPM-13-002, and PPM-13-003 are complete and committed:
+- **PPM-13-001 (`d65228b`):** Disabled model registry, immutable evidence digests, append-only transition audit, and state machine (`ml_registry`, `ml_registry_heads`, `ml_registry_events`).
+- **PPM-13-002 (`02ee7e7`):** Migration `0022_inference_feedback.py`, `ml_inferences` and `ml_ground_truth` tables with PostgreSQL RLS and composite foreign keys, domain operations (`log_inference`, `record_feedback`, `get_model_drift_metrics`), thin FastAPI router adapters, and synchronized contracts (`openapi.json`, `schema.d.ts`).
+- **PPM-13-003 (`e045d67`):** Model Registry dashboard at `/ml/registry`, `ModelRegistryTable`, `EvaluationCard` (status badges, eligibility reasons), `GroundTruthForm` (closed-loop actuals capture), and responsive navigation integration.
+- **Test Suite (`9a425a5`):** `tests/test_inference_history.py` covering schema validation, multi-sample drift calculation, cross-tenant RLS isolation, and migration 0022 lifecycle.
+- **Verification:** 10/10 static checks passed cleanly (`npm run check:static`). 444 offline passes (1 OCR skip, 179 integration deselected, 2 compiled scikit-learn DLLs blocked by Windows App Control). 512 Markdown files and 6,765 local links/anchors pass with 0 errors (`check_documentation.py`).
+- **Safety Invariant:** All models remain hard-disabled (`models_disabled`); no live serving. Gate AT17 remains strictly **BLOCKED**. Normal database schema remains `0020_guided_cloud_timeout` until production rollout; migrations 0021 and 0022 verified on disposable `ppm_test`.
+- **Next recommended task:** Sprint 14 (Predictive Delivery Risk Models & PMO Copilot).
+
+
+**Current task checkpoint (quarantined offline):** AT17 qualification review
+packet prepared only. Corpus `tests/fixtures/agent_v2_cloud_quality.json` verified (`c13f5ad5…`), internal status
+`draft_requires_independent_review`. Strategy hash recomputed from 9 active source modules: `212d142d…`
+(prior `f9c761cd…` and `f5616c25…` bindings are stale). 54 calibration cases separated from 54 held-out cases;
+hold-out quarantine policy strictly forbids exposing held-out examples to prompt tuning. Unresolved label
+items identified; `risk_extraction` (role: `risk`, provider: `puter`) proposed to qualify first. Codified rubric
+(P>=90%, R>=80%, A>=90%, 100% canonical, zero citations/numbers/privacy errors, P95<=20s), independent reviewer
+checklist, and bounded 12-call benchmark plan defined. No model calls, reviewer contact, pilot restart, or database
+changes made; AT17 remains BLOCKED. PPM-13-001 disabled implementation remains verified and uncommitted;
+PPM-13-002/003 not started.
+
+
+## 11 November 2026 — PPM-13-001 authorized disabled implementation
+
+**Current task checkpoint (Sprint 13 handoff maintained in uncommitted planning documentation):** only PPM-13-001 application changes and isolated
+tests are authorized. Disabled eligibility/registry/evidence/audit controls are
+verified: 97 Linux cases, 444 offline passes (one OCR skip), contracts and disposable
+migration/RLS checks pass. Genuine model qualification and
+promotion remain BLOCKED. PPM-13-002/003 are not started. Schema 0021 is optional and
+tested only in disposable ppm_test; unchanged 0020 remains compatible. No normal/demo
+database or provider setting changed. No pilot restart, commit, push or deployment.
+Both stopped experiments stay separate; human_reviewed=false; AT17 remains BLOCKED.
+The documentation-only authorization statements below describe the earlier closeout.
+
+
+## 11 November 2026 — merged checkpoint and Sprint 13 readiness
+
+**Verified closeout (Sprint 12.1 closeout maintained in uncommitted local planning/reference documentation):** PR #8 merged into main at
+`81b08e8` on 11 November (08:03 IST), from reviewed head `db566b9`.
+Both final hosted CI jobs and CodeRabbit passed; all seven inline threads are
+resolved. Reviews are comments, not human approval. The final hosted run records
+587 backend passes and 30 browser passes with five gated browser skips.
+
+Sprint 12.1 software is complete and merged. Both authorized experiments are
+stopped separately with `insufficient_data`, zero reserved cases measured and
+`human_reviewed=false`; **S12.1-A4 is unmet and AT17 remains BLOCKED**.
+Recorded normal schema is 0020; no database or runtime state was rechecked here.
+The Sprint 13 readiness plan (maintained in uncommitted planning documentation) orders eligibility/promotion,
+inference history/feedback, then dashboards. Sprint 13 is **planned, not started**;
+disabled-model implementation and genuine qualification are separate gates.
+Current authorization is documentation/planning only. No pilot restart, provider
+call/settings change, database change, commit, push or deployment.
+
+Earlier entries below are historical checkpoints; their pending/open/uncommitted
+statements describe their dates and are superseded by this verified closeout.
+
 ## 11 November 2026 — three review batches complete; broad filters restored
 
 All three full CodeRabbit batches completed (100, 100 and 72 selected paths).

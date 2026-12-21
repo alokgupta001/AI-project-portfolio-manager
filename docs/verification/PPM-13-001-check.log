@@ -1,0 +1,108 @@
+
+> enterprise-ppm@0.1.0 check
+> node scripts/check-quality.mjs
+
+
+Running Python lint
+All checks passed!
+
+Running Python format
+273 files already formatted
+
+Running Python types
+Success: no issues found in 126 source files
+
+Running Source preservation
+PASS: 7 preserved sources/prompts match SHA256 manifest
+
+Running contracts:check
+
+> enterprise-ppm@0.1.0 contracts:check
+> node scripts/contracts.mjs --check
+
+OpenAPI and TypeScript contracts match.
+
+Running lint
+
+> enterprise-ppm@0.1.0 lint
+> eslint apps/web packages/contracts/src tests/browser tests/tooling playwright.config.ts scripts/check-quality.mjs scripts/check-identity-browser.mjs scripts/browser-evidence.mjs
+
+
+Running typecheck
+
+> enterprise-ppm@0.1.0 typecheck
+> npm run typecheck --workspace @ppm/web
+
+
+> @ppm/web@0.1.0 typecheck
+> tsc --noEmit
+
+
+Running typecheck:browser
+
+> enterprise-ppm@0.1.0 typecheck:browser
+> tsc --project tsconfig.browser.json
+
+
+Running format:check
+
+> enterprise-ppm@0.1.0 format:check
+> prettier --check apps/web packages/contracts/src tests/browser tests/tooling package.json tsconfig.browser.json playwright.config.ts scripts/check-quality.mjs scripts/check-identity-browser.mjs scripts/browser-evidence.mjs
+
+Checking formatting...
+All matched files use Prettier code style!
+
+Running test:tooling
+
+> enterprise-ppm@0.1.0 test:tooling
+> node --test tests/tooling/*.test.mjs
+
+Preserved 1 historical browser artifacts; fresh evidence: C:\Users\alokg\OneDrive\Documents\Codex\enterprise-ppm\artifacts\local\tooling-tests\evidence-tGR4wy\artifacts\local\browser-evidence\run-aMVyxj
+Preserved 1 historical browser artifacts; fresh evidence: C:\Users\alokg\OneDrive\Documents\Codex\enterprise-ppm\artifacts\local\tooling-tests\evidence-7oM8VP\artifacts\local\browser-evidence\run-H27vTM
+Preserved 0 historical browser artifacts; fresh evidence: C:\Users\alokg\OneDrive\Documents\Codex\enterprise-ppm\artifacts\local\tooling-tests\evidence-gHkcDq\artifacts\local\browser-evidence\run-9C4H7Q
+✔ all cleanup runs and the original browser failure remains primary (3.9554ms)
+✔ restore failure remains primary and shutdown still runs (0.2917ms)
+✔ shutdown failure fails an otherwise successful run (0.2111ms)
+✔ successful acceptance returns its result after cleanup (0.1528ms)
+✔ restores exact uncommitted binary evidence and retains the fresh render (25.2095ms)
+✔ restores deleted nested evidence even when a browser run throws (19.2127ms)
+✔ does not discard new evidence or overwrite subsequent work on a second restore (17.271ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 193.2662
+
+Running Backend unit tests
+........................................................................ [ 16%]
+........................................................................ [ 32%]
+........................................................................ [ 48%]
+.........................................................s.............. [ 64%]
+........................................................................ [ 80%]
+........................................................................ [ 97%]
+.............                                                            [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\alokg\OneDrive\Documents\Codex\enterprise-ppm\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+444 passed, 1 skipped, 174 deselected, 1 warning in 43.99s
+┌─────────┬───────────────────────┬──────────┬─────────┐
+│ (index) │ name                  │ status   │ seconds │
+├─────────┼───────────────────────┼──────────┼─────────┤
+│ 0       │ 'Python lint'         │ 'passed' │ '0.2'   │
+│ 1       │ 'Python format'       │ 'passed' │ '0.2'   │
+│ 2       │ 'Python types'        │ 'passed' │ '2.4'   │
+│ 3       │ 'Source preservation' │ 'passed' │ '0.1'   │
+│ 4       │ 'contracts:check'     │ 'passed' │ '5.6'   │
+│ 5       │ 'lint'                │ 'passed' │ '8.6'   │
+│ 6       │ 'typecheck'           │ 'passed' │ '4.0'   │
+│ 7       │ 'typecheck:browser'   │ 'passed' │ '3.1'   │
+│ 8       │ 'format:check'        │ 'passed' │ '4.4'   │
+│ 9       │ 'test:tooling'        │ 'passed' │ '0.6'   │
+│ 10      │ 'Backend unit tests'  │ 'passed' │ '46.4'  │
+└─────────┴───────────────────────┴──────────┴─────────┘

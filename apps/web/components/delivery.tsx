@@ -1,11 +1,33 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { apiError } from "./api-error";
 import { createApiClient } from "@ppm/contracts";
 import type { components } from "@ppm/contracts/schema";
-import { PortfolioDashboard } from "./portfolio-dashboard";
+import { PortfolioComparison, subtractDecimals } from "./portfolio-comparison";
+import {
+  ProjectBudgetSummary,
+  ProjectGrid,
+  ProjectHealthBadge,
+  ProjectsHeader,
+  matchesHealthFilter,
+  useProjectDirectoryJoins,
+  type ProjectHealthFilter,
+  type ProjectLayout,
+} from "./project-directory";
 import { ProjectBriefing } from "./project-briefing";
+import { ProjectBoard, WorkItemDetailsModal } from "./project-board";
+import {
+  DeliverySectionsMeta,
+  type PrimarySection,
+  ProjectOverviewSummary,
+  ProjectPrimaryNav,
+  ProjectSectionContextPanel,
+  ProjectWorkspaceHeader,
+  sectionGroupForKind,
+  useProjectBriefing,
+  useProjectContextData,
+} from "./project-workspace";
 import { Icon } from "./icon";
 import {
   Badge,
@@ -32,6 +54,40 @@ import {
 type Client = ReturnType<typeof createApiClient>;
 type Account = components["schemas"]["AccountView"];
 type Summary = components["schemas"]["SummaryView"];
+
+const projectLinkKinds = [
+  "work_items",
+  "risks",
+  "milestones",
+  "baselines",
+  "metric_plans",
+  "blockers",
+  "status_updates",
+  "budget_lines",
+  "expenditures",
+  "allocations",
+] as const satisfies readonly Kind[];
+
+function isProjectLinkKind(
+  value: string | null,
+): value is (typeof projectLinkKinds)[number] {
+  return projectLinkKinds.some((kind) => kind === value);
+}
+
+type ProjectCitation = { projectId: string; kind: string | null; id: string };
+
+function recordFields(record: DeliveryRecord) {
+  const { data } = record;
+  return [
+    ["Type", labels[data.kind]],
+    ["Revision", record.revision],
+    ["Status", "status" in data ? data.status : null],
+    ["Due date", "due_date" in data ? data.due_date : null],
+    ["Actual date", "actual_date" in data ? data.actual_date : null],
+    ["Start date", "start_date" in data ? data.start_date : null],
+    ["End date", "end_date" in data ? data.end_date : null],
+  ] as const;
+}
 function check<T>(r: { data?: T; error?: unknown; response: Response }): T {
   if (!r.response.ok) {
     throw new Error(apiError(r.error, r.response.status));
@@ -286,6 +342,8 @@ export function RecordEditor({
   currency,
   resourceId,
   client,
+  reviewOnly = false,
+  onStateChange,
   onSaved,
   onClose,
 }: {
@@ -296,6 +354,8 @@ export function RecordEditor({
   currency?: string;
   resourceId?: string;
   client: Client;
+  reviewOnly?: boolean;
+  onStateChange?: (state: { dirty: boolean; pending: boolean }) => void;
   onSaved: () => void;
   onClose: () => void;
 }) {
@@ -326,6 +386,15 @@ export function RecordEditor({
   const [command] = useState(() => crypto.randomUUID());
   const dirty = JSON.stringify(values) !== originalValues || reason !== "";
   useEffect(() => {
+    onStateChange?.({ dirty, pending: busy });
+  }, [dirty, busy, onStateChange]);
+  useEffect(
+    () => () => {
+      onStateChange?.({ dirty: false, pending: false });
+    },
+    [onStateChange],
+  );
+  useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -335,6 +404,10 @@ export function RecordEditor({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   async function save() {
+    if (reviewOnly) {
+      setError("Review only is enabled. Turn it off to save changes.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -704,11 +777,15 @@ export function Delivery({
   client,
   transport,
   guided,
+  reviewOnly = false,
+  onStateChange,
 }: {
   account: Account;
   client: Client;
   transport: typeof fetch;
   guided?: { id: string; tab?: Kind };
+  reviewOnly?: boolean;
+  onStateChange?: (state: { dirty: boolean; pending: boolean }) => void;
 }) {
   const path = usePathname();
   const projectId =
@@ -723,57 +800,60 @@ export function Delivery({
   const [kind, setKind] = useState<Kind>(
     guided?.tab || (projectId ? "work_items" : top),
   );
+  const [citation, setCitation] = useState<ProjectCitation | null>(null);
+  const [primarySection, setPrimarySection] =
+    useState<PrimarySection>("overview");
+  const deliveryTabsRef = useRef<HTMLElement | null>(null);
+  const registerRef = useRef<HTMLElement | null>(null);
+  const pendingFocusRegister = useRef(false);
+  const [workViewMode, setWorkViewMode] = useState<"board" | "list">("board");
+  const [readonlyWork, setReadonlyWork] = useState<DeliveryRecord | null>(null);
+  const [reviewWork, setReviewWork] = useState<DeliveryRecord | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const citationGeneration = useRef(0);
+  const linkedProjectId = guided || forecastView ? undefined : projectId;
   useEffect(() => {
-    const target = new URLSearchParams(window.location.search).get("kind");
-    if (
-      projectId &&
-      [
-        "work_items",
-        "risks",
-        "milestones",
-        "baselines",
-        "metric_plans",
-        "blockers",
-        "status_updates",
-        "budget_lines",
-        "expenditures",
-        "allocations",
-      ].includes(target || "")
-    )
-      setKind(target as Kind);
-  }, [projectId]);
+    if (!linkedProjectId) return;
+    function readSelection() {
+      citationGeneration.current++;
+      const params = new URLSearchParams(window.location.search);
+      const kind = params.get("kind");
+      const id = params.get("record");
+      setKind(isProjectLinkKind(kind) ? kind : "work_items");
+      setCitation(
+        id && linkedProjectId ? { projectId: linkedProjectId, kind, id } : null,
+      );
+      setQ("");
+      setOffset(0);
+      setStatus("");
+      setArchived(false);
+    }
+    readSelection();
+    window.addEventListener("popstate", readSelection);
+    return () => window.removeEventListener("popstate", readSelection);
+  }, [linkedProjectId]);
   const [rows, setRows] = useState<DeliveryRecord[]>([]);
-  const [summary, setSummary] = useState<Summary | null>(null);
+
   const [portfolio, setPortfolio] = useState<
     components["schemas"]["PortfolioSummary"] | null
   >(null);
+  const [portfolioSummaryLoading, setPortfolioSummaryLoading] = useState(false);
+  const portfolioSummaryGen = useRef(0);
+  useEffect(() => {
+    setWorkViewMode("board");
+    setReadonlyWork(null);
+    pendingFocusRegister.current = false;
+  }, [account.organization_id, projectId]);
+  const portfolioSummaryAbort = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      portfolioSummaryGen.current += 1;
+      portfolioSummaryAbort.current?.abort();
+    },
+    [account.organization_id],
+  );
   const [settings, setSettings] = useState<DeliveryRecord | null>(null);
   const [q, setQ] = useState("");
-  useEffect(() => {
-    const query = new URLSearchParams(window.location.search);
-    const target = query.get("record");
-    if (!projectId || !target || query.get("kind") !== kind) return;
-    let live = true;
-    void client
-      .GET("/api/v1/delivery/{kind}/{id_}", {
-        params: { path: { kind, id_: target } },
-      })
-      .then((response) => {
-        const record = check(response);
-        if (
-          live &&
-          "project_id" in record.data &&
-          record.data.project_id === projectId
-        )
-          setQ(record.data.name);
-      })
-      .catch(() => {
-        if (live) setError("This record is unavailable in your current scope.");
-      });
-    return () => {
-      live = false;
-    };
-  }, [client, kind, projectId]);
   const [status, setStatus] = useState("");
   const [industry, setIndustry] = useState("");
   const [sort, setSort] = useState<"name" | "updated">("name");
@@ -783,6 +863,15 @@ export function Delivery({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    if (!pendingFocusRegister.current || workViewMode !== "list") return;
+    const table = registerRef.current?.querySelector<HTMLTableElement>("table");
+    if (!table) return;
+    pendingFocusRegister.current = false;
+    table.setAttribute("tabindex", "-1");
+    table.scrollIntoView({ block: "nearest", behavior: "instant" });
+    table.focus();
+  }, [loading, workViewMode, kind]);
   const [editor, setEditor] = useState<{
     kind: Kind;
     row: DeliveryRecord | null;
@@ -793,12 +882,167 @@ export function Delivery({
   const [timeline, setTimeline] = useState<DeliveryRecord[]>([]);
   const [refresh, setRefresh] = useState(0);
   const [portfolioFilter, setPortfolioFilter] = useState("");
+  const [portfolioReady, setPortfolioReady] = useState(false);
+  const [projectLayout, setProjectLayout] = useState<ProjectLayout>("table");
+  const [healthFilter, setHealthFilter] = useState<ProjectHealthFilter>("All");
+  const organizationId = account.organization_id;
+  const projectKey = projectId
+    ? JSON.stringify([organizationId, projectId, refresh])
+    : "";
+  const [projectResult, setProjectResult] = useState<{
+    key: string;
+    client: Client;
+    summary?: Summary;
+    error?: string;
+  } | null>(null);
+  const currentProject =
+    projectResult?.key === projectKey && projectResult.client === client
+      ? projectResult
+      : null;
+  const summary = currentProject?.summary;
+  const activeCitation =
+    linkedProjectId && citation?.projectId === linkedProjectId
+      ? citation
+      : null;
+  const linkKind =
+    isProjectLinkKind(activeCitation?.kind ?? null) &&
+    activeCitation?.kind === kind
+      ? kind
+      : null;
+  const recordId =
+    activeCitation &&
+    /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(activeCitation.id)
+      ? activeCitation.id.toLowerCase()
+      : null;
+  const recordKey =
+    linkKind && recordId
+      ? JSON.stringify([projectKey, linkKind, recordId])
+      : "";
+  const [linkedResult, setLinkedResult] = useState<{
+    key: string;
+    client: Client;
+    record: DeliveryRecord | null;
+  } | null>(null);
+  const currentLink =
+    linkedResult?.key === recordKey && linkedResult.client === client
+      ? linkedResult
+      : null;
+  const linkedRecord = currentLink?.record;
+  const linkedBaseline =
+    linkKind === "baselines"
+      ? summary?.baselines.find(({ id }) => id === recordId)
+      : undefined;
+  const linkUnavailable =
+    activeCitation &&
+    (!linkKind ||
+      !recordId ||
+      Boolean(currentProject?.error) ||
+      (linkKind === "baselines" && Boolean(summary) && !linkedBaseline) ||
+      currentLink?.record === null);
+  useEffect(() => {
+    if (!projectId) return;
+    let current = true;
+    void client
+      .GET("/api/v1/delivery/project-summary/{id_}", {
+        params: { path: { id_: projectId } },
+      })
+      .then((response) => {
+        const details = check(response);
+        const project = details.project;
+        if (
+          project.id !== projectId ||
+          project.organization_id !== organizationId ||
+          project.data.kind !== "projects"
+        ) {
+          throw new Error("This project is unavailable in your current scope.");
+        }
+        if (current)
+          setProjectResult({ key: projectKey, client, summary: details });
+      })
+      .catch((error: unknown) => {
+        if (current)
+          setProjectResult({
+            key: projectKey,
+            client,
+            error:
+              error instanceof Error ? error.message : "Project unavailable",
+          });
+      });
+    return () => {
+      current = false;
+    };
+  }, [client, organizationId, projectId, projectKey]);
+
+  useEffect(() => {
+    if (!summary || !linkKind || linkKind === "baselines" || !recordId) return;
+    const generation = ++citationGeneration.current;
+    void client
+      .GET("/api/v1/delivery/{kind}/{id_}", {
+        params: { path: { kind: linkKind, id_: recordId } },
+      })
+      .then((response) => {
+        const record = check(response);
+        const data = record.data;
+        if (
+          record.id !== recordId ||
+          record.organization_id !== organizationId ||
+          data.kind !== linkKind ||
+          !("project_id" in data) ||
+          data.project_id !== summary.project.id ||
+          data.archived
+        ) {
+          throw new Error("Linked record unavailable");
+        }
+        if (generation === citationGeneration.current) {
+          setLinkedResult({ key: recordKey, client, record });
+          setQ(data.name);
+          setOffset(0);
+        }
+      })
+      .catch(() => {
+        if (generation === citationGeneration.current) {
+          setLinkedResult({ key: recordKey, client, record: null });
+          setQ("");
+          setOffset(0);
+        }
+      });
+    return () => {
+      citationGeneration.current++;
+    };
+  }, [client, organizationId, summary, linkKind, recordId, recordKey]);
   useEffect(() => {
     setPortfolioFilter(
       new URLSearchParams(window.location.search).get("portfolio") || "",
     );
+    setPortfolioReady(true);
   }, []);
+  const isProjectsDirectory = top === "projects" && !projectId;
+  const projectJoins = useProjectDirectoryJoins({
+    enabled: isProjectsDirectory && portfolioReady,
+    organizationId,
+    portfolioFilter,
+    refresh,
+    transport,
+  });
+  function changePortfolioScope(nextPortfolio: string) {
+    setPortfolioFilter(nextPortfolio);
+    setOffset(0);
+    setHealthFilter("All");
+    const url = new URL(window.location.href);
+    if (nextPortfolio) url.searchParams.set("portfolio", nextPortfolio);
+    else url.searchParams.delete("portfolio");
+    window.history.replaceState(null, "", url);
+  }
+  function resetProjectFilters() {
+    setQ("");
+    setIndustry("");
+    setStatus("");
+    setArchived(false);
+    setHealthFilter("All");
+    setOffset(0);
+  }
   useEffect(() => {
+    if (isProjectsDirectory && !portfolioReady) return;
     let valid = true;
     setLoading(true);
     setError("");
@@ -831,18 +1075,10 @@ export function Delivery({
               },
             }),
           );
-          const details = projectId
-            ? check(
-                await client.GET("/api/v1/delivery/project-summary/{id_}", {
-                  params: { path: { id_: projectId } },
-                }),
-              )
-            : null;
           if (valid) {
             setRows(list.items);
             setTotal(list.total);
             setSettings(config.items[0] || null);
-            setSummary(details);
             setTimeline([]);
           }
           if (projectId && kind === "milestones") {
@@ -860,7 +1096,6 @@ export function Delivery({
           if (valid) {
             setError(e instanceof Error ? e.message : "Could not load");
             setRows([]);
-            setSummary(null);
           }
         } finally {
           if (valid) setLoading(false);
@@ -882,6 +1117,8 @@ export function Delivery({
     offset,
     refresh,
     portfolioFilter,
+    portfolioReady,
+    isProjectsDirectory,
     client,
   ]);
   const canWrite =
@@ -890,6 +1127,20 @@ export function Delivery({
       (projectId
         ? Boolean(summary?.can_edit)
         : kind === "projects" && account.role === "Project Manager"));
+  const effectiveCanWrite = !reviewOnly && canWrite;
+  const canEditProject = !reviewOnly && Boolean(summary?.can_edit);
+  function openEditor(nextKind: Kind, row: DeliveryRecord | null) {
+    if (reviewOnly) return;
+    setEditor({ kind: nextKind, row });
+  }
+  const displayRows = isProjectsDirectory
+    ? rows.filter((row) =>
+        matchesHealthFilter(
+          healthFilter,
+          projectJoins.metricsByProject.get(row.id),
+        ),
+      )
+    : rows;
   const tabs: Kind[] = projectId
     ? [
         "work_items",
@@ -922,25 +1173,137 @@ export function Delivery({
       : top === "portfolios"
         ? ["portfolios", "programs", "alignments"]
         : ["projects"];
-  function tab(k: Kind) {
+  function clearCitation(nextKind: Kind, replaceUrl = false) {
+    citationGeneration.current++;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("record");
+    if (nextKind !== kind) url.searchParams.set("kind", nextKind);
+    if (replaceUrl) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
+    setCitation(null);
+    setLinkedResult(null);
+  }
+  function dismissCitation() {
+    clearCitation(kind);
+    setQ("");
+    setOffset(0);
+    setStatus("");
+    setArchived(false);
+    searchInput.current?.focus();
+  }
+  const activePrimary: PrimarySection =
+    primarySection === "evidence"
+      ? "evidence"
+      : primarySection === "overview" && kind === "work_items" && !citation
+        ? "overview"
+        : sectionGroupForKind(kind).primary;
+  const projectBriefing = useProjectBriefing({
+    enabled: Boolean(projectId && !guided && !forecastView),
+    projectId,
+    organizationId,
+    refresh,
+    transport,
+  });
+  const projectContext = useProjectContextData({
+    enabled: Boolean(projectId && !guided && !forecastView),
+    projectId,
+    organizationId,
+    refresh,
+    transport,
+  });
+  function jumpToSections() {
+    const el = deliveryTabsRef.current;
+    if (!el) return;
+    el.scrollIntoView({ block: "start", behavior: "instant" });
+    el.focus();
+  }
+  function selectPrimary(next: PrimarySection, targetKind?: Kind) {
+    setPrimarySection(next);
+    if (next === "evidence") {
+      requestAnimationFrame(() => {
+        document
+          .getElementById("project-evidence")
+          ?.scrollIntoView({ block: "start", behavior: "instant" });
+      });
+      return;
+    }
+    const destination: Kind =
+      targetKind ??
+      (next === "overview"
+        ? "work_items"
+        : next === "milestones"
+          ? "milestones"
+          : next === "risks"
+            ? "risks"
+            : next === "finance"
+              ? "budget_lines"
+              : next === "staffing"
+                ? "allocations"
+                : "work_items");
+    if (destination !== kind || activeCitation) {
+      tab(destination, next);
+    }
+  }
+  function tab(k: Kind, nextPrimary?: PrimarySection) {
+    if (activeCitation) clearCitation(k);
     setKind(k);
+    if (nextPrimary) {
+      setPrimarySection(nextPrimary);
+    } else if (projectId) {
+      setPrimarySection(sectionGroupForKind(k).primary);
+    }
     setOffset(0);
     setQ("");
     setStatus("");
     setArchived(false);
+    portfolioSummaryGen.current += 1;
+    portfolioSummaryAbort.current?.abort();
+    setPortfolioSummaryLoading(false);
     setPortfolio(null);
   }
-  async function audit(row: DeliveryRecord) {
+  async function loadPortfolioSummary(id: string) {
+    const gen = ++portfolioSummaryGen.current;
+    portfolioSummaryAbort.current?.abort();
+    const controller = new AbortController();
+    portfolioSummaryAbort.current = controller;
+    setPortfolio(null);
+    setPortfolioSummaryLoading(true);
+    setError("");
     try {
-      setHistory(
-        check(
-          await client.GET("/api/v1/delivery/history/{kind}/{id_}", {
-            params: { path: { kind: row.data.kind, id_: row.id } },
-          }),
-        ),
+      const result = check(
+        await client.GET("/api/v1/delivery/portfolio-summary/{id_}", {
+          params: { path: { id_: id } },
+          signal: controller.signal,
+        }),
       );
+      if (gen === portfolioSummaryGen.current && !controller.signal.aborted) {
+        setPortfolio(result);
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "History unavailable");
+      if (gen === portfolioSummaryGen.current && !controller.signal.aborted) {
+        setError(e instanceof Error ? e.message : "Budget totals unavailable");
+      }
+    } finally {
+      if (gen === portfolioSummaryGen.current && !controller.signal.aborted) {
+        setPortfolioSummaryLoading(false);
+      }
+    }
+  }
+  async function audit(row: DeliveryRecord, fromCitation = false) {
+    const generation = citationGeneration.current;
+    try {
+      const entries = check(
+        await client.GET("/api/v1/delivery/history/{kind}/{id_}", {
+          params: { path: { kind: row.data.kind, id_: row.id } },
+        }),
+      );
+      if (!fromCitation || generation === citationGeneration.current) {
+        setHistory(entries);
+      }
+    } catch (e) {
+      if (!fromCitation || generation === citationGeneration.current) {
+        setError(e instanceof Error ? e.message : "History unavailable");
+      }
     }
   }
   if (forecastView && projectId) {
@@ -964,6 +1327,9 @@ export function Delivery({
                 >
                   AI Chat
                 </a>
+                <a className="button secondary" href="/ml">
+                  History &amp; models
+                </a>
                 <a className="button primary" href={`/present/${projectId}`}>
                   Present project
                 </a>
@@ -971,7 +1337,7 @@ export function Delivery({
             )}
           </nav>
         </section>
-        {error ? (
+        {currentProject?.error || error ? (
           <StatePanel
             title="Project unavailable"
             kind="error"
@@ -981,7 +1347,7 @@ export function Delivery({
               </Button>
             }
           >
-            {error}
+            {currentProject?.error || error}
           </StatePanel>
         ) : match ? (
           <ProjectBriefing
@@ -1010,8 +1376,43 @@ export function Delivery({
           </p>
         </section>
       )}
-      {top === "portfolios" ? (
-        <PortfolioDashboard transport={transport} />
+      {projectId ? (
+        <>
+          <ProjectWorkspaceHeader
+            projectId={projectId}
+            summary={summary}
+            context={projectContext}
+            guided={Boolean(guided)}
+            isAdmin={account.role === "Admin"}
+            onJumpToSections={jumpToSections}
+          />
+          {!guided && (
+            <ProjectPrimaryNav
+              projectId={projectId}
+              activePrimary={activePrimary}
+              onSelect={(section) => selectPrimary(section)}
+            />
+          )}
+        </>
+      ) : top === "portfolios" && kind === "portfolios" ? (
+        <PortfolioComparison
+          account={account}
+          transport={transport}
+          rows={rows}
+          total={total}
+          offset={offset}
+          pageSize={20}
+          loading={loading}
+          onLoadSummary={(id) => void loadPortfolioSummary(id)}
+        />
+      ) : isProjectsDirectory ? (
+        <ProjectsHeader
+          joins={projectJoins}
+          portfolioFilter={portfolioFilter}
+          onPortfolioChange={changePortfolioScope}
+          healthFilter={healthFilter}
+          onHealthChange={setHealthFilter}
+        />
       ) : (
         <section className="page-heading">
           <div>
@@ -1021,7 +1422,9 @@ export function Delivery({
                 ? summary?.project.data.name || "Project workspace"
                 : top === "settings"
                   ? "Organization setup"
-                  : labels[top]}
+                  : top === "portfolios"
+                    ? "Portfolios"
+                    : labels[top]}
             </h1>
             <p className="lead">
               {projectId
@@ -1066,9 +1469,9 @@ export function Delivery({
           </div>
         </section>
       )}
-      {error && (
+      {(error || (currentProject?.error && !activeCitation)) && (
         <p role="alert" className="notice error">
-          {error}{" "}
+          {error || currentProject?.error}{" "}
           <button onClick={() => setRefresh((v) => v + 1)}>Reload</button>
         </p>
       )}
@@ -1081,10 +1484,8 @@ export function Delivery({
         <StatePanel
           title="Configure your organization first"
           action={
-            account.role === "Admin" ? (
-              <Button
-                onClick={() => setEditor({ kind: "settings", row: null })}
-              >
+            account.role === "Admin" && !reviewOnly ? (
+              <Button onClick={() => openEditor("settings", null)}>
                 Configure organization
               </Button>
             ) : undefined
@@ -1094,46 +1495,72 @@ export function Delivery({
           delivery records.
         </StatePanel>
       )}
+      {projectId && !guided && activePrimary !== "overview" && (
+        <ProjectSectionContextPanel
+          activePrimary={activePrimary}
+          projectId={projectId}
+          summary={summary}
+          briefing={projectBriefing}
+          organizationId={organizationId}
+          refresh={refresh}
+          transport={transport}
+          onSelectKind={(nextKind) => tab(nextKind)}
+        />
+      )}
       {summary && (
         <>
-          <div className="metrics-grid">
-            <MetricCard
-              label="Reported health"
-              value={
-                summary.project.data.kind === "projects"
-                  ? summary.project.data.reported_health
-                  : "Unknown"
-              }
-              detail="Status recorded by the project team"
-            />
-            <MetricCard
-              label="Approved budget"
-              value={
-                summary.money.length
-                  ? summary.money
-                      .map((m) => `${m.currency} ${m.approved_budget}`)
-                      .join(" · ")
-                  : "Unavailable"
-              }
-              detail="Approved, active budget lines"
-            />
-            <MetricCard
-              label="Recorded expenditure"
-              value={
-                summary.money.length
-                  ? summary.money
-                      .map((m) => `${m.currency} ${m.recorded_spend}`)
-                      .join(" · ")
-                  : "Unavailable"
-              }
-              detail={
-                summary.money.length > 0 &&
-                summary.money.every((m) => m.ledger_complete)
-                  ? "Ledger marked complete"
-                  : "Partial ledger · recorded entries only"
+          {!guided && (
+            <ProjectOverviewSummary
+              projectId={summary.project.id}
+              summary={summary}
+              briefing={projectBriefing}
+              context={projectContext}
+              showInsights={activePrimary === "overview"}
+              onSelectSection={(sec, targetKind) =>
+                selectPrimary(sec, targetKind)
               }
             />
-          </div>
+          )}
+          {guided && (
+            <div className="metrics-grid">
+              <MetricCard
+                label="Reported health"
+                value={
+                  summary.project.data.kind === "projects"
+                    ? summary.project.data.reported_health
+                    : "Unknown"
+                }
+                detail="Human-reported; computed health not available"
+              />
+              <MetricCard
+                label="Approved budget"
+                value={
+                  summary.money.length
+                    ? summary.money
+                        .map((m) => `${m.currency} ${m.approved_budget}`)
+                        .join(" · ")
+                    : "Unavailable"
+                }
+                detail="Approved, active budget lines"
+              />
+              <MetricCard
+                label="Recorded expenditure"
+                value={
+                  summary.money.length
+                    ? summary.money
+                        .map((m) => `${m.currency} ${m.recorded_spend}`)
+                        .join(" · ")
+                    : "Unavailable"
+                }
+                detail={
+                  summary.money.length > 0 &&
+                  summary.money.every((m) => m.ledger_complete)
+                    ? "Ledger marked complete"
+                    : "Partial ledger · recorded entries only"
+                }
+              />
+            </div>
+          )}
           <section className="panel project-overview">
             <div>
               <h2>Project overview</h2>
@@ -1150,7 +1577,7 @@ export function Delivery({
               <p className="muted">
                 Goal alignment:{" "}
                 {summary.alignment_complete
-                  ? `${Number(summary.alignment_percent).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`
+                  ? `${summary.alignment_percent}%`
                   : "Incomplete — link goals with weights totaling 1"}
                 .{" "}
                 {summary.project.data.archived
@@ -1159,12 +1586,10 @@ export function Delivery({
               </p>
             </div>
             <div className="actions">
-              {summary.can_edit && (
+              {canEditProject && (
                 <Button
                   variant="secondary"
-                  onClick={() =>
-                    setEditor({ kind: "projects", row: summary.project })
-                  }
+                  onClick={() => openEditor("projects", summary.project)}
                 >
                   Edit project
                 </Button>
@@ -1175,6 +1600,11 @@ export function Delivery({
               >
                 Project history
               </Button>
+              {account.role === "Admin" && (
+                <a className="button secondary" href="/ml/delay">
+                  <Icon name="command" size={16} /> Try delay prediction
+                </a>
+              )}
             </div>
           </section>
           {!guided && (
@@ -1183,63 +1613,103 @@ export function Delivery({
               project={summary.project.id}
               transport={transport}
               revision={refresh}
+              prefetched={projectBriefing}
             />
           )}
+        </>
+      )}
+      {!isProjectsDirectory && (
+        <>
+          <DeliverySectionsMeta kind={kind} projectId={projectId} />
           <nav
-            className="project-destinations"
-            aria-label="Explore this project"
+            id="delivery-sections"
+            ref={deliveryTabsRef}
+            tabIndex={-1}
+            className="delivery-tabs"
+            aria-label="Delivery sections"
           >
-            <a href={`/documents?project=${summary.project.id}`}>
-              <Icon name="documents" />
-              <span>Supporting documents</span>
-              <Icon name="arrow" size={16} />
-            </a>
-            <a href={`/ai?project=${summary.project.id}`}>
-              <Icon name="ai" />
-              <span>Ask about this project</span>
-              <Icon name="arrow" size={16} />
-            </a>
-            {account.role === "Admin" && (
-              <a href={`/ml?project=${summary.project.id}`}>
-                <Icon name="command" />
-                <span>Inspect delay research</span>
-                <Icon name="arrow" size={16} />
-              </a>
-            )}
+            {tabs.map((k) => (
+              <Button
+                key={k}
+                variant={k === kind ? "primary" : "secondary"}
+                onClick={() => tab(k)}
+                aria-pressed={k === kind}
+              >
+                {labels[k]}
+              </Button>
+            ))}
           </nav>
         </>
       )}
-      <nav className="delivery-tabs" aria-label="Delivery sections">
-        {tabs.map((k) => (
-          <Button
-            key={k}
-            variant={k === kind ? "primary" : "secondary"}
-            onClick={() => tab(k)}
-            aria-pressed={k === kind}
-          >
-            {labels[k]}
+      {isProjectsDirectory && projectJoins.snapshotError && (
+        <div role="alert" className="notice error portfolio-snapshot-alert">
+          <span>
+            Project health unavailable: {projectJoins.snapshotError} Directory
+            controls remain usable.
+          </span>
+          <Button variant="secondary" onClick={projectJoins.retryHealth}>
+            Retry health
           </Button>
-        ))}
-      </nav>
-      <section className="panel">
+        </div>
+      )}
+      <section className="panel" ref={registerRef}>
         <div className="section-heading">
           <h2>{labels[kind]}</h2>
-          {canWrite && !(kind === "settings" && settings) && (
-            <Button
-              data-tutorial={kind === "projects" ? "create-project" : undefined}
-              disabled={Boolean(summary?.project.data.archived)}
-              onClick={() => setEditor({ kind, row: null })}
-            >
-              Create {labels[kind].toLowerCase()}
-            </Button>
-          )}
+          <div className="projects-toolbar-actions">
+            {isProjectsDirectory && (
+              <>
+                <span className="muted projects-scope-count" role="status">
+                  {displayRows.length} of {rows.length} on this page · {total}{" "}
+                  total in directory
+                  {healthFilter !== "All"
+                    ? ` · On this page: ${healthFilter}`
+                    : ""}
+                </span>
+                <div
+                  className="projects-layout-switch"
+                  role="group"
+                  aria-label="Project layout"
+                >
+                  <Button
+                    variant={projectLayout === "grid" ? "primary" : "secondary"}
+                    aria-pressed={projectLayout === "grid"}
+                    onClick={() => setProjectLayout("grid")}
+                  >
+                    Grid
+                  </Button>
+                  <Button
+                    variant={
+                      projectLayout === "table" ? "primary" : "secondary"
+                    }
+                    aria-pressed={projectLayout === "table"}
+                    onClick={() => setProjectLayout("table")}
+                  >
+                    Table
+                  </Button>
+                </div>
+              </>
+            )}
+            {effectiveCanWrite && !(kind === "settings" && settings) && (
+              <Button
+                data-tutorial={
+                  kind === "projects" ? "create-project" : undefined
+                }
+                disabled={Boolean(summary?.project.data.archived)}
+                onClick={() => openEditor(kind, null)}
+              >
+                Create {labels[kind].toLowerCase()}
+              </Button>
+            )}
+          </div>
         </div>
         <div className="server-filters">
           <Field label="Search records">
             <input
+              ref={searchInput}
               type="search"
               value={q}
               onChange={(e) => {
+                if (activeCitation) clearCitation(kind, true);
                 setQ(e.target.value);
                 setOffset(0);
               }}
@@ -1312,13 +1782,106 @@ export function Delivery({
             Show archived
           </label>
         </div>
+        {activeCitation && (!linkedBaseline || linkUnavailable) && (
+          <section
+            id="linked-record-panel"
+            aria-labelledby="linked-record-heading"
+            className="state-panel stack"
+          >
+            <h3 id="linked-record-heading">Linked record</h3>
+            {linkUnavailable ? (
+              <p role="status">
+                This record is unavailable in your current scope.
+              </p>
+            ) : linkedRecord ? (
+              <>
+                <h4>{linkedRecord.data.name}</h4>
+                <dl className="briefing-facts">
+                  {recordFields(linkedRecord).map(([label, value]) =>
+                    value == null || value === "" ? null : (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+              </>
+            ) : (
+              <Skeleton label="Loading linked record" />
+            )}
+            <div className="actions">
+              {linkedRecord && !linkUnavailable && (
+                <Button
+                  variant="secondary"
+                  onClick={() => void audit(linkedRecord, true)}
+                >
+                  Linked record history
+                </Button>
+              )}
+              {linkUnavailable && linkKind && recordId && (
+                <Button
+                  variant="secondary"
+                  onClick={() => setRefresh((v) => v + 1)}
+                >
+                  Retry linked record
+                </Button>
+              )}
+              <Button variant="secondary" onClick={dismissCitation}>
+                Clear linked record
+              </Button>
+            </div>
+          </section>
+        )}
         {loading ? (
           <Skeleton label="Loading delivery records" />
-        ) : rows.length ? (
+        ) : rows.length === 0 ? (
+          <StatePanel
+            title="No matching records"
+            action={
+              isProjectsDirectory ? (
+                <Button variant="secondary" onClick={resetProjectFilters}>
+                  Reset filters
+                </Button>
+              ) : undefined
+            }
+          >
+            {reviewOnly
+              ? "No records match this view. Review only hides creation controls."
+              : effectiveCanWrite
+                ? "Create the first record or change the filters."
+                : "No records are available within your current scope."}
+          </StatePanel>
+        ) : isProjectsDirectory && displayRows.length === 0 ? (
+          <StatePanel
+            title={`No projects on this page match ${healthFilter}`}
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => setHealthFilter("All")}
+              >
+                Clear health filter
+              </Button>
+            }
+          >
+            {total} total {total === 1 ? "project matches" : "projects match"}{" "}
+            your directory filters. Check another page or clear the page-scoped
+            health filter.
+          </StatePanel>
+        ) : isProjectsDirectory && projectLayout === "grid" ? (
+          <ProjectGrid
+            rows={displayRows}
+            joins={projectJoins}
+            canWrite={effectiveCanWrite}
+            loading={loading}
+            onEdit={(row) => openEditor(kind, row)}
+            onAudit={(row) => void audit(row)}
+          />
+        ) : (
           <DataTable
             key={`${kind}-${account.organization_id}-${offset}`}
             caption={labels[kind]}
-            rows={rows}
+            rows={displayRows}
             rowKey={(r) => r.id}
             searchText={(r) => r.data.name}
             pageSize={20}
@@ -1334,12 +1897,66 @@ export function Delivery({
                     ) : (
                       <strong>{r.data.name}</strong>
                     )}
-                    <small className="record-description">
-                      {r.data.description}
-                    </small>
+                    {r.id === linkedRecord?.id && <Badge>Linked match</Badge>}
+                    {r.data.description && (
+                      <small className="record-description">
+                        {r.data.description}
+                      </small>
+                    )}
                   </div>
                 ),
               },
+              ...(isProjectsDirectory
+                ? [
+                    {
+                      key: "portfolio",
+                      label: "Portfolio",
+                      render: (r: DeliveryRecord) =>
+                        r.data.kind === "projects"
+                          ? (projectJoins.portfolioNames.get(
+                              r.data.portfolio_id,
+                            ) ?? "Unavailable")
+                          : "—",
+                    },
+                    {
+                      key: "owner",
+                      label: "Owner",
+                      render: (r: DeliveryRecord) =>
+                        r.data.kind === "projects"
+                          ? r.data.owner_id
+                            ? (projectJoins.peopleNames.get(r.data.owner_id) ??
+                              "Unavailable")
+                            : "Unassigned"
+                          : "—",
+                    },
+                    {
+                      key: "health",
+                      label: "Health",
+                      render: (r: DeliveryRecord) =>
+                        r.data.kind === "projects" ? (
+                          <ProjectHealthBadge
+                            metrics={projectJoins.metricsByProject.get(r.id)}
+                            loading={projectJoins.snapshotLoading}
+                            error={projectJoins.snapshotError}
+                            reportedHealth={r.data.reported_health}
+                          />
+                        ) : (
+                          "—"
+                        ),
+                    },
+                    {
+                      key: "budget",
+                      label: "Budget used",
+                      render: (r: DeliveryRecord) => (
+                        <ProjectBudgetSummary
+                          metrics={projectJoins.metricsByProject.get(r.id)}
+                          loading={projectJoins.snapshotLoading}
+                          error={projectJoins.snapshotError}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
               {
                 key: "state",
                 label: "Details",
@@ -1365,16 +1982,6 @@ export function Delivery({
                           `${k.replaceAll("_", " ")}: ${String((r.data as unknown as Record<string, unknown>)[k])}`,
                       )
                       .join(" · ") || `Revision ${r.revision}`}
-                    {r.data.kind === "milestones" && (
-                      <small className="record-description">
-                        Actual finish: {r.data.actual_date || "Not recorded"}
-                      </small>
-                    )}
-                    {r.data.kind === "allocations" && (
-                      <small className="record-description">
-                        End date excluded
-                      </small>
-                    )}
                   </span>
                 ),
               },
@@ -1383,10 +1990,10 @@ export function Delivery({
                 label: "Actions",
                 render: (r) => (
                   <div className="actions">
-                    {canWrite && !immutable.includes(kind) && (
+                    {effectiveCanWrite && !immutable.includes(kind) && (
                       <Button
                         variant="secondary"
-                        onClick={() => setEditor({ kind, row: r })}
+                        onClick={() => openEditor(kind, r)}
                       >
                         Edit {r.data.name}
                       </Button>
@@ -1396,19 +2003,9 @@ export function Delivery({
                         <a href={`/projects?portfolio=${r.id}`}>
                           View projects
                         </a>
-                        <a href={`/command-center?portfolio=${r.id}`}>
-                          Open command center
-                        </a>
                         <Button
                           variant="secondary"
-                          onClick={() => {
-                            void client
-                              .GET("/api/v1/delivery/portfolio-summary/{id_}", {
-                                params: { path: { id_: r.id } },
-                              })
-                              .then((result) => setPortfolio(check(result)))
-                              .catch((e) => setError(e.message));
-                          }}
+                          onClick={() => void loadPortfolioSummary(r.id)}
                         >
                           Budget totals
                         </Button>
@@ -1422,12 +2019,6 @@ export function Delivery({
               },
             ]}
           />
-        ) : (
-          <StatePanel title="No matching records">
-            {canWrite
-              ? "Create the first record or change the filters."
-              : "No records are available within your current scope."}
-          </StatePanel>
         )}
         <div className="pagination">
           <span>
@@ -1452,54 +2043,68 @@ export function Delivery({
         </div>
       </section>
       {projectId && kind === "work_items" && (
-        <section className="panel">
-          <h2>Work board</h2>
-          <p className="muted">
-            Current server page only. Open a card to update its status; invalid
-            transitions and stale revisions are rejected.
-          </p>
-          <div className="work-board">
-            {["backlog", "ready", "in_progress", "done"].map((s) => (
-              <section key={s}>
-                <h3>{s.replaceAll("_", " ")}</h3>
-                {rows
-                  .filter(
-                    (r) => r.data.kind === "work_items" && r.data.status === s,
-                  )
-                  .map((r) => (
-                    <button
-                      disabled={!canWrite}
-                      key={r.id}
-                      className="work-card"
-                      onClick={() => setEditor({ kind: "work_items", row: r })}
-                    >
-                      {r.data.name}
-                      {r.data.kind === "work_items" && r.data.blocked && (
-                        <Badge tone="warning">Blocked</Badge>
-                      )}
-                    </button>
-                  ))}
-              </section>
-            ))}
-          </div>
-        </section>
+        <ProjectBoard
+          projectId={projectId}
+          organizationId={organizationId}
+          rows={rows}
+          loading={loading}
+          q={q}
+          sort={sort}
+          statusFilter={status}
+          archived={archived}
+          canWrite={effectiveCanWrite}
+          guided={Boolean(guided)}
+          refresh={refresh}
+          transport={transport}
+          peopleNames={projectContext.peopleNames}
+          viewMode={workViewMode}
+          onViewModeChange={(mode) => {
+            setWorkViewMode(mode);
+            if (mode === "list") {
+              const table =
+                registerRef.current?.querySelector<HTMLTableElement>("table");
+              if (table) {
+                pendingFocusRegister.current = false;
+                table.setAttribute("tabindex", "-1");
+                table.scrollIntoView({
+                  block: "nearest",
+                  behavior: "instant",
+                });
+                table.focus();
+              } else {
+                pendingFocusRegister.current = true;
+              }
+            } else {
+              pendingFocusRegister.current = false;
+            }
+          }}
+          onOpenItem={(row) => {
+            if (effectiveCanWrite) openEditor("work_items", row);
+            else if (reviewOnly && canWrite) setReviewWork(row);
+            else setReadonlyWork(row);
+          }}
+        />
       )}
       {projectId && kind === "milestones" && (
         <Timeline rows={timeline} baseline={summary?.baselines[0]} />
       )}{" "}
       {summary && kind === "baselines" && (
         <section className="panel">
-          <h2>Immutable plan history</h2>
+          <div className="section-heading">
+            <h2>Immutable plan history</h2>
+            {linkedBaseline && (
+              <Button variant="secondary" onClick={dismissCitation}>
+                Clear linked record
+              </Button>
+            )}
+          </div>
           {summary.baselines.length === 0 ? (
             <p>No baseline captured.</p>
           ) : (
             summary.baselines.map((b) => (
               <details
                 key={b.id}
-                open={
-                  new URLSearchParams(window.location.search).get("record") ===
-                    b.id || undefined
-                }
+                open={linkedBaseline?.id === b.id || undefined}
               >
                 <summary>
                   Version {b.version} · {b.reason}
@@ -1511,24 +2116,47 @@ export function Delivery({
           )}
         </section>
       )}
-      {portfolio && (
+      {portfolioSummaryLoading && (
+        <section className="panel" aria-live="polite">
+          <Skeleton label="Loading authorized budget totals" />
+        </section>
+      )}
+      {portfolio && !portfolioSummaryLoading && (
         <section className="panel">
           <h2>{portfolio.portfolio.data.name}: authorized budget totals</h2>
           <p>
-            {portfolio.visible_projects} visible projects. Currencies are never
+            {portfolio.visible_projects} visible{" "}
+            {portfolio.visible_projects === 1 ? "project" : "projects"} · As of{" "}
+            {new Date(portfolio.as_of).toLocaleString()} · Currencies are never
             combined.
           </p>
-          {portfolio.money.map((m) => (
-            <p key={m.currency}>
-              {m.currency} · Approved {m.approved_budget} · Recorded{" "}
-              {m.recorded_spend} ·{" "}
-              {m.ledger_complete ? "Complete ledger" : "Partial ledger"}
-            </p>
-          ))}
+          {portfolio.money.length === 0 ? (
+            <p className="muted">No authorized project totals available.</p>
+          ) : (
+            portfolio.money.map((m) => {
+              const remaining = m.ledger_complete
+                ? subtractDecimals(m.approved_budget, m.recorded_spend)
+                : null;
+              return (
+                <p key={m.currency}>
+                  {m.currency} · Approved {m.approved_budget} · Recorded{" "}
+                  {m.recorded_spend} · Remaining{" "}
+                  {remaining !== null ? remaining : "Unknown (partial ledger)"}{" "}
+                  · Usage{" "}
+                  {m.usage_percent !== null
+                    ? `${m.usage_percent}%`
+                    : m.ledger_complete
+                      ? "Unknown (zero budget)"
+                      : "Unknown (partial ledger)"}{" "}
+                  · {m.ledger_complete ? "Complete ledger" : "Partial ledger"}
+                </p>
+              );
+            })
+          )}
         </section>
       )}
       <Modal
-        open={!!editor}
+        open={Boolean(!reviewOnly && editor)}
         onClose={() => setEditor(null)}
         title={
           editor
@@ -1536,7 +2164,7 @@ export function Delivery({
             : "Record"
         }
       >
-        {editor && (
+        {!reviewOnly && editor && (
           <RecordEditor
             key={`${editor.kind}-${editor.row?.id || "new"}`}
             kind={editor.kind}
@@ -1554,6 +2182,8 @@ export function Delivery({
                 : undefined
             }
             client={client}
+            reviewOnly={reviewOnly}
+            onStateChange={onStateChange}
             onClose={() => setEditor(null)}
             onSaved={() => {
               setNotice("Record saved.");
@@ -1562,6 +2192,68 @@ export function Delivery({
           />
         )}
       </Modal>
+      <Modal
+        open={Boolean(reviewWork && reviewWork.data.kind === "work_items")}
+        onClose={() => setReviewWork(null)}
+        title="Work item details"
+      >
+        {reviewWork && reviewWork.data.kind === "work_items" && (
+          <div className="stack">
+            <div className="work-details-head">
+              <h3>{reviewWork.data.name}</h3>
+              {reviewWork.data.blocked && <Badge tone="warning">Blocked</Badge>}
+              {reviewWork.data.archived && <Badge>Archived</Badge>}
+            </div>
+            <p>{reviewWork.data.description || "No description supplied."}</p>
+            <dl className="briefing-facts">
+              <div>
+                <dt>Status</dt>
+                <dd>{reviewWork.data.status.replaceAll("_", " ")}</dd>
+              </div>
+              <div>
+                <dt>Blocked</dt>
+                <dd>{reviewWork.data.blocked ? "Yes" : "No"}</dd>
+              </div>
+              <div>
+                <dt>Priority</dt>
+                <dd>{reviewWork.data.priority ?? "Not set"}</dd>
+              </div>
+              <div>
+                <dt>Due date</dt>
+                <dd>{reviewWork.data.due_date ?? "Not set"}</dd>
+              </div>
+              <div>
+                <dt>Owner</dt>
+                <dd>
+                  {reviewWork.data.owner_id
+                    ? (projectContext.peopleNames.get(
+                        reviewWork.data.owner_id,
+                      ) ?? "Unavailable")
+                    : "Unassigned"}
+                </dd>
+              </div>
+              <div>
+                <dt>Revision</dt>
+                <dd>{reviewWork.revision}</dd>
+              </div>
+            </dl>
+            <p className="muted project-small-note">
+              Read-only preview. Review only is enabled; your permissions are
+              unchanged.
+            </p>
+            <div className="actions">
+              <Button variant="secondary" onClick={() => setReviewWork(null)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+      <WorkItemDetailsModal
+        row={readonlyWork}
+        peopleNames={projectContext.peopleNames}
+        onClose={() => setReadonlyWork(null)}
+      />
       <Modal
         open={history !== null}
         onClose={() => setHistory(null)}

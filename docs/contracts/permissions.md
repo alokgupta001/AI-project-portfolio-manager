@@ -142,3 +142,15 @@ versioned evaluation and disabled fallback. durable_jobs references exactly one
 integration, document version or AI run; existing event/SSE/authority rules remain.
 Bounded Gemini free-tier smoke verified; broad model quality unverified. No semantic agents, private assessment ingestion,
 metric changes or automatic plan edits. Admin-only restricted operations apply.
+
+
+## PPM-13-001 registry authority
+
+The [disabled model registry](ml.md#ppm-13-001--disabled-registry-contract-v1)
+is Admin-only, including reads/audit receipts. PM project edit grants do not confer
+qualification authority. Active tenant/project, session, CSRF/Origin, immutable
+scope and app-role RLS apply. Mutations use the shared organization lock and live
+authority recheck. Evidence and audit receipts cannot be rewritten by app SQL.
+No human approval endpoint or adopted approval policy exists. Separate requester/
+reviewer and explicit rollback actors are proposed in ADR 021, not authorized
+human decisions. Promotion and serving remain disabled in all normal configurations.

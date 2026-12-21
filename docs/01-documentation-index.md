@@ -1,0 +1,115 @@
+# AI-PPM Master Documentation Index
+
+**Document ID:** `DOC-01`  
+**Classification:** Master Reference  
+**Last Updated:** 2026-11-11  
+
+Welcome to the central documentation sitemap for the **AI-Powered Enterprise PPM Intelligence & Transformation Platform**. This guide maps all active, reference, and historical documents across the repository.
+
+---
+
+## 1. Core Platform Documentation Series (Root `docs/`)
+
+The core documentation sequence provides an end-to-end architectural, engineering, and operational reference:
+
+| Document | Name | Scope & Purpose |
+| --- | --- | --- |
+| [00-project-overview.md](00-project-overview.md) | Project Overview | Problem statement, target personas, business objectives, technology stack, and high-level architecture. |
+| [01-documentation-index.md](01-documentation-index.md) | Master Documentation Index | (This document) Central directory and navigation index across all technical artifacts. |
+| [02-sprint-history.md](02-sprint-history.md) | Chronological Sprint History | Complete development history from Sprint 00 through Sprint 13 (PPM-13-001). |
+| [03-current-project-status.md](03-current-project-status.md) | Current Project Status | Most reliable snapshot of current implementation, completed vs open gates, and blocker AT17. |
+| [04-system-architecture.md](04-system-architecture.md) | System Architecture | Detailed architecture, component topology, multi-tier execution flow, and Mermaid diagrams. |
+| [05-backend-architecture.md](05-backend-architecture.md) | Backend Architecture | FastAPI structure, 12 feature modules, shared table registry, operations delegation, and error handling. |
+| [06-frontend-architecture.md](06-frontend-architecture.md) | Frontend Architecture | Next.js 16 App Router, navigation shell, responsive layout, UI components, state, and theme control. |
+| [07-database-design.md](07-database-design.md) | Database Design & Data Dictionary | PostgreSQL models, composite foreign keys, RLS policies, indexes, and Alembic migrations 0001–0021. |
+| [08-api-reference.md](08-api-reference.md) | API Reference & Contracts | Verified endpoints, HTTP methods, authorization requirements, request/response bodies, and OpenAPI. |
+| [09-ai-architecture.md](09-ai-architecture.md) | AI & Agent Architecture | 9 specialist roles, deterministic baseline engine, native adapters (Gemini, Puter, Groq, Ollama), and AT17 gate. |
+| [10-security-architecture.md](10-security-architecture.md) | Security Architecture | Authentication (JWT, bcrypt), CSRF tokens, transaction-local RLS contexts, secret masking, and ClamAV. |
+| [11-development-setup.md](11-development-setup.md) | Local Setup & Development Guide | Prerequisites (Node 24, Python 3.12, Docker), environment variables, database bootstrap, and running commands. |
+| [12-testing-strategy.md](12-testing-strategy.md) | Testing Strategy & Test Suites | Offline checks, isolated Compose runner, unit/integration tests, Playwright browser tests, and gap analysis. |
+| [13-deployment-guide.md](13-deployment-guide.md) | Deployment & Infrastructure Guide | Multi-service Docker Compose, service dependencies, resource constraints, health probes, and CI/CD workflows. |
+| [14-technical-debt.md](14-technical-debt.md) | Technical Debt & Known Limitations | Verified defects, performance boundaries, incomplete features, and unverified live model claims. |
+| [15-future-roadmap.md](15-future-roadmap.md) | Future Roadmap & Phased Sprints | Phase 1 to Phase 4 multi-sprint sequence covering Sprints 13 through 23. |
+| [16-feature-status.md](16-feature-status.md) | Comprehensive Feature Status Matrix | Detailed feature-by-feature implementation status across 22 functional areas. |
+| [17-how-to-modify-project.md](17-how-to-modify-project.md) | Developer Modification Guide | Rules for safe code changes, database migrations, contract generation, and regression verification. |
+| [adr/README.md](adr/README.md) | Architecture Decision Records Index | Index to all 22 Architecture Decision Records (`docs/architecture/adr/`). |
+
+---
+
+## 2. Topic-Based Subdirectories in `docs/`
+
+The repository also organizes deep-dive materials into numbered domain folders:
+
+### `docs/00-overview/`
+- [CURRENT_STATUS.md](00-overview/CURRENT_STATUS.md): Operational snapshot, active limits, and capability table.
+- [FEATURE_CATALOGUE.md](00-overview/FEATURE_CATALOGUE.md): Exhaustive breakdown of platform features and criteria.
+- [DOCUMENTATION_GUIDE.md](00-overview/DOCUMENTATION_GUIDE.md): Documentation rules and organization standards.
+- [FINAL_PRODUCT_SCOPE_AND_RELEASE_CRITERIA.md](00-overview/FINAL_PRODUCT_SCOPE_AND_RELEASE_CRITERIA.md): Release gates for v1.0.
+
+### `docs/01-architecture/`
+- [SYSTEM_ARCHITECTURE.md](01-architecture/SYSTEM_ARCHITECTURE.md): Deep-dive system topology and data flows.
+- [PROJECT_MAP.md](01-architecture/PROJECT_MAP.md): Codebase directory and module navigation map.
+- [18-api-contracts.md](01-architecture/18-api-contracts.md): Complete autogenerated API route inventory.
+- [DATABASE-DICTIONARY.md](01-architecture/DATABASE-DICTIONARY.md): Complete autogenerated 86-table database dictionary.
+
+### `docs/02-learning/`
+- [00-getting-started/README.md](02-learning/00-getting-started/README.md): Developer learning roadmap.
+- [01-project-foundations/](02-learning/01-project-foundations/): Workflows, sprint history, and foundational concepts.
+- [02-backend/](02-learning/02-backend/): FastAPI guide, request lifecycles, and database interactions.
+- [03-frontend/](02-learning/03-frontend/): Next.js guide, UI component patterns, and state handling.
+- [04-database/](02-learning/04-database/): PostgreSQL, SQLAlchemy, and Alembic migrations.
+- [05-security/](02-learning/05-security/): Authentication, role access, CSRF, and account mail.
+- [06-ai-and-analytics/](02-learning/06-ai-and-analytics/): AI gateway, document sources, baselines, and specialist reviews.
+- [07-testing-and-debugging/](02-learning/07-testing-and-debugging/): Test execution and debugging guide.
+- [08-deployment-and-operations/](02-learning/08-deployment-and-operations/): Operations, limits, and runtime constraints.
+
+### `docs/03-sprints/`
+- `completed/`: Historical records for Sprints 00 through 12, plus Sprint 8.1.
+- `active/`: Active and recently concluded sub-sprints:
+  - `sprint-11.1/`: Multi-role request packing and Ollama small benchmark.
+  - `sprint-12.1/`: Cloud financial selection pilot and PR #8 closeout.
+  - `sprint-13/`: In-progress Sprint 13 (PPM-13-001 disabled model registry).
+- `planned/`: Outlines for upcoming Sprints 13 through 23.
+
+### `docs/04-testing/`
+- [TESTING_STRATEGY.md](04-testing/TESTING_STRATEGY.md): Testing architecture and execution commands.
+- `sprint-based/`: Historical verification reports per sprint.
+- [BACKEND_STRUCTURE_STEP_32.md](04-testing/BACKEND_STRUCTURE_STEP_32.md): 583-test full Linux verification report.
+
+### `docs/06-user-guides/`
+- [USER_GUIDE.md](06-user-guides/USER_GUIDE.md): End-user instructions for navigating and using the UI.
+- [MEMBERS_ROLES_AND_ACCESS.md](06-user-guides/MEMBERS_ROLES_AND_ACCESS.md): Role permissions and membership guide.
+- [WEBSITE_WALKTHROUGH.md](06-user-guides/WEBSITE_WALKTHROUGH.md): Browser-based feature demonstration.
+
+### `docs/07-setup-and-deployment/`
+- [LOCAL-DEVELOPMENT.md](07-setup-and-deployment/LOCAL-DEVELOPMENT.md): Detailed local development commands.
+- [ENVIRONMENT_VARIABLES.md](07-setup-and-deployment/ENVIRONMENT_VARIABLES.md): Complete list of environment variables.
+- [DOCKER-SERVICES-EXPLAINED.md](07-setup-and-deployment/DOCKER-SERVICES-EXPLAINED.md): Architecture of Docker containers.
+- [AI-RUNTIME.md](07-setup-and-deployment/AI-RUNTIME.md): AI configuration and provider keys.
+
+### `docs/09-planning/`
+- [FUTURE_SPRINT_ROADMAP.md](09-planning/FUTURE_SPRINT_ROADMAP.md): Detailed 23-sprint specification.
+- [SPRINT_13_READINESS_PLAN.md](09-planning/SPRINT_13_READINESS_PLAN.md): Preparation and gate sequence for Sprint 13.
+- [FEATURE_GAP_TRACEABILITY.md](09-planning/FEATURE_GAP_TRACEABILITY.md): Traceability matrix for requirement gaps.
+
+### `docs/10-reference/`
+- [CODE-AND-TEST-INDEX.md](10-reference/CODE-AND-TEST-INDEX.md): Autogenerated index of every source and test file.
+- [SPRINT-12.1-CLOSEOUT.md](10-reference/SPRINT-12.1-CLOSEOUT.md): Closeout and merge evidence for PR #8.
+
+### `docs/11-plain-language-sprint-reports/`
+- Plain-language sprint reports for non-technical stakeholders (SPRINT-00 through SPRINT-12.1).
+
+### `docs/architecture/adr/`
+- 22 Architecture Decision Records defining runtime, tenancy, authority, workers, models, and schemas.
+
+### `docs/contracts/`
+- Authoritative contracts for API events, permissions, delivery, capacity, assessments, documents, AI, agents, and ML.
+
+---
+
+## 3. Top-Level Entry Points
+
+- [ANTIGRAVITY.md](../ANTIGRAVITY.md): Primary Antigravity agent entry point and active checkpoint.
+- [AGENTS.md](../AGENTS.md): Permanent rules and operating guide for AI coding agents.
+- [LATEST.md](handoffs/LATEST.md): The single authoritative sprint handoff chain.
+- [AI-PPM MASTER LEARNING GUIDE.md](../AI-PPM%20MASTER%20LEARNING%20GUIDE.md): Master technical onboarding guide for human developers and agents.

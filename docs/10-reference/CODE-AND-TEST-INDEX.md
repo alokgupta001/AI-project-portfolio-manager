@@ -145,7 +145,7 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 
 - `cell` — line 19
 - `inventories` — line 23
-- `main` — line 205
+- `main` — line 206
 
 ## scripts/fill_current_portal.py
 
@@ -366,7 +366,7 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 
 - `scope_rows` — line 15
 - `sync` — line 45
-- `main` — line 79
+- `main` — line 81
 
 ## scripts/train_milestone_model.py
 
@@ -567,6 +567,25 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `change` — line 26
 - `upgrade` — line 45
 - `downgrade` — line 50
+
+## services/api/migrations/versions/0021_model_registry.py
+
+[Source](../../services/api/migrations/versions/0021_model_registry.py)
+
+- `tenant_table` — line 14
+- `project_table` — line 26
+- `upgrade` — line 98
+- `downgrade` — line 136
+
+## services/api/migrations/versions/0022_inference_feedback.py
+
+[Source](../../services/api/migrations/versions/0022_inference_feedback.py)
+
+- `tenant_table` — line 14
+- `project_table` — line 26
+- `_rls_clause` — line 71
+- `upgrade` — line 84
+- `downgrade` — line 101
 
 ## services/api/ppm_api/config.py
 
@@ -1836,21 +1855,47 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `metrics` — line 287
 - `predict` — line 305
 
+## services/api/ppm_api/modules/ml/registry.py
+
+[Source](../../services/api/ppm_api/modules/ml/registry.py)
+
+- `registry_access` — line 44
+- `_control_blockers` — line 51
+- `binding` — line 57
+- `integrity` — line 110
+- `head` — line 142
+- `revalidate` — line 157
+- `view` — line 191
+- `register` — line 207
+- `list_registered` — line 263
+- `detail` — line 277
+- `control` — line 282
+- `events` — line 391
+- `guard_use` — line 407
+
 ## services/api/ppm_api/modules/ml/router.py
 
 [Source](../../services/api/ppm_api/modules/ml/router.py)
 
-- `template` — line 23
-- `history_list` — line 28
-- `import_history` — line 33
-- `withdraw` — line 38
-- `dataset_list` — line 43
-- `create_dataset` — line 48
-- `dataset_detail` — line 53
-- `run_list` — line 58
-- `train` — line 63
-- `run_detail` — line 68
-- `artifacts` — line 73
+- `template` — line 32
+- `history_list` — line 37
+- `import_history` — line 42
+- `withdraw` — line 47
+- `dataset_list` — line 52
+- `create_dataset` — line 57
+- `dataset_detail` — line 62
+- `run_list` — line 67
+- `train` — line 72
+- `run_detail` — line 77
+- `artifacts` — line 82
+- `registry_list` — line 87
+- `register_model` — line 92
+- `registry_detail` — line 97
+- `registry_control` — line 102
+- `registry_events` — line 109
+- `log_inference_route` — line 114
+- `record_feedback_route` — line 119
+- `model_drift` — line 126
 
 ## services/api/ppm_api/modules/ml/schemas.py
 
@@ -2002,13 +2047,13 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 
 [Source](../../services/api/ppm_api/schemas.py)
 
-- `ErrorDetail` — line 10
-- `ErrorBody` — line 15
-- `ErrorResponse` — line 22
-- `HealthResponse` — line 26
-- `DependencyStatus` — line 31
-- `ReadyResponse` — line 36
-- `FoundationResponse` — line 41
+- `ErrorDetail` — line 17
+- `ErrorBody` — line 22
+- `ErrorResponse` — line 29
+- `HealthResponse` — line 33
+- `DependencyStatus` — line 38
+- `ReadyResponse` — line 43
+- `FoundationResponse` — line 48
 
 ## services/api/ppm_api/shared/record_schemas.py
 
@@ -2538,6 +2583,19 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `test_session_expiry_foreign_session_and_revocation` — line 556
 - `test_controlled_operator_bootstrap_activation` — line 584
 
+## tests/test_inference_history.py
+
+[Source](../../tests/test_inference_history.py)
+
+- `test_inference_and_feedback_schema_validation` — line 25
+- `test_model_drift_metrics_schema` — line 83
+- `test_log_inference_and_feedback_roundtrip` — line 96
+- `test_drift_calculation_multi_sample` — line 158
+- `test_cross_tenant_inference_isolation` — line 212
+- `test_invalid_foreign_keys_rejected` — line 262
+- `test_migration_0022_upgrade_downgrade_lifecycle` — line 298
+- `cycle` — line 306
+
 ## tests/test_ingestion_mapping.py
 
 [Source](../../tests/test_ingestion_mapping.py)
@@ -2609,6 +2667,35 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `test_failed_hardware_or_latency_never_qualifies` — line 58
 - `test_per_class_denominators_and_canonical_safety` — line 62
 - `test_cloud_acceptance_has_real_identity_and_no_fabricated_local_measurements` — line 76
+
+## tests/test_model_registry.py
+
+[Source](../../tests/test_model_registry.py)
+
+- `simulated_evidence` — line 43
+- `check` — line 117
+- `test_synthetic_state_machine_and_production_controls_stay_disabled` — line 128
+- `test_eligibility_failure_matrix` — line 183
+- `test_version_change_invalidates_approval` — line 199
+- `test_absent_self_revoked_and_stale_approval_and_integrity` — line 205
+- `create_registry` — line 229
+- `act` — line 274
+- `test_registry_access_accepts_0021_and_0022_and_blocks_0020` — line 290
+- `test_registry_disabled_audit_replay_authorization_and_rls` — line 320
+- `test_insufficient_history_and_tampered_lineage` — line 396
+- `test_synthetic_disposable_atomic_promotion_rollback_and_concurrency` — line 470
+- `simulated_decision` — line 494
+- `revoked` — line 521
+- `test_registry_forward_migration_preserves_all_prior_tables` — line 564
+- `hashes` — line 583
+- `cycle` — line 596
+- `test_queued_cached_binding_rechecks_withdrawal_session_and_revision` — line 606
+- `guard` — line 620
+- `test_registry_audit_failure_rolls_back_state_and_event` — line 655
+- `fail_audit` — line 659
+- `test_optional_registry_migration_keeps_0020_ready` — line 684
+- `migrate` — line 688
+- `apply` — line 692
 
 ## tests/test_model_routing.py
 

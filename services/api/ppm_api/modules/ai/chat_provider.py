@@ -14,7 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from ppm_api.config import Settings
 from ppm_api.modules.ai import provider as ai_provider
-from ppm_api.modules.ai.adapters import CLOUD_CHAT_ORIGINS
+from ppm_api.modules.ai.adapters import CLOUD_CHAT_ORIGINS, compatible_chat_payload
 from ppm_api.modules.ai.chat_schemas import ChatModelOption, ChatProvider
 from ppm_api.modules.ai.contracts import ModelFailure
 from ppm_api.modules.ai.registry import ModelProfile, load_policy
@@ -217,6 +217,7 @@ def _provider_label(provider: ChatProvider, model: str) -> str:
         "puter": "Cloud · Puter",
         "openrouter": "Cloud · OpenRouter",
         "mistral": "Cloud · Mistral",
+        "nvidia": "Cloud · NVIDIA",
     }
     return f"{names[provider]} ({model})"
 
@@ -261,7 +262,12 @@ async def discover_targets(
                     "puter",
                     "openrouter",
                     "mistral",
+                    "nvidia",
                 }:
+                    continue
+                if profile.provider == "nvidia" and (
+                    not settings.chat_nvidia_enabled or profile.model != settings.chat_nvidia_model
+                ):
                     continue
                 provider = cast(ChatProvider, profile.provider)
                 if profile.enabled:
@@ -466,6 +472,10 @@ async def complete_target[T: BaseModel](
                 chat_body["reasoning_effort"] = "low"
             elif target.model.startswith("qwen/"):
                 chat_body["reasoning_effort"] = "none"
+        elif target.provider == "nvidia":
+            chat_body = compatible_chat_payload(
+                target.provider, target.model, system, payload, 448, chat_body["response_format"]
+            )
         elif target.provider == "openrouter":
             await _check_openrouter_price(client, origin, target.model, target.upstream_provider)
             chat_body["max_tokens"] = 448

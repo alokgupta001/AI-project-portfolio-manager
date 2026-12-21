@@ -33,3 +33,5 @@ synthetic fixtures through existing shared quota admission; no semantic promotio
 closed-choice assistance, nine manual checklists and separate cloud/quality gates.
 
 [Sprint 10 runtime and evidence](016-budgeted-ai-runtime.md). Local implementation and bounded Gemini free-tier smoke verified; general model/retrieval quality remains unverified. $0 authorization and source fallback apply; no daily renewal. Stop before 11.
+
+- [ADR 021 — Disabled model eligibility and audited registry](021-disabled-model-eligibility.md).

@@ -13,7 +13,7 @@ from ppm_api.modules.ai.registry import ModelPolicy
 from test_model_routing import configured as configured
 
 
-@pytest.fixture(params=["groq", "openrouter", "mistral"])
+@pytest.fixture(params=["groq", "openrouter", "mistral", "nvidia"])
 def cloud(configured, monkeypatch, request):
     settings, original, _, model_request = configured
     provider = request.param
@@ -25,6 +25,7 @@ def cloud(configured, monkeypatch, request):
         "groq": "openai/gpt-oss-20b",
         "openrouter": "test/pinned:free",
         "mistral": "ministral-8b-2512",
+        "nvidia": "nvidia/nemotron-3-ultra-550b-a55b",
     }
     profile = original.model_copy(
         update=dict(
@@ -115,6 +116,8 @@ async def test_bounded_cloud_requests_preserve_completion_and_usage(cloud, finis
             zdr=True,
             max_price=dict(prompt=0, completion=0, request=0, image=0),
         )
+    if profile.provider == "nvidia":
+        assert body["chat_template_kwargs"] == {"enable_thinking": False}
 
 
 @pytest.mark.parametrize("change", ["key", "egress", "tier", "quality", "disabled"])

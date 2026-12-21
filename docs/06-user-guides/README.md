@@ -18,6 +18,7 @@ existing guided-provider quotas, access and $0 controls remain unchanged.
 
 - [Complete website walkthrough](WEBSITE_WALKTHROUGH.md): signup, organization setup, project/staffing setup, a complete assessment framework, evidence and independent review.
 - [Interactive platform user guide &amp; glossary](platform-user-guide.html): standalone browser-friendly guide explaining every tab, end-to-end workflows, required data with copyable examples, and hover/click keyword explanations.
+- [Reviewer Q&A and step-by-step browser demo guide](REVIEWER_QA_AND_DEMO_GUIDE.md): most probable questions from reviewers or first-time visitors, why each capability exists, and step-by-step browser walkthrough instructions.
 - [Project presentation guide](PROJECT_PRESENTATION_GUIDE.md): plain-language explanations of each workspace section, its functions, information to enter, long-term value, examples and presentation speaking notes.
 - [Members, Project Managers and access](MEMBERS_ROLES_AND_ACCESS.md): invitations, role changes, deactivation and project/resource/framework/result grants.
 - [Gmail SMTP operator setup](../07-setup-and-deployment/GMAIL-SMTP-SETUP.md): private provider configuration, separate from ordinary website tasks.

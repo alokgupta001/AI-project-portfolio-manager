@@ -1,11 +1,214 @@
-# AI-PPM learning guide
+# AI-PPM MASTER LEARNING & SYSTEM KNOWLEDGE GUIDE
 
-**SUPERSEDED entry point; no independent canonical content.** Follow [the canonical learning index](02-learning/README.md) and [main documentation index](README.md). Historical Word/generator assets remain under `docs/learning`; their old snapshots and unverified layout are not current acceptance.
+**Classification:** Central Onboarding & Architecture Knowledge Base  
+**Platform:** AI-Powered Enterprise PPM Intelligence & Transformation Platform  
+**Target Audience:** New Engineers, Architects, Technical Leads, AI Pair-Programming Agents  
+**Last Verified Audit:** 2026-11-11  
 
-For the verified Gmail progress and its code walkthrough, read [account email and role access](02-learning/05-security/ACCOUNT_EMAIL_AND_ROLE_ACCESS.md). For hands-on use, read [members and Project Managers](06-user-guides/MEMBERS_ROLES_AND_ACCESS.md). Operators configure mail with [Gmail SMTP setup](07-setup-and-deployment/GMAIL-SMTP-SETUP.md).
+---
 
-For Sprint 09, read [Document sources](02-learning/06-ai-and-analytics/DOCUMENT_SOURCES.md), [user steps](03-sprints/completed/sprint-09/USER_GUIDE.md) and [operator recovery](07-setup-and-deployment/DOCUMENT-PROCESSING.md). Archived Word files remain historical and unverified for this checkpoint.
+## 1. What AI-PPM Does & Why It Exists
 
-## Sprint 10 shared AI runtime
+The **AI-Powered Enterprise PPM Intelligence & Transformation Platform (AI-PPM)** is an enterprise system designed to solve the four fundamental failure modes of large-scale project portfolio management:
 
-[Sprint 10 runtime and evidence](02-learning/06-ai-and-analytics/AI_GATEWAY.md). Local implementation and bounded Gemini free-tier smoke verified; general model/retrieval quality remains unverified. $0 authorization and source fallback apply; no daily renewal. Stop before 11.
+1. **Maturity Fragmentation:** Most enterprises evaluate their delivery capabilities using ad-hoc spreadsheets without standardized rubrics, reproducible scoring, or longitudinal cohort comparisons. AI-PPM provides a dynamic **Assessment Engine** with version-locked frameworks and independent reviewer separation.
+2. **Delivery & Capacity Blindspots:** Organizations plan project schedules and budgets without visibility into actual working-day capacity or employee overload. AI-PPM provides unified **Delivery & Capacity Management** that balances demand against true working-day calendars while strictly guarding employee effort privacy.
+3. **Unverified AI Hallucinations:** Generative AI tools frequently invent project metrics, hallucinate risks, or expose sensitive corporate data. AI-PPM enforces **Evidence-Grounded Intelligence**: AI specialists cite exact character offsets from authorized documents and structured records, or automatically fall back to pure deterministic Python formulas.
+4. **Data Concurrency & Tenant Isolation Failures:** Enterprise PMOs have hundreds of concurrent users across different divisions. AI-PPM implements **PostgreSQL Row-Level Security (RLS)** and **Optimistic Concurrency Control (revisions)** to ensure zero cross-tenant data leakage and zero lost updates.
+
+---
+
+## 2. High-Level System Architecture & Component Interactions
+
+```mermaid
+flowchart TD
+    subgraph Client ["Frontend Layer (Port 3000)"]
+        NextApp["Next.js 16 Web Application\n(React 19, TypeScript, Tailwind)"]
+        AppShell["App Shell & Grouped Navigation\n(shell.tsx)"]
+        FormsViews["Domain Views & Forms\n(Projects, Capacity, Assessments, AI)"]
+        NextApp --> AppShell --> FormsViews
+    end
+
+    subgraph API ["Backend API Layer (Port 8000)"]
+        FastAPIServer["FastAPI Application Factory\n(ppm_api.main:create_app)"]
+        SecurityMW["Security Middleware\n(CSRF, Origin, Request ID, Body Limits)"]
+        PrincipalContext["Authenticated Principal\n(JWT decode + RLS set_config)"]
+        Routers["13 Thin HTTP Routers\n(No SQL or business logic)"]
+        Operations["12 Domain Feature Services\n(Pure business logic & formulas)"]
+        
+        FastAPIServer --> SecurityMW --> PrincipalContext --> Routers --> Operations
+    end
+
+    subgraph DataTier ["Data & Storage Layer"]
+        Postgres[("PostgreSQL 18\n86 Tables / Schema 0020\nRow-Level Security Enabled")]
+        Redis[("Redis 8\nBroker, Cache & Rate Limiting")]
+        LocalStorage[("Local Object Store\nSHA-256 Verified Storage")]
+    end
+
+    subgraph AsyncTier ["Asynchronous Worker Tier"]
+        CeleryWorker["Celery Worker (ppm_worker.app)"]
+        CeleryBeat["Celery Beat (10s Schedule)"]
+        JobDispatch["Durable Jobs / Ingestion / OCR / Mail Outbox"]
+        
+        CeleryBeat --> CeleryWorker --> JobDispatch
+    end
+
+    subgraph IntelligenceTier ["Intelligence & External Systems"]
+        ClamAV["ClamAV Antivirus (:3310)"]
+        AIAdapters["Native AI Adapters\n(Gemini, Puter, Groq, Ollama)"]
+    end
+
+    FormsViews -->|HTTPS REST / Cookies / SSE| FastAPIServer
+    Operations --> Postgres
+    Operations --> Redis
+    Operations --> LocalStorage
+    Operations --> ClamAV
+    Operations --> AIAdapters
+    JobDispatch --> Postgres
+    JobDispatch --> LocalStorage
+```
+
+---
+
+## 3. How the Frontend Communicates with the Backend
+
+1. **App Router & Layout:** The Next.js 16 application under `apps/web/app/` serves 17 active routes grouped into three areas: *Plan & Deliver*, *Evidence & Intelligence*, and *Workspace Administration*.
+2. **Typed Contracts (`@ppm/contracts`):** Request and response structures are not authored manually in TypeScript. They are compiled directly from the FastAPI OpenAPI schema via `npm run contracts:generate`, creating `packages/contracts/src/schema.d.ts`.
+3. **Transport Security & Credentials:**
+   - Client fetch requests use `credentials: "include"` to pass secure HTTP-only cookies (`ppm_access` and `ppm_csrf`).
+   - Mutations (`POST`, `PUT`, `PATCH`, `DELETE`) automatically extract the `ppm_csrf` cookie and inject it into the `X-CSRF-Token` request header.
+   - An `X-Request-ID` UUID is injected for cross-tier log correlation.
+4. **Optimistic Locking & State Management:** When editing records (projects, allocations, framework questions), forms track the integer `revision`. If another user modifies the record concurrently, the server responds with HTTP 412 (Precondition Failed) or HTTP 428 (Precondition Required), prompting the user to reload instead of overwriting data.
+5. **Real-Time Revision Updates (SSE):** The frontend connects to `/api/v1/workspace/stream` via Server-Sent Events to receive lightweight revision notifications without polling.
+
+---
+
+## 4. How Data Flows Through PostgreSQL & Row-Level Security
+
+1. **Dual Database Users (Least Privilege):**
+   - `ppm_owner`: Schema migration user possessing DDL privileges to execute Alembic upgrades. Never used during regular API requests.
+   - `ppm_app`: Application runtime user restricted strictly to DML operations (`SELECT`, `INSERT`, `UPDATE`, `DELETE`).
+2. **Transaction-Local Isolation (`set_config`):**
+   When an authenticated request is checked out, `services/api/ppm_api/modules/identity/service.py` sets PostgreSQL session variables:
+   ```sql
+   SELECT set_config('ppm.user_id', :u, true),
+          set_config('ppm.organization_id', :o, true),
+          set_config('ppm.role', :r, true);
+   ```
+   The third parameter `true` makes these variables strictly transaction-local. Upon commit or rollback, the variables are cleared, preventing cross-tenant leakage across pooled database connections.
+3. **PostgreSQL RLS Policies:**
+   All tenant tables enforce Row-Level Security:
+   ```sql
+   CREATE POLICY tenant_isolation_policy ON <table_name>
+       USING (organization_id = NULLIF(current_setting('ppm.organization_id', true), '')::uuid);
+   ```
+4. **Composite Foreign Keys:**
+   Relationships between tenant tables require composite foreign keys `(organization_id, parent_id)` to ensure records cannot reference entities in foreign tenants.
+
+---
+
+## 5. How Authentication & Authorization Work
+
+1. **Password Security:** Passwords (12 to 72 characters) are hashed using **Bcrypt with 12 rounds**. If an account does not exist, a constant-time comparison against a dummy hash (`DUMMY_HASH`) executes to prevent timing attacks.
+2. **Token & Session Architecture:**
+   - A short-lived (10-minute) HS256 JWT cookie (`ppm_access`) provides stateless authentication.
+   - A stateful database session record in `sessions` tracks user ID, active organization ID, and revocation status for up to 7 days, enabling immediate session termination upon logout.
+3. **Role-Based Access Control (RBAC):**
+   Memberships support six roles: `Admin`, `Project Manager` (PM), `Resource Manager` (RM), `PMO Admin`, `Viewer`, and `Auditor`.
+4. **Explicit Grants Over Ownership:**
+   In AI-PPM, creating a project or document does not grant universal bypass rights. Project edit permissions, assessment review assignments, and sensitive effort tracking (`ppm_effort`) require explicit grants.
+
+---
+
+## 6. How the AI Architecture & Multi-Agent System Work
+
+> [!IMPORTANT]
+> **Actual vs. Assumed Implementation:**  
+> The codebase **does not use LangChain**. The AI system is built with pure Python, `httpx`, bounded directed acyclic graph (DAG) planners (`modules/agents/planner.py`), and native provider adapters (`modules/ai/adapters.py`).
+
+1. **The 9 Read-Only Specialist Roles (`modules/agents/registry.py`):**
+   - `Financial`: Reconciles budgets, spend, and burn rates.
+   - `Schedule`: Evaluates milestone slippage and critical dependencies.
+   - `Risk`: Extracts candidate delivery risks and blockers.
+   - `Resource`: Identifies capacity overload and staffing bottlenecks.
+   - `Governance`: Compares deliverables against compliance rubrics.
+   - `Agile Coach`: Evaluates sprint velocity and cadence.
+   - `Sentiment`: Synthesizes anonymized blockers; strictly forbidden from inferring personal emotions or performance.
+   - `PMO`: Aggregates cross-project portfolio dependencies.
+   - `Executive`: Generates high-level alignment summaries.
+2. **Execution Lifecycle:**
+   - User requests an analysis -> Planner decomposes request into max 24 tasks with max depth 3.
+   - Document retrieval fetches exact character spans (`modules/ai/retrieval.py`).
+   - Default Mode: Pure Python deterministic baselines execute without LLM calls (`modules/agents/engine.py`).
+   - Opt-In AI Mode: Bounded model call executes with spend permits, max 512 tokens, strict JSON schemas (`additionalProperties: false`), and response timeouts (22s / 60s).
+   - If a provider fails or times out, the system automatically falls back to canonical Python baselines.
+3. **Primary Quality Gate (AT17):**
+   AI semantic evaluation accuracy remains **BLOCKED** pending independent human evaluation of the 108-case quality corpus (`agent_v2_cloud_quality.json`).
+
+---
+
+## 7. How the Major Features Work
+
+- **Enterprise Assessments (`modules/assessments`):** Administrators author dynamic frameworks with weighted dimensions and rubric levels. Once published, frameworks are frozen into immutable JSONB snapshots. Project Managers complete assessments with draft autosaving. Reviews require a different active member (respondent cannot review self). Scores are calculated deterministically.
+- **Resource Capacity Planning (`modules/capacity`):** Managers define resource profiles and working-day calendars (excluding weekends and leave). The system computes weekly/daily capacity vs. demand heatmaps. Actual logged effort is protected behind a distinct privacy policy.
+- **Explainable Command Center (`modules/command`):** Synthesizes portfolio health, budget variance, and delivery risks into four views (Executive, Financial, Schedule, Quality). Metric formulas explicitly display `"Unknown"` when data is missing rather than fabricating misleading zeros. An interactive slide-over drawer displays the exact source lineage for every metric card.
+- **Versioned Documents & OCR (`modules/documents`):** Uploaded files (PDF, DOCX, images) are scanned for malware by ClamAV. Clean files undergo text extraction and Tesseract OCR. Download tickets are signed and valid for 60 seconds with SHA-256 byte verification.
+
+---
+
+## 8. Development History Across Sprints
+
+The platform was built incrementally across 15 sprints:
+- **Sprints 00–03:** Planning, container infrastructure, identity/tenancy, and responsive UI shell.
+- **Sprints 04–07:** Delivery records, optimistic concurrency, capacity calendars, assessment engine, and command center dashboards.
+- **Sprints 08–8.1:** Durable jobs, outbox pattern, Gmail SMTP integration, and core workspace polish.
+- **Sprints 09–10:** Versioned document library, ClamAV scanning, OCR extraction, AI gateway, and Gemini free-tier smoke verification.
+- **Sprints 11–12.1:** 9 specialist agents, deterministic baselines, ML datasets/baselines, cloud financial selection pilot, and 32-step backend refactoring.
+- **Sprint 13 (In-Flight):** Model registry (PPM-13-001) verified in disposable tests; models remain hard-disabled.
+
+---
+
+## 9. Current Implementation State vs. Remaining Work
+
+| Category | Implemented & Verified | Partially Implemented / Gated | Planned (Future Sprints) |
+| --- | --- | --- | --- |
+| **Identity & Security** | Bcrypt, JWT, CSRF, RLS, Gmail SMTP | — | Passkeys / WebAuthn (Sprint 22) |
+| **Delivery & Capacity** | Portfolios, projects, records, capacity, effort privacy | — | Multi-level approvals (Sprint 15) |
+| **Assessments** | Framework builder, versions, scoring, reviews, evidence | AI semantic rubric evaluation (Gate AT17 BLOCKED) | Automated remediation plans (Sprint 15) |
+| **Documents & OCR** | Multi-format uploads, ClamAV, Tesseract OCR, citations | — | Vector database extensions |
+| **AI & Specialists** | 9 specialist baselines, native adapters, spend limits | Guided review observation selection | Natural language PMO Copilot (Sprint 14) |
+| **Machine Learning** | Leakage-free datasets, CPU baseline models | In-DB model registry (PPM-13-001 disabled) | Predictive risk models (Sprint 14) |
+| **Integrations** | Durable outbox, Celery dispatch, CSV mapper | Jira/GitHub connectors (fixture verified) | Live enterprise OAuth connectors |
+
+---
+
+## 10. Recommended Next Engineering Steps
+
+1. **Complete Sprint 13:** Implement `PPM-13-002` (Inference History & Ground Truth Store) and `PPM-13-003` (Model Evaluation Dashboards).
+2. **Execute Independent Review for Gate AT17:** Follow the evaluation protocol in [AT17_REVIEW_PACKET.md](verification/at17-qualification/AT17_REVIEW_PACKET.md) to benchmark `risk_extraction` under bounded conditions.
+3. **Begin Sprint 14:** Implement predictive milestone delay models and the natural-language PMO Copilot interface.
+
+---
+
+## 11. Core Documentation Navigation Links
+
+- [00-project-overview.md](00-project-overview.md) — Executive project overview and objectives.
+- [01-documentation-index.md](01-documentation-index.md) — Master documentation index.
+- [02-sprint-history.md](02-sprint-history.md) — Complete sprint-by-sprint development history.
+- [03-current-project-status.md](03-current-project-status.md) — Operational status snapshot.
+- [04-system-architecture.md](04-system-architecture.md) — System architecture and topology.
+- [05-backend-architecture.md](05-backend-architecture.md) — FastAPI backend guide and 12 modules.
+- [06-frontend-architecture.md](06-frontend-architecture.md) — Next.js frontend guide and UI components.
+- [07-database-design.md](07-database-design.md) — PostgreSQL models, RLS, and Alembic migrations.
+- [08-api-reference.md](08-api-reference.md) — API routes and contracts reference.
+- [09-ai-architecture.md](09-ai-architecture.md) — Multi-agent system and Gate AT17 status.
+- [10-security-architecture.md](10-security-architecture.md) — Security controls and threat model.
+- [11-development-setup.md](11-development-setup.md) — Local development and environment setup.
+- [12-testing-strategy.md](12-testing-strategy.md) — Test suites and quality assurance.
+- [13-deployment-guide.md](13-deployment-guide.md) — Docker Compose and infrastructure.
+- [14-technical-debt.md](14-technical-debt.md) — Technical debt register and limitations.
+- [15-future-roadmap.md](15-future-roadmap.md) — Multi-sprint roadmap (Sprints 13–23).
+- [16-feature-status.md](16-feature-status.md) — Comprehensive 22-category feature matrix.
+- [17-how-to-modify-project.md](17-how-to-modify-project.md) — Developer operating guide.
+- [adr/README.md](adr/README.md) — Architecture Decision Records index.
+- [AGENTS.md](../AGENTS.md) — Permanent AI coding agent rulebook.

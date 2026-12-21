@@ -86,3 +86,13 @@ Admin-only costly work, conservative reservations and bounded exact JSONB vector
 instead of a database-image/pgvector change. Provider acceptance remains BLOCKED;
 semantic agents, metrics/assessment rewrites and automatic plan edits are excluded.
 Applied 0001–0011 and all earlier work are preserved. Stop before 11.
+
+
+## PPM-13-001 explicit authorization — 11 November 2026
+
+The owner authorized application changes and isolated tests for this task only.
+[ADR 021](../architecture/adr/021-disabled-model-eligibility.md) separates the
+implemented disabled registry from unresolved target, genuine-data, evaluation and
+approval decisions. No human approval or production threshold is invented. No
+normal/demo migration, provider/settings change, pilot restart, commit, push,
+deployment or PPM-13-002/003 work is included. AT17 remains BLOCKED.

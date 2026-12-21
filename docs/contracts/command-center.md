@@ -115,6 +115,16 @@ Query and rendering measurements use tiny local fixtures and do not certify
 production performance. No new dependencies, AI, cloud or external notifications.
 
 
+## URL query contract
+
+The `/command-center` route reads initial query parameters strictly at the navigation boundary:
+
+- Plain `/command-center` opens with the default date interval (`[YYYY-MM-01, today+28d)`), all authorized portfolios, and the `Executive` view.
+- `portfolio=<uuid>` (mapped to API `portfolio_id`) accepts exactly one valid UUID; links containing only `?portfolio=<uuid>` are valid. When a valid UUID lies outside the first 100 listed portfolios, the client performs `GET /api/v1/delivery/portfolios/{id}` to display its authorized name or keeps a neutral selected option while the server snapshot remains authoritative.
+- `start=YYYY-MM-DD&end=YYYY-MM-DD` must appear together as a single valid calendar date pair spanning 1–366 days (`end` excluded).
+- Malformed, repeated, or partial URL parameters stop before any snapshot fetch and present a neutral error with an explicit **Reset filters** action; no silent broad fallback request is issued.
+- Dashboard links build URLs from the current successful `CommandSnapshot` with `URLSearchParams` (`start`, `end`, then optional `portfolio`). After mount, manual filter changes and personal saved views supersede the initial URL parameters and are never overwritten on refresh.
+
 ## Sprint 08 live sync consumers
 
 The command center discovers authorized ingestion activity and refreshes the same

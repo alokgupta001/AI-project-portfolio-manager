@@ -7,7 +7,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from time import perf_counter
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import quote, urlparse
 
 import httpx
@@ -29,7 +29,55 @@ CLOUD_CHAT_ORIGINS = {
     "groq": "https://api.groq.com/openai/v1",
     "openrouter": "https://openrouter.ai/api/v1",
     "mistral": "https://api.mistral.ai/v1",
+    "nvidia": "https://integrate.api.nvidia.com/v1",
 }
+
+
+def compatible_chat_payload(
+    provider: str,
+    model: str,
+    system: str,
+    user_payload: str,
+    max_output_tokens: int,
+    response_format: dict[str, Any],
+) -> dict[str, Any]:
+    """Build a bounded compatible chat request with provider reasoning guards."""
+    system_text = (
+        "detailed thinking off\n" + system
+        if provider == "nvidia"
+        and model.startswith(
+            (
+                "nvidia/llama-3.3-nemotron-",
+                "nvidia/llama-3.1-nemotron-nano-",
+                "nvidia/llama-3.1-nemotron-ultra-",
+            )
+        )
+        else system
+    )
+    body: dict[str, Any] = dict(
+        model=model,
+        stream=False,
+        temperature=0,
+        messages=[
+            dict(role="system", content=system_text),
+            dict(role="user", content=user_payload),
+        ],
+        response_format=response_format,
+    )
+    if provider == "groq":
+        body["max_completion_tokens"] = max_output_tokens
+        body["include_reasoning"] = False
+        if model.startswith("openai/gpt-oss-"):
+            body["reasoning_effort"] = "low"
+        elif model.startswith("qwen/"):
+            body["reasoning_effort"] = "none"
+    else:
+        body["max_tokens"] = max_output_tokens
+    if provider == "nvidia" and model.startswith(
+        ("nvidia/nemotron-3-", "nvidia/nemotron-3.5-", "nvidia/nvidia-nemotron-nano-")
+    ):
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+    return body
 
 
 def strict_schema(schema: dict) -> dict:
@@ -433,30 +481,19 @@ class NativeAdapter:
         key = os.environ.get(self.profile.credential_ref or "", "")
         if not key:
             raise ModelFailure("AUTHENTICATION")
-        body = dict(
-            model=self.profile.model,
-            stream=False,
-            temperature=0,
-            messages=[
-                dict(role="system", content=request.system),
-                dict(role="user", content=request.payload),
-            ],
-            response_format=dict(
+        body = compatible_chat_payload(
+            self.profile.provider,
+            self.profile.model,
+            request.system,
+            request.payload,
+            request.max_output_tokens,
+            dict(
                 type="json_schema",
                 json_schema=dict(
                     name="ppm_section", strict=True, schema=strict_schema(request.schema)
                 ),
             ),
         )
-        if self.profile.provider == "groq":
-            body["max_completion_tokens"] = request.max_output_tokens
-            body["include_reasoning"] = False
-            if self.profile.model.startswith("openai/gpt-oss-"):
-                body["reasoning_effort"] = "low"
-            elif self.profile.model.startswith("qwen/"):
-                body["reasoning_effort"] = "none"
-        else:
-            body["max_tokens"] = request.max_output_tokens
         if self.profile.provider == "openrouter":
             # Pin a free model and one reviewed upstream. Disable OpenRouter's
             # own retries/fallback routing and paid/data-collecting endpoints.

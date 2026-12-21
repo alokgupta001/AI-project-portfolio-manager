@@ -199,7 +199,7 @@ def evaluate(
             "numpy": np.__version__,
         },
         eligibility=manifest["eligibility"],
-        promotion="BLOCKED — Sprint 13 is not authorized",
+        promotion="BLOCKED — models disabled; qualification and independent approval required",
         target=manifest["target"],
         definition=manifest["definition"],
         horizon_days=manifest["horizon_days"],

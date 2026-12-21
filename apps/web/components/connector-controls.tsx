@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "@ppm/contracts/schema";
 import { apiError } from "./api-error";
 type S = components["schemas"];
@@ -18,12 +18,23 @@ export function ConnectorControls({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const mountedRef = useRef(true);
+  const loadSeqRef = useRef(0);
+  const submittingRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadSeqRef.current += 1;
+    };
+  }, []);
   const api = useCallback(
     async <T,>(
       path: string,
       method = "GET",
       body?: unknown,
       revision?: number,
+      signal?: AbortSignal,
     ): Promise<T> => {
       const response = await transport(
         new Request(
@@ -32,6 +43,7 @@ export function ConnectorControls({
             path,
           {
             method,
+            signal,
             headers: {
               "content-type": "application/json",
               ...(revision == null ? {} : { "if-match": String(revision) }),
@@ -48,20 +60,48 @@ export function ConnectorControls({
     },
     [transport, integration.id],
   );
-  const load = useCallback(async () => {
-    const [a, c] = await Promise.all([
-      api<S["AuthorityView"] | null>("/authority"),
-      api<S["ConflictView"][]>("/conflicts"),
-    ]);
-    setAuthority(a);
-    setConflicts(c);
-  }, [api]);
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      const seq = ++loadSeqRef.current;
+      const [a, c] = await Promise.all([
+        api<S["AuthorityView"] | null>(
+          "/authority",
+          "GET",
+          undefined,
+          undefined,
+          signal,
+        ),
+        api<S["ConflictView"][]>(
+          "/conflicts",
+          "GET",
+          undefined,
+          undefined,
+          signal,
+        ),
+      ]);
+      if (!mountedRef.current || loadSeqRef.current !== seq || signal?.aborted)
+        return;
+      setAuthority(a);
+      setConflicts(c);
+    },
+    [api],
+  );
   useEffect(() => {
-    void load()
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+    const controller = new AbortController();
+    void load(controller.signal)
+      .catch((e) => {
+        if (!controller.signal.aborted && (e as Error)?.name !== "AbortError") {
+          setError((e as Error).message);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [load]);
   async function act(work: () => Promise<void>) {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true);
     setError("");
     setNotice("");
@@ -70,9 +110,10 @@ export function ConnectorControls({
       await load();
       await refresh();
     } catch (e) {
-      setError((e as Error).message);
+      if ((e as Error)?.name !== "AbortError") setError((e as Error).message);
     } finally {
-      setBusy(false);
+      submittingRef.current = false;
+      if (mountedRef.current) setBusy(false);
     }
   }
   return (

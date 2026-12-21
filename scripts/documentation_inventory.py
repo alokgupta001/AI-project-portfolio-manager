@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "services/api"))
 
 from ppm_api.database import Base  # noqa: E402
 from ppm_api.main import create_app  # noqa: E402
-from ppm_api.schemas import SCHEMA_REVISION  # noqa: E402
+from ppm_api.schemas import REGISTRY_SCHEMA_REVISION, SCHEMA_REVISION  # noqa: E402
 
 
 def cell(value: object) -> str:
@@ -92,7 +92,8 @@ def inventories() -> dict[str, str]:
         "",
         "Generated from SQLAlchemy `Base.metadata` without a database connection; "
         "SQL types use the PostgreSQL dialect. Source chain "
-        f"ends at `{SCHEMA_REVISION}`; the normal applied head and preservation evidence "
+        f"ends at `{REGISTRY_SCHEMA_REVISION}`; minimum compatible schema is `{SCHEMA_REVISION}`. "
+        "The normal applied head and preservation evidence "
         "are independently recorded in the [latest handoff](../handoffs/LATEST.md). "
         "Run `python scripts/documentation_inventory.py --check` for drift. "
         "SQL-only RLS, triggers, privileges and security-definer functions require reading "

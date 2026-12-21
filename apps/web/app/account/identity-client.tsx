@@ -15,6 +15,7 @@ import {
 import { WorkspaceHome } from "../../components/workspace-home";
 import { ReplayTutorialButton } from "../../components/tutorial";
 import { ML } from "../../components/ml";
+import { DelayDemo } from "../../components/delay-demo";
 import { Integrations } from "../../components/integrations";
 import { AI } from "../../components/ai";
 import { Agents } from "../../components/agents";
@@ -23,8 +24,8 @@ import { CommandCenter } from "../../components/command-center";
 import { Assessments } from "../../components/assessments";
 import { Capacity } from "../../components/capacity";
 import { Delivery } from "../../components/delivery";
-import { Gallery } from "../../components/gallery";
 import { Presentation } from "../../components/presentation";
+import { Gallery } from "../../components/gallery";
 import {
   ConfirmDialog,
   DataTable,
@@ -89,9 +90,11 @@ function checked<T>(result: {
 export default function IdentityClient({
   mode,
   capstone = false,
+  delayDemo = false,
   presentationProject,
 }: {
   capstone?: boolean;
+  delayDemo?: boolean;
   presentationProject?: string;
   mode:
     | "signup"
@@ -522,7 +525,13 @@ export default function IdentityClient({
           transport={transport}
         />
       )}
-      {account?.organization_id && mode === "ml" && (
+      {account?.organization_id && mode === "ml" && delayDemo && (
+        <DelayDemo
+          key={account.organization_id}
+          canInspect={account.role === "Admin"}
+        />
+      )}
+      {account?.organization_id && mode === "ml" && !delayDemo && (
         <ML
           key={account.organization_id}
           account={account}
@@ -906,6 +915,11 @@ export default function IdentityClient({
       <Shell
         userId={account.id}
         organizationId={account.organization_id || ""}
+        organizationName={
+          account.organizations.find(
+            (item) => item.id === account.organization_id,
+          )?.name
+        }
         key={account.organization_id}
         transport={transport}
         name={account.name}

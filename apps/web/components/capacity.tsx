@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Icon } from "./icon";
 import { apiError } from "./api-error";
 import type { components } from "@ppm/contracts/schema";
 import { createApiClient } from "@ppm/contracts";
@@ -45,6 +46,336 @@ const kinds: Kind[] = [
 const number = (v: string | number | null | undefined) =>
   v == null ? "Unknown" : Number(v).toFixed(2);
 
+type CapacityDay = Summary["days"][number];
+type DayFilter = "all" | "over" | "unknown";
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const finite = (value: string | null) =>
+  value !== null && Number.isFinite(Number(value));
+function weekday(day: string) {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, date)).getUTCDay();
+}
+const civilDate = (day: string) => weekdays[weekday(day)] + " " + day;
+const hours = (value: string | null) =>
+  finite(value) ? number(value) + " h" : "Unknown";
+function classification(day: CapacityDay): DayFilter {
+  if (!finite(day.excess_hours)) return "unknown";
+  return Number(day.excess_hours) > 0 ? "over" : "all";
+}
+const filterLabels = {
+  all: "All days",
+  over: "Over capacity",
+  unknown: "Unknown excess",
+};
+function dayStatus(day: CapacityDay, full: boolean) {
+  if (!full) return "Full overload unknown";
+  const state = classification(day);
+  if (state !== "all") return filterLabels[state];
+  return finite(day.available_hours) && Number(day.available_hours) === 0
+    ? "Day off"
+    : "Within plan";
+}
+
+function CapacitySummary({ summary }: { summary: Summary }) {
+  const [filter, setFilter] = useState<DayFilter>("all");
+  const [detail, setDetail] = useState<CapacityDay | null>(null);
+  const dailyHeading = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const full = summary.scope === "full_resource";
+  const selected = full ? filter : "all";
+  const days = summary.days;
+  const known = days.filter((day) => finite(day.available_hours)).length;
+  const over = full
+    ? days.filter((day) => classification(day) === "over").length
+    : null;
+  const unknown = full
+    ? days.filter((day) => classification(day) === "unknown").length
+    : null;
+  const visible =
+    selected === "all"
+      ? days
+      : days.filter((day) => classification(day) === selected);
+  const counts = { all: days.length, over, unknown };
+  const zones = [
+    ...new Set(days.flatMap((day) => (day.timezone ? [day.timezone] : []))),
+  ];
+  const timezone = zones.join(", ") || "Timezone unavailable";
+  const scope = full
+    ? "Full resource plan across projects"
+    : "Partial project scope: full utilization and overload are unknown";
+  function selectFilter(next: DayFilter) {
+    setFilter(next);
+    dailyHeading.current?.focus();
+  }
+  return (
+    <section className="panel capacity-summary">
+      <h2>{summary.resource_name}: capacity heatmap</h2>
+      <p>
+        {summary.start_date} to {summary.end_date} (excluded) · {timezone}
+      </p>
+      <p>
+        {scope} · {summary.metric_version} · As of{" "}
+        {new Date(summary.as_of).toLocaleString()}
+      </p>
+      <div className="capacity-metric-grid">
+        <MetricCard
+          detail="Scheduled assignments in the selected interval"
+          label="Allocated hours"
+          value={number(summary.allocated_hours)}
+        />
+        <MetricCard
+          detail="Scheduled hours after approved leave"
+          label="Available hours"
+          value={number(summary.available_hours)}
+        />
+        <MetricCard
+          detail={
+            unknown === null
+              ? "Full overload is unknown in partial scope"
+              : unknown + " days with unknown excess"
+          }
+          label="Confirmed overload"
+          value={
+            over === null ? "Unknown" : over + (over === 1 ? " day" : " days")
+          }
+        />
+        <MetricCard
+          detail={days.length - known + " days without known capacity"}
+          label="Calendar coverage"
+          value={known + " of " + days.length + " days"}
+        />
+      </div>
+      <section className="capacity-review">
+        <h3>Days to review</h3>
+        <p>
+          Allocated hours are planned effort. A day off can have zero available
+          hours. A missing calendar leaves available hours unknown.
+        </p>
+        <div
+          className="actions"
+          role="group"
+          aria-label="Daily capacity filters"
+        >
+          {(Object.keys(filterLabels) as DayFilter[]).map((entry) => (
+            <Button
+              key={entry}
+              variant={entry === selected ? "primary" : "secondary"}
+              disabled={entry !== "all" && !full}
+              aria-pressed={entry === selected}
+              onClick={() => selectFilter(entry)}
+            >
+              {filterLabels[entry]}
+              {counts[entry] === null ? "" : " (" + counts[entry] + ")"}
+            </Button>
+          ))}
+          {selected !== "all" && (
+            <Button variant="secondary" onClick={() => selectFilter("all")}>
+              Reset day filter
+            </Button>
+          )}
+        </div>
+        <p role="status">
+          Showing {visible.length} of {days.length} daily rows · {timezone}.{" "}
+          {full
+            ? "Weekly totals and the heatmap cover the full interval."
+            : "Full overload requires full resource scope."}
+        </p>
+      </section>
+      <div className="capacity-heatmap" role="group" aria-label="Daily heatmap">
+        {days.map((day, index) => {
+          const state = full ? classification(day) : "unknown";
+          const tone =
+            state === "over"
+              ? "capacity-over"
+              : state === "unknown"
+                ? "capacity-unknown"
+                : "capacity-normal";
+          return (
+            <button
+              type="button"
+              key={day.day}
+              className={tone}
+              style={
+                index === 0
+                  ? ({
+                      "--capacity-column": ((weekday(day.day) + 6) % 7) + 1,
+                    } as CSSProperties)
+                  : undefined
+              }
+              onClick={(event) => {
+                opener.current = event.currentTarget;
+                setDetail(day);
+              }}
+            >
+              <span>{civilDate(day.day)}</span>
+              <strong>
+                {hours(day.allocated_hours)} / {hours(day.available_hours)}
+              </strong>
+              <span className="capacity-status">
+                <Icon
+                  name={
+                    state === "over"
+                      ? "warning"
+                      : state === "unknown"
+                        ? "help"
+                        : "check"
+                  }
+                  size={14}
+                />
+                {dayStatus(day, full)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="metrics-grid">
+        <MetricCard
+          detail="Selected date interval"
+          label="Planned utilization %"
+          value={number(full ? summary.planned_percent : null)}
+        />
+        <MetricCard
+          detail="Selected date interval"
+          label="Excess hours"
+          value={number(full ? summary.excess_hours : null)}
+        />
+        <MetricCard
+          detail="Selected date interval"
+          label="Actual utilization %"
+          value={number(summary.can_effort ? summary.actual_percent : null)}
+        />
+      </div>
+      <p>
+        {summary.can_effort
+          ? summary.effort_complete
+            ? "Complete timesheet coverage"
+            : "Partial timesheets: actual utilization is unknown"
+          : "Sensitive effort is restricted"}
+      </p>
+      <div
+        className="table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Weekly capacity reconciliation"
+      >
+        <table className="capacity-table">
+          <caption>
+            Weekly capacity reconciliation (Monday weeks, clipped to selected
+            dates)
+          </caption>
+          <thead>
+            <tr>
+              <th>From</th>
+              <th>Until (excluded)</th>
+              <th>Available h</th>
+              <th>Allocated h</th>
+              <th>Excess h</th>
+              <th>Planned %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {summary.weeks.map((w) => (
+              <tr key={w.start_date}>
+                <th>{w.start_date}</th>
+                <td>{w.end_date}</td>
+                <td>{number(w.available_hours)}</td>
+                <td>{number(w.allocated_hours)}</td>
+                <td>{number(w.excess_hours)}</td>
+                <td>{number(w.planned_percent)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3 id="capacity-daily-heading" ref={dailyHeading} tabIndex={-1}>
+        Daily capacity
+      </h3>
+      <div
+        className="table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Daily capacity"
+      >
+        <table className="capacity-table">
+          <caption>
+            {selected === "all"
+              ? "Daily capacity in hours — equivalent heatmap table"
+              : "Daily capacity in hours — " + filterLabels[selected]}
+          </caption>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Timezone</th>
+              <th>Available</th>
+              <th>Allocated</th>
+              <th>Excess</th>
+              <th>Actual</th>
+              <th>Timesheet</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((d) => (
+              <tr key={d.day}>
+                <th>{d.day}</th>
+                <td>{d.timezone || "Missing calendar"}</td>
+                <td>{number(d.available_hours)}</td>
+                <td>{number(d.allocated_hours)}</td>
+                <td>{number(full ? d.excess_hours : null)}</td>
+                <td>{number(summary.can_effort ? d.actual_hours : null)}</td>
+                <td>
+                  {!summary.can_effort
+                    ? "Restricted"
+                    : d.effort_complete
+                      ? "Complete"
+                      : "Unknown / partial"}
+                </td>
+                <td>{dayStatus(d, full)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {detail && (
+        <Modal
+          open
+          drawer
+          trapFocus
+          closeOnEscape
+          returnFocusTo={opener}
+          title={"Capacity for " + civilDate(detail.day)}
+          onClose={() => setDetail(null)}
+        >
+          <p>{scope}</p>
+          <dl className="change-details">
+            <div>
+              <dt>Timezone</dt>
+              <dd>{detail.timezone || "Missing calendar"}</dd>
+            </div>
+            <div>
+              <dt>Available</dt>
+              <dd>{hours(detail.available_hours)}</dd>
+            </div>
+            <div>
+              <dt>Allocated</dt>
+              <dd>{hours(detail.allocated_hours)}</dd>
+            </div>
+            <div>
+              <dt>Excess</dt>
+              <dd>{full ? hours(detail.excess_hours) : "Unknown"}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{dayStatus(detail, full)}</dd>
+            </div>
+          </dl>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
 function SavedPlan({ data }: { data: Record<string, unknown> }) {
   const days = Array.isArray(data.days) ? (data.days as Summary["days"]) : [];
   const sources = data.sources as
@@ -56,7 +387,12 @@ function SavedPlan({ data }: { data: Record<string, unknown> }) {
         {String(data.start_date)} until {String(data.end_date)} (excluded).
         Local scheduled hours, including approved leave and holidays.
       </p>
-      <div className="table-scroll">
+      <div
+        className="table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Preserved daily capacity"
+      >
         <table className="capacity-table">
           <caption>Preserved capacity in hours</caption>
           <thead>
@@ -114,14 +450,15 @@ export function Capacity({
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [archived, setArchived] = useState(false);
-  const [summary, setSummary] = useState<Summary | null>(null);
   const [project, setProject] = useState("");
   const [, setProjects] = useState<DeliveryRecord[]>([]);
   const [, setTeams] = useState<DeliveryRecord[]>([]);
   const [teamId, setTeamId] = useState("");
-  const [team, setTeam] = useState<
-    components["schemas"]["TeamCapacityView"] | null
-  >(null);
+  const [result, setResult] = useState<{
+    key: string;
+    summary: Summary | null;
+    team: components["schemas"]["TeamCapacityView"] | null;
+  } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
@@ -135,6 +472,18 @@ export function Capacity({
     components["schemas"]["SnapshotView"] | null
   >(null);
   const [notice, setNotice] = useState("");
+  const resultKey = JSON.stringify([
+    account.organization_id,
+    resourceId,
+    start,
+    end,
+    project,
+    teamId,
+    refresh,
+  ]);
+  const currentResult = result?.key === resultKey ? result : null;
+  const summary = currentResult?.summary ?? null;
+  const team = currentResult?.team ?? null;
   useEffect(() => {
     let valid = true;
     void Promise.all(
@@ -166,8 +515,7 @@ export function Capacity({
     let valid = true;
     setLoading(true);
     setError("");
-    setSummary(null);
-    setTeam(null);
+    setResult(null);
     setRows([]);
     void (async () => {
       try {
@@ -208,8 +556,7 @@ export function Capacity({
         if (valid) {
           setRows(r.items);
           setTotal(r.total);
-          setSummary(s);
-          setTeam(t);
+          setResult({ key: resultKey, summary: s, team: t });
         }
       } catch (e) {
         if (valid)
@@ -234,6 +581,7 @@ export function Capacity({
     archived,
     q,
     skill,
+    resultKey,
   ]);
   const admin = account.role === "Admin";
   const sensitive = ["effort", "effort_coverage"].includes(kind);
@@ -387,141 +735,16 @@ export function Capacity({
       </section>
       {loading ? (
         <Skeleton label="Loading staffing" />
-      ) : (
-        summary && (
-          <section className="panel">
-            <h2>{summary.resource_name}: capacity heatmap</h2>
-            <p>
-              {summary.scope === "full_resource"
-                ? "Full resource plan across projects"
-                : "Partial project scope: full utilization and overload are unknown"}{" "}
-              · {summary.metric_version} · As of{" "}
-              {new Date(summary.as_of).toLocaleString()}
-            </p>
-            <div className="metrics-grid">
-              <MetricCard
-                detail="Selected date interval"
-                label="Available hours"
-                value={number(summary.available_hours)}
-              />
-              <MetricCard
-                detail="Selected date interval"
-                label="Allocated hours"
-                value={number(summary.allocated_hours)}
-              />
-              <MetricCard
-                detail="Selected date interval"
-                label="Planned utilization %"
-                value={number(summary.planned_percent)}
-              />
-              <MetricCard
-                detail="Selected date interval"
-                label="Excess hours"
-                value={number(summary.excess_hours)}
-              />
-              <MetricCard
-                detail="Selected date interval"
-                label="Actual utilization %"
-                value={number(summary.actual_percent)}
-              />
-            </div>
-            <p>
-              {summary.can_effort
-                ? summary.effort_complete
-                  ? "Complete timesheet coverage"
-                  : "Partial timesheets: actual utilization is unknown"
-                : "Sensitive effort is restricted"}
-            </p>
-            <div className="capacity-heatmap" aria-hidden="true">
-              {summary.days.map((d) => (
-                <span
-                  key={d.day}
-                  className={
-                    d.available_hours == null
-                      ? "capacity-unknown"
-                      : Number(d.excess_hours) > 0
-                        ? "capacity-over"
-                        : "capacity-normal"
-                  }
-                >
-                  {d.day.slice(5)}
-                  <strong>
-                    {number(d.allocated_hours)} / {number(d.available_hours)} h
-                  </strong>
-                  {Number(d.excess_hours) > 0
-                    ? "Over capacity"
-                    : d.planned_percent == null
-                      ? "Unknown utilization"
-                      : `${number(d.planned_percent)}%`}
-                </span>
-              ))}
-            </div>
-            <div className="table-scroll">
-              <table className="capacity-table">
-                <caption>
-                  Weekly capacity reconciliation (Monday weeks, clipped to
-                  selected dates)
-                </caption>
-                <thead>
-                  <tr>
-                    <th>From</th>
-                    <th>Until (excluded)</th>
-                    <th>Available h</th>
-                    <th>Allocated h</th>
-                    <th>Excess h</th>
-                    <th>Planned %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.weeks.map((w) => (
-                    <tr key={w.start_date}>
-                      <th>{w.start_date}</th>
-                      <td>{w.end_date}</td>
-                      <td>{number(w.available_hours)}</td>
-                      <td>{number(w.allocated_hours)}</td>
-                      <td>{number(w.excess_hours)}</td>
-                      <td>{number(w.planned_percent)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="table-scroll">
-              <table className="capacity-table">
-                <caption>
-                  Daily capacity in hours — equivalent heatmap table
-                </caption>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Timezone</th>
-                    <th>Available</th>
-                    <th>Allocated</th>
-                    <th>Excess</th>
-                    <th>Actual</th>
-                    <th>Timesheet</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.days.map((d) => (
-                    <tr key={d.day}>
-                      <th>{d.day}</th>
-                      <td>{d.timezone || "Missing calendar"}</td>
-                      <td>{number(d.available_hours)}</td>
-                      <td>{number(d.allocated_hours)}</td>
-                      <td>{number(d.excess_hours)}</td>
-                      <td>{number(d.actual_hours)}</td>
-                      <td>
-                        {d.effort_complete ? "Complete" : "Unknown / partial"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )
-      )}
+      ) : summary ? (
+        <CapacitySummary
+          key={resultKey + ":" + summary.scope}
+          summary={summary}
+        />
+      ) : !resourceId && !error ? (
+        <StatePanel title="Choose a resource to review daily capacity">
+          Select a resource and date range above.
+        </StatePanel>
+      ) : null}
       {team && (
         <section className="panel">
           <h2>Team workload support signals</h2>
@@ -622,7 +845,12 @@ export function Capacity({
             children="Create a record if permitted, or adjust the resource and archive filters."
           />
         )}
-        <div className="table-scroll">
+        <div
+          className="table-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Staffing records"
+        >
           <table className="capacity-table">
             <caption>
               {total} authorized records; page {Math.floor(offset / 20) + 1}

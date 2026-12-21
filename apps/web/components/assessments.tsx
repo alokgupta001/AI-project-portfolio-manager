@@ -1,5 +1,11 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import { apiError } from "./api-error";
 import type { components } from "@ppm/contracts/schema";
 import { Button, Field, Modal, ChartFrame } from "./ui";
@@ -42,6 +48,148 @@ const blank = (): Definition => ({
   dimensions: [blankDimension()],
 });
 
+type OutputQuestion = S["Question-Output"];
+
+function isAnswered(
+  question: OutputQuestion,
+  value: string | null | undefined,
+) {
+  if (!value?.trim()) return false;
+  if (question.answer_type === "text") return true;
+  if (question.answer_type === "boolean")
+    return value === "true" || value === "false";
+  return (question.rubric_levels ?? []).some(
+    (level) => String(level.level) === value,
+  );
+}
+
+function answerDimensions(detail: Detail, answers: Answer[]) {
+  const prefix = "assessment-" + detail.assessment.id;
+  const answersById = new Map(
+    answers.map((answer) => [answer.question_id, answer]),
+  );
+  return (detail.snapshot.dimensions ?? []).map((dimension, index) => {
+    const id = prefix + "-dimension-" + (dimension.id ?? index);
+    const questions = (dimension.questions ?? []).map((question, offset) => {
+      const answer = question.id ? answersById.get(question.id) : undefined;
+      return {
+        id: id + "-question-" + (question.id ?? offset),
+        question,
+        answer,
+        required: question.required !== false,
+        answered: isAnswered(question, answer?.value),
+      };
+    });
+    const required = questions.filter((entry) => entry.required);
+    return {
+      id,
+      dimension,
+      questions,
+      total: required.length,
+      remaining: required.filter((entry) => !entry.answered).length,
+    };
+  });
+}
+
+function goToAnswer(event: MouseEvent<HTMLAnchorElement>, id: string) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const heading = document.getElementById(id);
+  const control = document.getElementById(id + "-answer");
+  const target = control && !control.matches(":disabled") ? control : heading;
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "start" });
+}
+
+function progressText(total: number, remaining: number) {
+  return total
+    ? String(total - remaining) +
+        " of " +
+        total +
+        " required answered · " +
+        remaining +
+        " remaining"
+    : "No required questions";
+}
+
+function AnswerProgress({
+  id,
+  dimensions,
+  active,
+  dirty,
+  busy,
+}: {
+  id: string;
+  dimensions: ReturnType<typeof answerDimensions>;
+  active?: string;
+  dirty: boolean;
+  busy: boolean;
+}) {
+  const total = dimensions.reduce((sum, dimension) => sum + dimension.total, 0);
+  const remaining = dimensions.reduce(
+    (sum, dimension) => sum + dimension.remaining,
+    0,
+  );
+  const target = dimensions
+    .flatMap((dimension) => dimension.questions)
+    .find((entry) => entry.required && !entry.answered);
+  return (
+    <nav className="assessment-answer-nav" aria-label="Answer progress">
+      <h3 id={id} tabIndex={-1}>
+        Answer progress
+      </h3>
+      <p role="status">
+        {dirty
+          ? busy
+            ? "Saving draft…"
+            : "Local draft progress"
+          : "Saved answer progress"}
+        <br />
+        {progressText(total, remaining)}
+      </p>
+      {total > 0 && (
+        <progress
+          aria-label="Required answers completed"
+          max={total}
+          value={total - remaining}
+        />
+      )}
+      {target ? (
+        <a
+          className="button primary"
+          href={"#" + target.id}
+          onClick={(event) => goToAnswer(event, target.id)}
+        >
+          Next unanswered required question
+        </a>
+      ) : total ? (
+        <p>All required questions are answered.</p>
+      ) : null}
+      <ul>
+        {dimensions.map((entry) => (
+          <li key={entry.id}>
+            <a
+              className="assessment-dimension-link"
+              href={"#" + entry.id}
+              aria-current={entry.id === active ? "location" : undefined}
+              onClick={(event) =>
+                goToAnswer(event, entry.questions[0]?.id ?? entry.id)
+              }
+            >
+              <span>{entry.dimension.name}</span>
+              <small>{progressText(entry.total, entry.remaining)}</small>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="muted">
+        Answer progress counts valid required answers. The published framework
+        governs scoring and review.
+      </p>
+    </nav>
+  );
+}
+
 export function Assessments({
   account,
   transport,
@@ -69,6 +217,10 @@ export function Assessments({
   const [detail, setDetail] = useState<Detail | null>(null);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [dirty, setDirty] = useState(false);
+  const [location, setLocation] = useState<{
+    assessment: string;
+    dimension: string;
+  } | null>(null);
   const [events, setEvents] = useState<S["EventRecord"][]>([]);
   const [evidence, setEvidence] = useState<S["EvidenceRecord"][]>([]);
   const [reviewNote, setReviewNote] = useState("");
@@ -164,6 +316,7 @@ export function Assessments({
   async function open(a: Assessment) {
     const d = await api<Detail>(`${base}/assessments/${a.id}`);
     setDetail(d);
+    setLocation(null);
     setAnswers(
       d.answers.map((r) => ({
         question_id: r.question_id,
@@ -303,6 +456,16 @@ export function Assessments({
     setNotice(`Assessment ${updated.status.replaceAll("_", " ")}.`);
   }
   const current = detail?.assessment;
+  const dimensions =
+    detail && current?.can_read_evidence
+      ? answerDimensions(detail, answers)
+      : [];
+  const progressId = "assessment-" + current?.id + "-progress";
+  const overviewId = "assessment-" + current?.id + "-overview";
+  const active =
+    location && location.assessment === current?.id
+      ? location.dimension
+      : dimensions[0]?.id;
   const deptName = (id: string | null | undefined) =>
     departments.find((d) => d.id === id)?.data.name ||
     (id ? "Department" : "Organization");
@@ -521,8 +684,10 @@ export function Assessments({
         </section>
       </div>
       {detail && current && (
-        <section className="panel">
-          <h2>{current.name}</h2>
+        <section className="panel assessment-selected">
+          <h2 id={overviewId} tabIndex={-1}>
+            {current.name}
+          </h2>
           <p>
             {current.framework_name}, version {current.framework_version} ·{" "}
             {current.status.replaceAll("_", " ")} ·{" "}
@@ -593,216 +758,325 @@ export function Assessments({
             numeric score.
           </p>
           {current.can_read_evidence && (
-            <fieldset disabled={busy}>
-              <legend>Answers and supporting evidence</legend>
-              {detail.snapshot.dimensions?.map((d) => (
-                <section key={d.id}>
-                  <h3>{d.name}</h3>
-                  {d.questions?.map((q) => {
-                    const a = answers.find((v) => v.question_id === q.id);
-                    const stored = detail.answers.find(
-                      (v) => v.question_id === q.id,
-                    );
-                    return (
-                      <article className="assessment-card" key={q.id}>
-                        <Field
-                          label={`${q.name}${q.required ? " (required)" : ""}`}
-                          hint={q.text}
-                        >
-                          {q.answer_type === "text" ? (
-                            <textarea
-                              value={a?.value || ""}
-                              disabled={!current.can_answer}
-                              onChange={(e) => changeAnswer(q, e.target.value)}
-                            />
-                          ) : (
-                            <select
-                              value={a?.value || ""}
-                              disabled={!current.can_answer}
-                              onChange={(e) => changeAnswer(q, e.target.value)}
-                            >
-                              <option value="">Not answered</option>
-                              {q.answer_type === "boolean" ? (
-                                <>
-                                  <option value="true">Yes</option>
-                                  <option value="false">No</option>
-                                </>
-                              ) : (
-                                q.rubric_levels?.map((l) => (
-                                  <option key={l.level} value={l.level}>
-                                    {l.level} — {l.label}
-                                  </option>
-                                ))
-                              )}
-                            </select>
-                          )}
-                        </Field>
-                        <Field label={`Evidence notes for ${q.name}`}>
-                          <textarea
-                            value={a?.evidence_text || ""}
-                            disabled={!current.can_answer}
-                            onChange={(e) =>
-                              changeAnswer(q, a?.value || "", e.target.value)
-                            }
-                          />
-                        </Field>
-                        {stored?.reviewer_score != null && (
-                          <p>
-                            Reviewer score: {stored.reviewer_score}. Reason:{" "}
-                            {stored.reviewer_note}
-                          </p>
-                        )}
-                        {current.can_review &&
-                          stored &&
-                          q.answer_type !== "text" && (
-                            <div className="form-grid">
-                              <Field label={`Adjusted score for ${q.name}`}>
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max="100"
-                                  step="0.0001"
-                                  value={adjustments[stored.id]?.score || ""}
-                                  onChange={(e) =>
-                                    setAdjustments((s) => ({
-                                      ...s,
-                                      [stored.id]: {
-                                        score: e.target.value,
-                                        note: s[stored.id]?.note || "",
-                                      },
-                                    }))
-                                  }
-                                />
-                              </Field>
-                              <Field label={`Adjustment reason for ${q.name}`}>
-                                <input
-                                  value={adjustments[stored.id]?.note || ""}
-                                  onChange={(e) =>
-                                    setAdjustments((s) => ({
-                                      ...s,
-                                      [stored.id]: {
-                                        score: s[stored.id]?.score || "",
-                                        note: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                />
-                              </Field>
-                            </div>
-                          )}
-                        {evidence
-                          .filter((e) => e.question_id === q.id)
-                          .map((e) => (
-                            <div key={e.id}>
-                              <p>
-                                {e.released ? (
-                                  <a
-                                    href={`${base}/assessments/${current.id}/evidence/${e.id}`}
-                                    download
-                                  >
-                                    {e.file_name}
-                                  </a>
-                                ) : (
-                                  <strong>{e.file_name} — quarantined</strong>
-                                )}{" "}
-                                · {e.file_size} bytes
-                              </p>
-                              {e.released && (
-                                <p
-                                  className="muted"
-                                  style={{ overflowWrap: "anywhere" }}
-                                >
-                                  Reusable document attachment reference: {e.id}
-                                </p>
-                              )}
-                              <div className="button-row">
-                                <Button
-                                  variant="secondary"
-                                  onClick={() =>
-                                    void act(async () => {
-                                      const text = await api<{ note: string }>(
-                                        `${base}/assessments/${current.id}/evidence/${e.id}/preview`,
-                                      );
-                                      setPreviews((p) => ({
-                                        ...p,
-                                        [e.id]: text.note,
-                                      }));
-                                    })
-                                  }
-                                >
-                                  Preview {e.file_name}
-                                </Button>
-                                {current.can_review && !e.released && (
-                                  <Button
-                                    disabled={!reviewNote || !previews[e.id]}
-                                    onClick={() =>
-                                      void act(async () => {
-                                        await api(
-                                          `${base}/assessments/${current.id}/evidence/${e.id}/release`,
-                                          "POST",
-                                          { note: reviewNote },
-                                          current.revision,
-                                        );
-                                        await open(current);
-                                        setNotice(
-                                          "Text evidence released after independent review.",
-                                        );
-                                      })
-                                    }
-                                  >
-                                    Release {e.file_name}
-                                  </Button>
-                                )}
-                                {current.can_answer && (
-                                  <Button
-                                    variant="secondary"
-                                    disabled={dirty}
-                                    onClick={() =>
-                                      void act(async () => {
-                                        await api(
-                                          `${base}/assessments/${current.id}/evidence/${e.id}`,
-                                          "DELETE",
-                                          undefined,
-                                          current.revision,
-                                        );
-                                        await open(current);
-                                      })
-                                    }
-                                  >
-                                    Remove {e.file_name}
-                                  </Button>
-                                )}
-                              </div>
-                              {previews[e.id] && (
-                                <pre className="evidence-preview">
-                                  {previews[e.id]}
-                                </pre>
-                              )}
-                            </div>
-                          ))}
-                        {current.can_answer && (
-                          <Field
-                            label={`Attach evidence for ${q.name}`}
-                            hint="UTF-8 plain text (.txt), up to 512 KiB. Uploads are quarantined. An independent reviewer must preview and release the text before download."
+            <div
+              className="assessment-answer-layout"
+              onFocusCapture={(event) => {
+                const section = event.target.closest<HTMLElement>(
+                  "[data-assessment-dimension]",
+                );
+                if (section)
+                  setLocation({
+                    assessment: current.id,
+                    dimension: section.dataset.assessmentDimension ?? "",
+                  });
+              }}
+            >
+              <AnswerProgress
+                id={progressId}
+                dimensions={dimensions}
+                active={active}
+                dirty={dirty}
+                busy={busy}
+              />
+              <fieldset disabled={busy}>
+                <legend>Answers and supporting evidence</legend>
+                {dimensions.map((entry, index) => (
+                  <section
+                    key={entry.id}
+                    className="assessment-dimension"
+                    data-assessment-dimension={entry.id}
+                  >
+                    <h3 id={entry.id} tabIndex={-1}>
+                      {entry.dimension.name}
+                    </h3>
+                    {entry.questions.map((item) => {
+                      const {
+                        question: q,
+                        id,
+                        answer: a,
+                        answered,
+                        required,
+                      } = item;
+                      const problem =
+                        !answered && a?.value?.trim()
+                          ? "Choose a valid published answer."
+                          : !answered &&
+                              required &&
+                              error.includes("Complete required answers")
+                            ? "Answer this required question."
+                            : null;
+                      const stored = detail.answers.find(
+                        (v) => v.question_id === q.id,
+                      );
+                      return (
+                        <article className="assessment-card" key={id}>
+                          <h4
+                            id={id}
+                            tabIndex={-1}
+                            className="sr-only focus:not-sr-only"
                           >
-                            <input
-                              type="file"
-                              accept=".txt,text/plain"
-                              disabled={dirty}
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                void act(() => upload(q.id!, file));
-                                e.target.value = "";
-                              }}
+                            {q.name}
+                          </h4>
+                          <Field
+                            label={`${q.name}${required ? " (required)" : ""}`}
+                            hint={q.text}
+                          >
+                            {q.answer_type === "text" ? (
+                              <textarea
+                                id={id + "-answer"}
+                                aria-required={required}
+                                aria-invalid={problem ? true : undefined}
+                                aria-describedby={
+                                  problem ? id + "-error" : undefined
+                                }
+                                value={a?.value || ""}
+                                disabled={!current.can_answer}
+                                onChange={(e) =>
+                                  changeAnswer(q, e.target.value)
+                                }
+                              />
+                            ) : (
+                              <select
+                                id={id + "-answer"}
+                                aria-required={required}
+                                aria-invalid={problem ? true : undefined}
+                                aria-describedby={
+                                  problem ? id + "-error" : undefined
+                                }
+                                value={a?.value || ""}
+                                disabled={!current.can_answer}
+                                onChange={(e) =>
+                                  changeAnswer(q, e.target.value)
+                                }
+                              >
+                                <option value="">Not answered</option>
+                                {q.answer_type === "boolean" ? (
+                                  <>
+                                    <option value="true">Yes</option>
+                                    <option value="false">No</option>
+                                  </>
+                                ) : (
+                                  q.rubric_levels?.map((l) => (
+                                    <option key={l.level} value={l.level}>
+                                      {l.level} — {l.label}
+                                    </option>
+                                  ))
+                                )}
+                              </select>
+                            )}
+                          </Field>
+                          {problem && (
+                            <p
+                              className="assessment-answer-error"
+                              id={id + "-error"}
+                            >
+                              {problem}
+                            </p>
+                          )}
+                          <Field label={`Evidence notes for ${q.name}`}>
+                            <textarea
+                              value={a?.evidence_text || ""}
+                              disabled={!current.can_answer}
+                              onChange={(e) =>
+                                changeAnswer(q, a?.value || "", e.target.value)
+                              }
                             />
                           </Field>
-                        )}
-                      </article>
-                    );
-                  })}
-                </section>
-              ))}
-            </fieldset>
+                          {stored?.reviewer_score != null && (
+                            <p>
+                              Reviewer score: {stored.reviewer_score}. Reason:{" "}
+                              {stored.reviewer_note}
+                            </p>
+                          )}
+                          {current.can_review &&
+                            stored &&
+                            q.answer_type !== "text" && (
+                              <div className="form-grid">
+                                <Field label={`Adjusted score for ${q.name}`}>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.0001"
+                                    value={adjustments[stored.id]?.score || ""}
+                                    onChange={(e) =>
+                                      setAdjustments((s) => ({
+                                        ...s,
+                                        [stored.id]: {
+                                          score: e.target.value,
+                                          note: s[stored.id]?.note || "",
+                                        },
+                                      }))
+                                    }
+                                  />
+                                </Field>
+                                <Field
+                                  label={`Adjustment reason for ${q.name}`}
+                                >
+                                  <input
+                                    value={adjustments[stored.id]?.note || ""}
+                                    onChange={(e) =>
+                                      setAdjustments((s) => ({
+                                        ...s,
+                                        [stored.id]: {
+                                          score: s[stored.id]?.score || "",
+                                          note: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                  />
+                                </Field>
+                              </div>
+                            )}
+                          {evidence
+                            .filter((e) => e.question_id === q.id)
+                            .map((e) => (
+                              <div key={e.id}>
+                                <p>
+                                  {e.released ? (
+                                    <a
+                                      href={`${base}/assessments/${current.id}/evidence/${e.id}`}
+                                      download
+                                    >
+                                      {e.file_name}
+                                    </a>
+                                  ) : (
+                                    <strong>{e.file_name} — quarantined</strong>
+                                  )}{" "}
+                                  · {e.file_size} bytes
+                                </p>
+                                {e.released && (
+                                  <p
+                                    className="muted"
+                                    style={{ overflowWrap: "anywhere" }}
+                                  >
+                                    Reusable document attachment reference:{" "}
+                                    {e.id}
+                                  </p>
+                                )}
+                                <div className="button-row">
+                                  <Button
+                                    variant="secondary"
+                                    onClick={() =>
+                                      void act(async () => {
+                                        const text = await api<{
+                                          note: string;
+                                        }>(
+                                          `${base}/assessments/${current.id}/evidence/${e.id}/preview`,
+                                        );
+                                        setPreviews((p) => ({
+                                          ...p,
+                                          [e.id]: text.note,
+                                        }));
+                                      })
+                                    }
+                                  >
+                                    Preview {e.file_name}
+                                  </Button>
+                                  {current.can_review && !e.released && (
+                                    <Button
+                                      disabled={!reviewNote || !previews[e.id]}
+                                      onClick={() =>
+                                        void act(async () => {
+                                          await api(
+                                            `${base}/assessments/${current.id}/evidence/${e.id}/release`,
+                                            "POST",
+                                            { note: reviewNote },
+                                            current.revision,
+                                          );
+                                          await open(current);
+                                          setNotice(
+                                            "Text evidence released after independent review.",
+                                          );
+                                        })
+                                      }
+                                    >
+                                      Release {e.file_name}
+                                    </Button>
+                                  )}
+                                  {current.can_answer && (
+                                    <Button
+                                      variant="secondary"
+                                      disabled={dirty}
+                                      onClick={() =>
+                                        void act(async () => {
+                                          await api(
+                                            `${base}/assessments/${current.id}/evidence/${e.id}`,
+                                            "DELETE",
+                                            undefined,
+                                            current.revision,
+                                          );
+                                          await open(current);
+                                        })
+                                      }
+                                    >
+                                      Remove {e.file_name}
+                                    </Button>
+                                  )}
+                                </div>
+                                {previews[e.id] && (
+                                  <pre className="evidence-preview">
+                                    {previews[e.id]}
+                                  </pre>
+                                )}
+                              </div>
+                            ))}
+                          {current.can_answer && (
+                            <Field
+                              label={`Attach evidence for ${q.name}`}
+                              hint="UTF-8 plain text (.txt), up to 512 KiB. Uploads are quarantined. An independent reviewer must preview and release the text before download."
+                            >
+                              <input
+                                type="file"
+                                accept=".txt,text/plain"
+                                disabled={dirty}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  void act(() => upload(q.id!, file));
+                                  e.target.value = "";
+                                }}
+                              />
+                            </Field>
+                          )}
+                        </article>
+                      );
+                    })}
+                    <div className="actions assessment-dimension-actions">
+                      <a
+                        className="button secondary"
+                        href={"#" + progressId}
+                        onClick={(event) => goToAnswer(event, progressId)}
+                      >
+                        Return to dimensions
+                      </a>
+                      {dimensions[index + 1] ? (
+                        <a
+                          className="button secondary"
+                          href={"#" + dimensions[index + 1].id}
+                          onClick={(event) =>
+                            goToAnswer(
+                              event,
+                              dimensions[index + 1].questions[0]?.id ??
+                                dimensions[index + 1].id,
+                            )
+                          }
+                        >
+                          Next dimension
+                        </a>
+                      ) : (
+                        <a
+                          className="button secondary"
+                          href={"#" + overviewId}
+                          onClick={(event) => goToAnswer(event, overviewId)}
+                        >
+                          Return to assessment overview
+                        </a>
+                      )}
+                    </div>
+                  </section>
+                ))}
+              </fieldset>
+            </div>
           )}
           {(current.can_answer || current.can_review) && (
             <>
