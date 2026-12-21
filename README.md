@@ -23,6 +23,23 @@ docs/                    Architecture, setup, contracts, guides and evidence
 artifacts/               Generated reports, fixtures and private local outputs
 ```
 
+## Quick Start — Single-Container Release (Recommended for Reviewers)
+
+Build and launch the complete application (Next.js web UI, FastAPI, PostgreSQL 18, Redis 8, Celery worker/beat, and persistent storage) in **one container** exposing only `http://127.0.0.1:3109`:
+
+```powershell
+docker build -f infra/submission.Dockerfile -t enterprise-ppm-submission:latest .
+docker volume create enterprise-ppm-data
+docker run -d --name enterprise-ppm -p 127.0.0.1:3109:3000 -e PPM_SUBMISSION_DEMO=1 -e PPM_WEB_ORIGIN=http://localhost:3109 -v enterprise-ppm-data:/var/ppm enterprise-ppm-submission:latest
+```
+
+Retrieve the generated demo credentials for **Ashu** (Admin), **Hement** (PM), **Alok** (PM), and **Blaze** (Viewer) from `/var/ppm/objects/__submission__/credentials.json` inside the container volume.
+
+- **Submission guide:** [Final submission guide](docs/submission/FINAL_SUBMISSION_GUIDE.md)
+- **Architecture, backup & restore:** [Single-container architecture](docs/submission/SINGLE_CONTAINER_ARCHITECTURE.md)
+- **15-minute walkthrough:** [Submission demo walkthrough](docs/demo/SUBMISSION_DEMO_WALKTHROUGH.md)
+- **Verification & test report:** [Final release test report](docs/testing/FINAL_RELEASE_TEST_REPORT.md)
+
 ## Project forecasting, health diagnosis and AI Chat
 
 Open the **Workspace overview** (`/`) to see inline **Cause & solution** health explanations and open the **Diagnose** drawer (3-pillar schedule/financial/capacity breakdown, live ML milestone forecast, and AI model diagnosis). Open any project in the [main local app](http://localhost:3000/projects) to find **ML Forecasts**, **AI Chat**, and **Present project**. The [main Docker setup](docs/07-setup-and-deployment/LOCAL-DEVELOPMENT.md#project-forecasts-presentation-and-ai-chat) covers both the private local Ollama profile and optional `$0` hybrid cloud models. See the [Interactive platform user guide & glossary](docs/06-user-guides/platform-user-guide.html) for every tab, workflow, and sample input.

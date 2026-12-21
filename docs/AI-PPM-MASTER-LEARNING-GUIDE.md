@@ -185,7 +185,7 @@ The platform was built incrementally across 15 sprints:
 ## 10. Recommended Next Engineering Steps
 
 1. **Complete Sprint 13:** Implement `PPM-13-002` (Inference History & Ground Truth Store) and `PPM-13-003` (Model Evaluation Dashboards).
-2. **Execute Independent Review for Gate AT17:** Follow the evaluation protocol in [AT17_REVIEW_PACKET.md](verification/at17-qualification/AT17_REVIEW_PACKET.md) to benchmark `risk_extraction` under bounded conditions.
+2. **Execute Independent Review for Gate AT17:** Follow the evaluation protocol in `docs/verification/at17-qualification/AT17_REVIEW_PACKET.md` (retained privately outside the public submission) to benchmark `risk_extraction` under bounded conditions.
 3. **Begin Sprint 14:** Implement predictive milestone delay models and the natural-language PMO Copilot interface.
 
 ---
