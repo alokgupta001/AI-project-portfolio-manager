@@ -2803,8 +2803,8 @@ Source-derived AST inventory. Search symbols instead of relying on line numbers;
 - `_state` — line 20
 - `test_a02b_milestone_insufficient_reasons_are_context_specific` — line 40
 - `test_a05_single_container_isolates_web_process` — line 61
-- `test_a01_seed_profile_cost_calibration` — line 76
-- `test_a01_completed_project_uses_closing_window_capacity` — line 88
+- `test_a01_seed_profile_cost_calibration` — line 80
+- `test_a01_completed_project_uses_closing_window_capacity` — line 92
 
 ## tests/test_project_chat_provider.py
 
