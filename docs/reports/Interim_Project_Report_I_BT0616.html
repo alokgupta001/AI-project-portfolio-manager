@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Interim Project Report-I — AI-Driven Predictive Intelligence for Enterprise Project Portfolio Management (BT0616)</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 10mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      color: #111111;
+      font-family: "Times New Roman", "Liberation Serif", Georgia, serif;
+      font-size: 9.5pt;
+      line-height: 1.31;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .page {
+      width: 190mm;
+      height: 274mm;
+      margin: 0 auto;
+      border: 1.1pt solid #1a1a1a;
+      padding: 5mm 11mm 5mm 11mm;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      page-break-after: always;
+    }
+
+    .page:last-child {
+      page-break-after: auto;
+    }
+
+    /* University header at top of every page */
+    .uni-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 2.5mm;
+      flex-shrink: 0;
+    }
+
+    .uni-brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .uni-wordmark {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.0;
+      text-align: left;
+    }
+
+    .uni-wordmark .gu-top {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 18pt;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      color: #9e1b24;
+    }
+
+    .uni-wordmark .gu-sub {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 14pt;
+      font-weight: 400;
+      letter-spacing: 2.2px;
+      color: #9e1b24;
+      margin-top: 1px;
+    }
+
+    .uni-act {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 6.4pt;
+      color: #222222;
+      margin-top: 2px;
+    }
+
+    /* Cover page styling */
+    .cover-page {
+      padding: 10mm 14mm 12mm 14mm;
+      justify-content: space-between;
+      text-align: center;
+    }
+
+    .cover-body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 6mm;
+    }
+
+    .cover-label {
+      font-size: 13.5pt;
+      font-weight: 700;
+      margin: 2mm 0;
+    }
+
+    .cover-on {
+      font-size: 12pt;
+      font-weight: 700;
+      margin: 1.5mm 0;
+    }
+
+    .cover-title {
+      font-size: 15.5pt;
+      font-weight: 700;
+      line-height: 1.32;
+      margin: 2mm 0 3mm 0;
+      max-width: 155mm;
+    }
+
+    .cover-project-id {
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: #333333;
+      margin-bottom: 4mm;
+    }
+
+    .cover-fulfill {
+      font-size: 11.5pt;
+      font-weight: 700;
+      margin: 2mm 0;
+    }
+
+    .cover-degree {
+      font-size: 14pt;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin: 1.5mm 0;
+    }
+
+    .cover-in {
+      font-size: 11.5pt;
+      font-weight: 700;
+      margin: 1.5mm 0;
+    }
+
+    .cover-branch {
+      font-size: 13pt;
+      font-weight: 700;
+      margin: 1.5mm 0 6mm 0;
+    }
+
+    .cover-emblem {
+      margin: 3mm 0 2mm 0;
+    }
+
+    .cover-year {
+      font-size: 12pt;
+      font-weight: 700;
+      margin: 2mm 0 8mm 0;
+    }
+
+    .cover-people {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin: 4mm 0 8mm 0;
+      padding: 0 2mm;
+      font-size: 11pt;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .cover-people .left {
+      text-align: left;
+    }
+
+    .cover-people .right {
+      text-align: right;
+    }
+
+    .cover-footer {
+      font-size: 11.5pt;
+      font-weight: 700;
+      line-height: 1.45;
+      margin-bottom: 4mm;
+    }
+
+    /* Inner page content & pagination */
+    .content {
+      flex: 1 1 auto;
+      text-align: justify;
+    }
+
+    .page-footer {
+      flex-shrink: 0;
+      text-align: center;
+      font-size: 9.5pt;
+      padding-top: 1.5mm;
+      margin-top: auto;
+    }
+
+    h1.section-title {
+      text-align: center;
+      font-size: 12.5pt;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      margin: 1mm 0 2.8mm 0;
+      text-transform: uppercase;
+    }
+
+    h2.sub-title {
+      font-size: 10.4pt;
+      font-weight: 700;
+      margin: 1.4mm 0 0.6mm 0;
+      text-align: left;
+    }
+
+    h3.mini-title {
+      font-size: 9.9pt;
+      font-weight: 700;
+      font-style: italic;
+      margin: 1.2mm 0 0.5mm 0;
+      text-align: left;
+    }
+
+    p {
+      margin: 0 0 1.3mm 0;
+    }
+
+    ol.tight {
+      margin: 0.4mm 0 0.8mm 0;
+      padding-left: 5.8mm;
+    }
+
+    ol.tight li {
+      margin-bottom: 0.3mm;
+    }
+
+    /* TOC styling */
+    .toc-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 2.2mm;
+      font-size: 9.5pt;
+      line-height: 1.25;
+    }
+
+    .toc-table td {
+      padding: 0.55mm 0;
+      vertical-align: top;
+    }
+
+    .toc-table td.toc-page {
+      text-align: right;
+      width: 12mm;
+    }
+
+    .toc-bold {
+      font-weight: 700;
+    }
+
+    .toc-indent {
+      padding-left: 6.5mm !important;
+    }
+
+    /* Data tables */
+    table.grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.5mm 0 2.2mm 0;
+      font-size: 8.7pt;
+      line-height: 1.24;
+      text-align: left;
+    }
+
+    table.grid th,
+    table.grid td {
+      border: 0.75pt solid #222222;
+      padding: 0.85mm 1.5mm;
+      vertical-align: top;
+    }
+
+    table.grid th {
+      background-color: #efefef;
+      font-weight: 700;
+    }
+
+    .table-caption {
+      text-align: center;
+      font-weight: 700;
+      font-size: 9.4pt;
+      margin: 1.8mm 0 0.8mm 0;
+    }
+
+    .figure-block {
+      margin: 1.8mm 0 1.8mm 0;
+      text-align: center;
+    }
+
+    .figure-caption {
+      font-weight: 700;
+      font-size: 9.4pt;
+      margin-top: 0.8mm;
+    }
+
+    .figure-note {
+      font-size: 7.8pt;
+      font-style: italic;
+      color: #444444;
+      margin-top: 0.4mm;
+    }
+
+    /* Equations */
+    .eq-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0.9mm 0 0.9mm 5mm;
+      font-size: 9.6pt;
+    }
+
+    .eq-formula {
+      font-style: italic;
+    }
+
+    .eq-num {
+      font-style: normal;
+      min-width: 10mm;
+      text-align: right;
+    }
+
+    /* References */
+    .ref-list {
+      font-size: 9.6pt;
+      line-height: 1.38;
+      text-align: justify;
+    }
+
+    .ref-item {
+      display: flex;
+      gap: 2.5mm;
+      margin-bottom: 2mm;
+    }
+
+    .ref-idx {
+      min-width: 7.5mm;
+      flex-shrink: 0;
+    }
+
+    .mono {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 9.2pt;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ==================== PAGE 1: COVER PAGE ==================== -->
+<section class="page cover-page">
+  <div class="uni-header">
+    <div class="uni-brand">
+      <svg width="42" height="42" viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <linearGradient id="guRed1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#b91c1c"/>
+            <stop offset="100%" stop-color="#7f1d1d"/>
+          </linearGradient>
+        </defs>
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#9e1b24" stroke-width="4"/>
+        <path d="M50 12 A38 38 0 1 0 86 58 L62 58 A16 16 0 1 1 50 34 Z" fill="url(#guRed1)"/>
+        <path d="M54 14 A36 36 0 0 1 86 46 L68 46 A18 18 0 0 0 54 32 Z" fill="#d97706"/>
+        <path d="M62 28 A26 26 0 0 1 84 48 L72 48 A14 14 0 0 0 62 38 Z" fill="#1d4ed8"/>
+        <text x="50" y="56" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#9e1b24">GU</text>
+      </svg>
+      <div class="uni-wordmark">
+        <span class="gu-top">GALGOTIAS</span>
+        <span class="gu-sub">UNIVERSITY</span>
+      </div>
+    </div>
+    <div class="uni-act">(Established under Galgotias University Uttar Pradesh Act No. 14 of 2011)</div>
+  </div>
+
+  <div class="cover-body">
+    <div class="cover-label">Interim Project Report-I</div>
+    <div class="cover-on">on</div>
+    <div class="cover-title">AI-Driven Predictive Intelligence for Enterprise Project Portfolio Management</div>
+    <div class="cover-project-id">Project ID: BT0616</div>
+
+    <div class="cover-fulfill">Submitted in partial fulfillment for the award of</div>
+    <div class="cover-degree">BACHELOR OF TECHNOLOGY</div>
+    <div class="cover-in">Degree In</div>
+    <div class="cover-branch">COMPUTER SCIENCE &amp; ENGINEERING</div>
+
+    <div class="cover-emblem">
+      <svg width="82" height="82" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="54" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.5"/>
+        <path d="M60 12 A48 48 0 1 0 105 72 L78 72 A22 22 0 1 1 60 36 Z" fill="#a81820"/>
+        <path d="M63 14 A46 46 0 0 1 106 56 L84 56 A24 24 0 0 0 63 36 Z" fill="#f59e0b"/>
+        <path d="M72 28 A34 34 0 0 1 102 54 L87 54 A19 19 0 0 0 72 41 Z" fill="#0284c7"/>
+        <circle cx="60" cy="60" r="14" fill="#ffffff" stroke="#a81820" stroke-width="2"/>
+        <text x="60" y="65" text-anchor="middle" font-family="Georgia, serif" font-size="13" font-weight="bold" fill="#a81820">GU</text>
+      </svg>
+    </div>
+
+    <div class="cover-year">2026-27</div>
+  </div>
+
+  <div>
+    <div class="cover-people">
+      <div class="left">
+        Under the Guidance of:<br/>
+        Mr. Simarpreet Singh
+      </div>
+      <div class="right">
+        Submitted By:<br/>
+        Alok Gupta (23SCSE1012423)<br/>
+        Hement (23SCSE1011811)
+      </div>
+    </div>
+
+    <div class="cover-footer">
+      SCHOOL OF COMPUTER SCIENCE &amp; ENGINEERING<br/>
+      GALGOTIAS UNIVERSITY<br/>
+      DECEMBER 2026
+    </div>
+  </div>
+</section>
+
+<!-- ==================== PAGE 2: SYNOPSIS ==================== -->
+<section class="page">
+  <div class="uni-header">
+    <div class="uni-brand">
+      <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#9e1b24" stroke-width="4"/>
+        <path d="M50 12 A38 38 0 1 0 86 58 L62 58 A16 16 0 1 1 50 34 Z" fill="#9e1b24"/>
+        <path d="M54 14 A36 36 0 0 1 86 46 L68 46 A18 18 0 0 0 54 32 Z" fill="#d97706"/>
+        <path d="M62 28 A26 26 0 0 1 84 48 L72 48 A14 14 0 0 0 62 38 Z" fill="#1d4ed8"/>
+        <text x="50" y="56" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#9e1b24">GU</text>
+      </svg>
+      <div class="uni-wordmark">
+        <span class="gu-top" style="font-size:15pt;">GALGOTIAS</span>
+        <span class="gu-sub" style="font-size:11.5pt;">UNIVERSITY</span>
+      </div>
+    </div>
+    <div class="uni-act">(Established under Galgotias University Uttar Pradesh Act No. 14 of 2011)</div>
+  </div>
+
+  <div class="content">
+    <h1 class="section-title">SYNOPSIS</h1>
+
+    <p>
+      Modern enterprise Project Management Offices (PMOs) struggle to maintain portfolio-wide governance and proactive delivery risk control because conventional tracking platforms rely on reactive status reporting and passive document storage. Critical warning signals—such as recurring scope changes, unresolved blocker dependencies, budget slippage, and compliance gaps—are split between unstructured text artifacts (project requirement documents, sprint retrospectives, risk logs) and fragmented numerical records. Existing tools rarely bridge qualitative text governance with quantitative predictive modeling, while unconstrained generative AI tools risk fabricating metrics or leaking sensitive tenant data across organizational boundaries.
+    </p>
+
+    <p>
+      This project designs and implements an AI-driven full-stack platform for Enterprise Project Portfolio Management (AI-PPM) built on a Next.js 16 (React 19, TypeScript) web client, a FastAPI (Python 3.12) backend organized into 12 modular domain packages, PostgreSQL 18 with Row-Level Security (RLS) for strict multi-tenant isolation, and Celery/Redis for durable background execution. The qualitative intelligence layer ingests multi-format documents scanned via ClamAV, extracts text via <span class="mono">pypdf</span> and Tesseract OCR, and combines keyword and bounded vector search via Reciprocal Rank Fusion (RRF). Nine read-only specialist roles (Financial, Schedule, Sentiment, Risk, Resource, Governance, Agile Coach, PMO, and Executive) operate under a bounded graph planner with deterministic Python baselines and native provider adapters (Gemini Free-Tier, Puter, Groq, and local Ollama), returning strict JSON schema outputs anchored to exact Unicode character offsets.
+    </p>
+
+    <p>
+      The quantitative predictive component enforces leakage-free chronological splitting with strict label-availability embargoes and entity purging across train, validation, and held-out test partitions. Deterministic CPU baselines—Constant Mean/Prior, Ridge Regression, Logistic Regression, and Random Forest—are benchmarked across five delivery targets (<span class="mono">delay</span>, <span class="mono">overrun</span>, <span class="mono">failure</span>, <span class="mono">risk</span>, and <span class="mono">sentiment</span>), alongside a 30-day milestone-miss logistic model (<span class="mono">milestone-miss-demo-v1</span>) and an interactive Ridge delay prediction scenario. An in-database Model Registry (<span class="mono">ml_registry</span>) and closed-loop inference/ground-truth feedback store (<span class="mono">ml_inferences</span>, <span class="mono">ml_ground_truth</span>) track cryptographic dataset, code, and model-card hashes along with drift metrics while keeping unverified models disabled by policy.
+    </p>
+
+    <p>
+      Regression models are evaluated using Mean Absolute Error (MAE) in days or percentage points, whereas probabilistic classifiers are evaluated using Brier score, Precision-Recall Area Under the Curve (PR-AUC), recall, and empirical calibration bins. At this interim stage, the full-stack governance foundation, deterministic assessment scoring, RAG citation verification, local ML baseline pipeline, synthetic delay and milestone experiments, and disabled model registry are implemented and verified offline (446 offline backend tests passing). Independent human evaluation for semantic cloud quality (Gate AT17) and live enterprise production promotion remain blocked and ongoing; accordingly, no unverified live production accuracy or causal improvement is claimed in this report. The project aligns with Sustainable Development Goal 9 (Industry, Innovation, and Infrastructure) by advancing resilient, transparent, and auditable digital governance infrastructure.
+    </p>
+  </div>
+
+  <div class="page-footer">2</div>
+</section>
+
+<!-- ==================== PAGE 3: TOC, LISTS, ABBREVIATIONS ==================== -->
+<section class="page">
+  <div class="uni-header">
+    <div class="uni-brand">
+      <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#9e1b24" stroke-width="4"/>
+        <path d="M50 12 A38 38 0 1 0 86 58 L62 58 A16 16 0 1 1 50 34 Z" fill="#9e1b24"/>
+        <path d="M54 14 A36 36 0 0 1 86 46 L68 46 A18 18 0 0 0 54 32 Z" fill="#d97706"/>
+        <path d="M62 28 A26 26 0 0 1 84 48 L72 48 A14 14 0 0 0 62 38 Z" fill="#1d4ed8"/>
+        <text x="50" y="56" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#9e1b24">GU</text>
+      </svg>
+      <div class="uni-wordmark">
+        <span class="gu-top" style="font-size:15pt;">GALGOTIAS</span>
+        <span class="gu-sub" style="font-size:11.5pt;">UNIVERSITY</span>
+      </div>
+    </div>
+    <div class="uni-act">(Established under Galgotias University Uttar Pradesh Act No. 14 of 2011)</div>
+  </div>
+
+  <div class="content">
+    <h1 class="section-title" style="margin-bottom:2.5mm;">TABLE OF CONTENTS</h1>
+
+    <table class="toc-table">
+      <tr class="toc-bold"><td>SYNOPSIS</td><td class="toc-page">2</td></tr>
+      <tr class="toc-bold"><td>LIST OF TABLES</td><td class="toc-page">3</td></tr>
+      <tr class="toc-bold"><td>LIST OF FIGURES</td><td class="toc-page">3</td></tr>
+      <tr class="toc-bold"><td>LIST OF SYMBOLS, ABBREVIATIONS</td><td class="toc-page">3</td></tr>
+      <tr class="toc-bold"><td>1. &nbsp; INTRODUCTION</td><td class="toc-page">4</td></tr>
+      <tr><td class="toc-indent">1.1 &nbsp; Background of the Problem</td><td class="toc-page">4</td></tr>
+      <tr><td class="toc-indent">1.2 &nbsp; Motivation and Significance</td><td class="toc-page">4</td></tr>
+      <tr><td class="toc-indent">1.3 &nbsp; Problem Statement</td><td class="toc-page">4</td></tr>
+      <tr><td class="toc-indent">1.4 &nbsp; Objectives of the Project</td><td class="toc-page">4</td></tr>
+      <tr><td class="toc-indent">1.5 &nbsp; Scope of the Project</td><td class="toc-page">5</td></tr>
+      <tr><td class="toc-indent">1.6 &nbsp; Limitations of the Study</td><td class="toc-page">6</td></tr>
+      <tr><td class="toc-indent">1.7 &nbsp; Organization of the Report</td><td class="toc-page">6</td></tr>
+      <tr class="toc-bold"><td>2. &nbsp; LITERATURE REVIEW</td><td class="toc-page">6</td></tr>
+      <tr><td class="toc-indent">2.1 &nbsp; Review of Existing Systems / Techniques</td><td class="toc-page">6</td></tr>
+      <tr><td class="toc-indent">2.2 &nbsp; Review of Related Research Work</td><td class="toc-page">6</td></tr>
+      <tr><td class="toc-indent">2.3 &nbsp; Comparative Analysis of Existing Approaches</td><td class="toc-page">7</td></tr>
+      <tr><td class="toc-indent">2.4 &nbsp; Identification of Research Gaps</td><td class="toc-page">7</td></tr>
+      <tr><td class="toc-indent">2.5 &nbsp; Summary of Literature Findings</td><td class="toc-page">7</td></tr>
+      <tr class="toc-bold"><td>3. &nbsp; REFERENCES</td><td class="toc-page">8</td></tr>
+    </table>
+
+    <h1 class="section-title" style="font-size:11pt; margin:1.5mm 0 1mm 0;">LIST OF TABLES</h1>
+    <table class="grid" style="margin-bottom:2mm; font-size:8.4pt;">
+      <thead>
+        <tr><th style="width:18%;">CHAPTER NO.</th><th style="width:16%;">TABLE NO.</th><th>TITLE</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>Table 1.1</td><td>Implemented Predictive Baseline &amp; Milestone Model Results (Synthetic Benchmarks)</td></tr>
+        <tr><td>2</td><td>Table 2.1</td><td>Comparison of Existing Research Studies</td></tr>
+      </tbody>
+    </table>
+
+    <h1 class="section-title" style="font-size:11pt; margin:1.5mm 0 1mm 0;">LIST OF FIGURES</h1>
+    <table class="grid" style="margin-bottom:2mm; font-size:8.4pt;">
+      <thead>
+        <tr><th style="width:18%;">CHAPTER NO.</th><th>TITLE</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>Figure 1.1: Proposed AI-PPM System Architecture</td></tr>
+      </tbody>
+    </table>
+
+    <h1 class="section-title" style="font-size:11pt; margin:1.5mm 0 1mm 0;">LIST OF SYMBOLS, ABBREVIATIONS</h1>
+    <table class="grid" style="font-size:8.3pt; line-height:1.18;">
+      <tbody>
+        <tr><td style="width:14%; font-weight:700; padding:0.75mm 1.4mm;">AI</td><td style="width:36%; padding:0.75mm 1.4mm;">Artificial Intelligence</td><td style="width:14%; font-weight:700; padding:0.75mm 1.4mm;">PMO</td><td style="width:36%; padding:0.75mm 1.4mm;">Project Management Office</td></tr>
+        <tr><td style="font-weight:700; padding:0.75mm 1.4mm;">AT17</td><td style="padding:0.75mm 1.4mm;">Acceptance Gate 17 (Semantic AI Gate)</td><td style="font-weight:700; padding:0.75mm 1.4mm;">PPM</td><td style="padding:0.75mm 1.4mm;">Project Portfolio Management</td></tr>
+        <tr><td style="font-weight:700; padding:0.75mm 1.4mm;">CSRF</td><td style="padding:0.75mm 1.4mm;">Cross-Site Request Forgery</td><td style="font-weight:700; padding:0.75mm 1.4mm;">PR-AUC</td><td style="padding:0.75mm 1.4mm;">Precision-Recall Area Under Curve</td></tr>
+        <tr><td style="font-weight:700; padding:0.75mm 1.4mm;">DAG</td><td style="padding:0.75mm 1.4mm;">Directed Acyclic Graph</td><td style="font-weight:700; padding:0.75mm 1.4mm;">RAG</td><td style="padding:0.75mm 1.4mm;">Retrieval-Augmented Generation</td></tr>
+        <tr><td style="font-weight:700; padding:0.75mm 1.4mm;">LLM</td><td style="padding:0.75mm 1.4mm;">Large Language Model</td><td style="font-weight:700; padding:0.75mm 1.4mm;">RBAC</td><td style="padding:0.75mm 1.4mm;">Role-Based Access Control</td></tr>
+        <tr><td style="font-weight:700; padding:0.75mm 1.4mm;">MAE</td><td style="padding:0.75mm 1.4mm;">Mean Absolute Error</td><td style="font-weight:700; padding:0.75mm 1.4mm;">RLS</td><td style="padding:0.75mm 1.4mm;">Row-Level Security (PostgreSQL)</td></tr>
+        <tr><td style="font-weight:700; padding:0.75mm 1.4mm;">ML</td><td style="padding:0.75mm 1.4mm;">Machine Learning</td><td style="font-weight:700; padding:0.75mm 1.4mm;">RRF</td><td style="padding:0.75mm 1.4mm;">Reciprocal Rank Fusion</td></tr>
+        <tr><td style="font-weight:700; padding:0.75mm 1.4mm;">OCR</td><td style="padding:0.75mm 1.4mm;">Optical Character Recognition</td><td style="font-weight:700; padding:0.75mm 1.4mm;">SDG</td><td style="padding:0.75mm 1.4mm;">Sustainable Development Goal (Goal 9)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="page-footer">3</div>
+</section>
+
+<!-- ==================== PAGE 4: CHAPTER 1 (1.1 - 1.4) ==================== -->
+<section class="page">
+  <div class="uni-header">
+    <div class="uni-brand">
+      <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#9e1b24" stroke-width="4"/>
+        <path d="M50 12 A38 38 0 1 0 86 58 L62 58 A16 16 0 1 1 50 34 Z" fill="#9e1b24"/>
+        <path d="M54 14 A36 36 0 0 1 86 46 L68 46 A18 18 0 0 0 54 32 Z" fill="#d97706"/>
+        <path d="M62 28 A26 26 0 0 1 84 48 L72 48 A14 14 0 0 0 62 38 Z" fill="#1d4ed8"/>
+        <text x="50" y="56" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#9e1b24">GU</text>
+      </svg>
+      <div class="uni-wordmark">
+        <span class="gu-top" style="font-size:15pt;">GALGOTIAS</span>
+        <span class="gu-sub" style="font-size:11.5pt;">UNIVERSITY</span>
+      </div>
+    </div>
+    <div class="uni-act">(Established under Galgotias University Uttar Pradesh Act No. 14 of 2011)</div>
+  </div>
+
+  <div class="content">
+    <h1 class="section-title">CHAPTER-1: INTRODUCTION</h1>
+
+    <h2 class="sub-title">1.1 Background of the Problem</h2>
+    <p>
+      Enterprise organizations manage dozens of concurrent projects across diverse departments, budgets, and delivery teams. To coordinate investments and delivery schedules, Project Management Offices (PMOs) must track portfolio hierarchies, milestone slippage, workforce capacity, compliance maturity, and emerging risks. Historically, enterprise PPM tools rely on lagging earned-value metrics and manual status reports, while critical project context remains buried inside unstructured artifacts such as Project Requirement Documents (PRDs), architecture reviews, sprint notes, and risk logs [1], [10].
+    </p>
+    <p>
+      Recent advances in supervised machine learning—including regularized regression and tree ensembles—have demonstrated strong potential for forecasting project delays, cost overruns, and delivery risks from historical telemetry [1], [2], [11]. Simultaneously, Large Language Models (LLMs) paired with Retrieval-Augmented Generation (RAG) allow automated inspection of unstructured technical documents [3], [12]. However, deploying predictive ML and generative AI in enterprise PMOs introduces two serious challenges: temporal data leakage during model evaluation [9] and ungrounded LLM hallucinations or cross-tenant privacy leakage during document analysis [4]. Therefore, an effective enterprise PPM platform must unify deterministic governance, leakage-free ML forecasting, and evidence-grounded AI auditing within a strictly isolated multi-tenant architecture.
+    </p>
+
+    <h2 class="sub-title">1.2 Motivation and Significance</h2>
+    <p>
+      Traditional PMO governance operates reactively: maturity assessments are conducted in disconnected spreadsheets without immutable rubrics or audit trails, and predictive analytics—when present—ignore qualitative risks documented in narrative reports. Conversely, naive LLM assistants often fabricate numerical KPIs or propose unverified status summaries that erode executive trust.
+    </p>
+    <p>
+      The motivation for this project is to build an end-to-end decision-support platform where deterministic Python engines retain full authority over calculations, scoring, and database mutations, while AI specialists act strictly as read-only advisors citing exact verified document spans. By pairing qualitative RAG auditing with reproducible, leakage-free predictive ML baselines and closed-loop ground-truth tracking, the platform empowers PMOs to identify schedule slippage and governance gaps early. This aligns directly with UN Sustainable Development Goal 9 (Build resilient infrastructure, promote inclusive and sustainable industrialization, and foster innovation) by strengthening enterprise engineering governance and digital infrastructure reliability.
+    </p>
+
+    <h2 class="sub-title">1.3 Problem Statement</h2>
+    <p>
+      Enterprise Project Management Offices (PMOs) lack an integrated web platform that bridges qualitative document governance and quantitative predictive modeling. Current systems suffer from two primary limitations: first, they treat unstructured project artifacts (such as PRDs, sprint notes, and status reports) as passive files rather than actively auditing them against formal compliance and maturity frameworks using evidence-grounded AI; and second, conventional predictive models rely solely on isolated numerical metrics or leak future outcome data during training, rendering PMOs unable to reliably forecast portfolio-wide delays, budget overruns, milestone misses, and compliance bottlenecks before they impact delivery.
+    </p>
+
+    <h2 class="sub-title">1.4 Objectives of the Project</h2>
+    <ol class="tight">
+      <li>To design and implement a multi-tenant full-stack PPM platform using Next.js 16, FastAPI, PostgreSQL 18 (with Row-Level Security), and Celery/Redis durable job queues.</li>
+      <li>To build a deterministic enterprise maturity assessment engine supporting immutable published framework versions, weighted scoring, and separate respondent/reviewer workflows.</li>
+      <li>To implement an evidence-grounded document and RAG intelligence pipeline incorporating ClamAV malware scanning, <span class="mono">pypdf</span>/Tesseract OCR extraction, hybrid keyword-vector Reciprocal Rank Fusion, and exact character-offset citations.</li>
+      <li>To orchestrate nine read-only domain specialist agents under a bounded Directed Acyclic Graph (DAG) planner with deterministic Python fallback baselines and zero-spend provider controls.</li>
+      <li>To construct a leakage-free temporal ML pipeline evaluating Constant Mean/Prior, Ridge/Logistic Regression, and Random Forest baselines across <span class="mono">delay</span>, <span class="mono">overrun</span>, <span class="mono">failure</span>, <span class="mono">risk</span>, and <span class="mono">sentiment</span> targets, alongside a 30-day milestone-miss estimator.</li>
+      <li>To establish an in-database Model Registry and closed-loop inference/ground-truth feedback store enforcing cryptographic artifact digests, eligibility gates, and drift monitoring.</li>
+      <li>To expose executive Command Center dashboards, project briefings, ML forecasts, and scoped AI chat through a unified, accessible web interface.</li>
+    </ol>
+  </div>
+
+  <div class="page-footer">4</div>
+</section>
+
+<!-- ==================== PAGE 5: CHAPTER 1 (1.4 RQ + 1.5 SCOPE) ==================== -->
+<section class="page">
+  <div class="uni-header">
+    <div class="uni-brand">
+      <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#9e1b24" stroke-width="4"/>
+        <path d="M50 12 A38 38 0 1 0 86 58 L62 58 A16 16 0 1 1 50 34 Z" fill="#9e1b24"/>
+        <path d="M54 14 A36 36 0 0 1 86 46 L68 46 A18 18 0 0 0 54 32 Z" fill="#d97706"/>
+        <path d="M62 28 A26 26 0 0 1 84 48 L72 48 A14 14 0 0 0 62 38 Z" fill="#1d4ed8"/>
+        <text x="50" y="56" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#9e1b24">GU</text>
+      </svg>
+      <div class="uni-wordmark">
+        <span class="gu-top" style="font-size:15pt;">GALGOTIAS</span>
+        <span class="gu-sub" style="font-size:11.5pt;">UNIVERSITY</span>
+      </div>
+    </div>
+    <div class="uni-act">(Established under Galgotias University Uttar Pradesh Act No. 14 of 2011)</div>
+  </div>
+
+  <div class="content">
+    <p>
+      The study is guided by four core research questions: (i) how leakage-free chronological splitting with entity purging affects baseline ML generalization on project telemetry; (ii) whether regularized linear and logistic models provide calibrated, inspectable early warnings for project delay and 30-day milestone misses; (iii) how bounded read-only RAG and specialist agents can audit unstructured project evidence without hallucinating metrics or violating tenant isolation; and (iv) how a strict eligibility state machine and closed-loop feedback store prevent unverified models from reaching production serving.
+    </p>
+
+    <h2 class="sub-title">1.5 Scope of the Project</h2>
+    <p>
+      The platform covers twelve backend domain modules (<span class="mono">identity</span>, <span class="mono">delivery</span>, <span class="mono">capacity</span>, <span class="mono">assessments</span>, <span class="mono">command</span>, <span class="mono">documents</span>, <span class="mono">integrations</span>, <span class="mono">ai</span>, <span class="mono">agents</span>, <span class="mono">selection</span>, <span class="mono">ml</span>, and <span class="mono">workspace</span>) across PostgreSQL schema revision <span class="mono">0020</span> (with optional registry/feedback migrations <span class="mono">0021</span>–<span class="mono">0022</span> verified in disposable <span class="mono">ppm_test</span>). For quantitative modeling, aggregate numeric features—team velocity, open bug count, scope change delta, spend ratio, active dependencies, and resource allocation percentage—are extracted without raw text to preserve consent withdrawal guarantees. Rows crossing split boundaries or sharing entities across train, validation, and test partitions are purged.
+    </p>
+
+    <div class="table-caption">Table 1.1: Implemented Predictive Baselines &amp; Milestone Model Results (Synthetic Benchmarks)</div>
+    <table class="grid">
+      <thead>
+        <tr>
+          <th>Task / Experiment</th>
+          <th>Model</th>
+          <th>Split (Train / Val / Test)</th>
+          <th>Primary Metric</th>
+          <th>Validation / Train Result</th>
+          <th>Held-Out Test Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Delay Prediction (CC0-1.0)</td>
+          <td>Constant Mean (Baseline)</td>
+          <td>30 / 30 / 30</td>
+          <td>MAE (days)</td>
+          <td>3.60 (Val)</td>
+          <td>3.17</td>
+        </tr>
+        <tr>
+          <td>Delay Prediction (CC0-1.0)</td>
+          <td>Ridge Regression (<span class="mono">&alpha;=1</span>)</td>
+          <td>30 / 30 / 30</td>
+          <td>MAE (days)</td>
+          <td>3.78 (Val)</td>
+          <td>3.44</td>
+        </tr>
+        <tr>
+          <td>30-Day Milestone Miss</td>
+          <td>Constant Prior (Baseline)</td>
+          <td>250 / — / 100</td>
+          <td>Brier Score</td>
+          <td>—</td>
+          <td>0.2396</td>
+        </tr>
+        <tr>
+          <td>30-Day Milestone Miss</td>
+          <td>Logistic (<span class="mono">milestone-miss-demo-v1</span>)</td>
+          <td>250 / — / 100</td>
+          <td>Brier Score</td>
+          <td>—</td>
+          <td>0.1404</td>
+        </tr>
+        <tr>
+          <td>Genuine Enterprise Telemetry</td>
+          <td>Ridge / Logistic / Random Forest</td>
+          <td>Live Tenant Data</td>
+          <td>MAE / PR-AUC / Brier</td>
+          <td>Pending (AT17)</td>
+          <td>Pending (AT17)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>
+      Target labels for prospective delay (in calendar days) and budget overrun (in percentage points) are computed strictly from recorded outcome facts occurring within the declared horizon, as defined in Eq. (1) and Eq. (2). For upcoming milestones due within 30 days, the logistic estimator <span class="mono">milestone-miss-demo-v1</span> computes miss probability using Eq. (3) over five snapshot features: <span class="mono">days_remaining</span>, <span class="mono">overdue_work</span>, <span class="mono">blocked_work</span>, <span class="mono">completion_fraction</span>, and <span class="mono">critical</span>.
+    </p>
+
+    <div class="eq-row">
+      <span class="eq-formula">y<sub>delay</sub> = max(0, t<sub>actual_finish</sub> &minus; t<sub>planned_finish</sub>)</span>
+      <span class="eq-num">(1)</span>
+    </div>
+    <div class="eq-row">
+      <span class="eq-formula">y<sub>overrun</sub> = max(0, ((S<sub>actual</sub> / B<sub>approved</sub>) &minus; 1) &times; 100)</span>
+      <span class="eq-num">(2)</span>
+    </div>
+    <div class="eq-row">
+      <span class="eq-formula">p&#770;<sub>miss</sub> = 1 / (1 + exp(&minus;(&beta;<sub>0</sub> + &Sigma;<sub>j=1..5</sub> &beta;<sub>j</sub> x<sub>j</sub>)))</span>
+      <span class="eq-num">(3)</span>
+    </div>
+
+    <div class="figure-block">
+      <svg width="100%" height="104" viewBox="0 0 700 128" xmlns="http://www.w3.org/2000/svg" aria-label="Proposed AI-PPM System Architecture">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#222222"/>
+          </marker>
+        </defs>
+        <!-- Box 1 -->
+        <rect x="6" y="24" width="118" height="72" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.4"/>
+        <text x="65" y="42" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#0f172a">Data &amp; Documents</text>
+        <text x="65" y="56" text-anchor="middle" font-size="8.2" fill="#334155">Portfolios, Milestones,</text>
+        <text x="65" y="68" text-anchor="middle" font-size="8.2" fill="#334155">PDF/DOCX, ClamAV,</text>
+        <text x="65" y="80" text-anchor="middle" font-size="8.2" fill="#334155">pypdf &amp; Tesseract OCR</text>
+        <!-- Arrow 1->2 -->
+        <line x1="124" y1="60" x2="146" y2="60" stroke="#222222" stroke-width="1.3" marker-end="url(#arrow)"/>
+        <!-- Box 2 -->
+        <rect x="148" y="24" width="124" height="72" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.4"/>
+        <text x="210" y="42" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#0f172a">Governance &amp; Features</text>
+        <text x="210" y="56" text-anchor="middle" font-size="8.2" fill="#334155">PostgreSQL RLS, CSRF,</text>
+        <text x="210" y="68" text-anchor="middle" font-size="8.2" fill="#334155">Temporal Embargo Split,</text>
+        <text x="210" y="80" text-anchor="middle" font-size="8.2" fill="#334155">Hybrid Keyword + RRF</text>
+        <!-- Arrow 2->3a & 3b -->
+        <line x1="272" y1="45" x2="298" y2="33" stroke="#222222" stroke-width="1.3" marker-end="url(#arrow)"/>
+        <line x1="272" y1="75" x2="298" y2="87" stroke="#222222" stroke-width="1.3" marker-end="url(#arrow)"/>
+        <!-- Box 3a (ML) -->
+        <rect x="300" y="8" width="136" height="48" rx="6" fill="#eef2ff" stroke="#1e3a8a" stroke-width="1.4"/>
+        <text x="368" y="24" text-anchor="middle" font-size="9.3" font-weight="bold" fill="#1e3a8a">Predictive ML Engine</text>
+        <text x="368" y="36" text-anchor="middle" font-size="8.0" fill="#1e293b">Ridge, Logistic, Random Forest</text>
+        <text x="368" y="48" text-anchor="middle" font-size="8.0" fill="#1e293b">&amp; 30-Day Milestone Estimator</text>
+        <!-- Box 3b (AI Agents) -->
+        <rect x="300" y="64" width="136" height="50" rx="6" fill="#fefce8" stroke="#854d0e" stroke-width="1.4"/>
+        <text x="368" y="80" text-anchor="middle" font-size="9.3" font-weight="bold" fill="#854d0e">9 Read-Only Specialists</text>
+        <text x="368" y="92" text-anchor="middle" font-size="8.0" fill="#1e293b">Bounded DAG Planner, Baselines,</text>
+        <text x="368" y="104" text-anchor="middle" font-size="8.0" fill="#1e293b">Gemini / Puter / Groq / Ollama</text>
+        <!-- Arrows 3->4 -->
+        <line x1="436" y1="32" x2="462" y2="47" stroke="#222222" stroke-width="1.3" marker-end="url(#arrow)"/>
+        <line x1="436" y1="88" x2="462" y2="73" stroke="#222222" stroke-width="1.3" marker-end="url(#arrow)"/>
+        <!-- Box 4 -->
+        <rect x="464" y="24" width="112" height="72" rx="6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.4"/>
+        <text x="520" y="41" text-anchor="middle" font-size="9.4" font-weight="bold" fill="#0f172a">Verification &amp; Gate</text>
+        <text x="520" y="55" text-anchor="middle" font-size="8.0" fill="#334155">Strict JSON Schema,</text>
+        <text x="520" y="67" text-anchor="middle" font-size="8.0" fill="#334155">Exact Span Citations,</text>
+        <text x="520" y="79" text-anchor="middle" font-size="8.0" fill="#334155">Model Registry &amp; AT17</text>
+        <!-- Arrow 4->5 -->
+        <line x1="576" y1="60" x2="596" y2="60" stroke="#222222" stroke-width="1.3" marker-end="url(#arrow)"/>
+        <!-- Box 5 -->
+        <rect x="598" y="24" width="96" height="72" rx="6" fill="#ecfdf5" stroke="#065f46" stroke-width="1.4"/>
+        <text x="646" y="42" text-anchor="middle" font-size="9.4" font-weight="bold" fill="#065f46">Next.js 16 UI</text>
+        <text x="646" y="56" text-anchor="middle" font-size="8.0" fill="#1e293b">Command Center,</text>
+        <text x="646" y="68" text-anchor="middle" font-size="8.0" fill="#1e293b">ML Registry/Delay,</text>
+        <text x="646" y="80" text-anchor="middle" font-size="8.0" fill="#1e293b">Assessments &amp; Chat</text>
+      </svg>
+      <div class="figure-note">Cloud model promotion and live predictive serving remain disabled pending independent Gate AT17 review; delay and milestone demos use synthetic CC0 fixtures.</div>
+      <div class="figure-caption">Figure 1.1: Proposed AI-PPM System Architecture</div>
+    </div>
+
+    <p>
+      <strong>Current status:</strong> The core multi-tenant platform, deterministic maturity scoring, OCR/RAG citation verification, nine specialist baseline engines, local Ollama chat integration (Qwen3 1.7B), synthetic delay/milestone evaluations, and disabled Model Registry (<span class="mono">PPM-13-001</span>–<span class="mono">003</span>) are implemented and pass 446 offline backend tests. Live production ML serving and cloud semantic qualification (Gate AT17) remain blocked pending independent held-out human review.
+    </p>
+  </div>
+
+  <div class="page-footer">5</div>
+</section>
+
+<!-- ==================== PAGE 6: CHAPTER 1 (1.6 - 1.7) & CHAPTER 2 (2.1 - 2.2) ==================== -->
+<section class="page">
+  <div class="uni-header">
+    <div class="uni-brand">
+      <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#9e1b24" stroke-width="4"/>
+        <path d="M50 12 A38 38 0 1 0 86 58 L62 58 A16 16 0 1 1 50 34 Z" fill="#9e1b24"/>
+        <path d="M54 14 A36 36 0 0 1 86 46 L68 46 A18 18 0 0 0 54 32 Z" fill="#d97706"/>
+        <path d="M62 28 A26 26 0 0 1 84 48 L72 48 A14 14 0 0 0 62 38 Z" fill="#1d4ed8"/>
+        <text x="50" y="56" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#9e1b24">GU</text>
+      </svg>
+      <div class="uni-wordmark">
+        <span class="gu-top" style="font-size:15pt;">GALGOTIAS</span>
+        <span class="gu-sub" style="font-size:11.5pt;">UNIVERSITY</span>
+      </div>
+    </div>
+    <div class="uni-act">(Established under Galgotias University Uttar Pradesh Act No. 14 of 2011)</div>
+  </div>
+
+  <div class="content">
+    <h2 class="sub-title">1.6 Limitations of the Study</h2>
+    <p>
+      First, quantitative delay and milestone experiments currently rely on synthetic CC0-1.0 fixtures (<span class="mono">30/30/30</span> and <span class="mono">250/100</span> splits) because verified longitudinal enterprise outcome records are not yet available; on the small synthetic delay fixture, the constant training average (test MAE 3.17 days) outperformed Ridge regression (3.44 days), demonstrating why unvalidated models must not be promoted prematurely. Second, Gate AT17 semantic quality evaluation across the 54 calibration and 54 held-out cloud benchmark cases remains blocked pending independent human review. Third, external Jira and GitHub connectors are verified only against synthetic fixtures until enterprise OAuth credentials are provisioned. Fourth, linear/logistic coefficients and descriptive row bootstraps quantify model behavior rather than causal proof.
+    </p>
+
+    <h2 class="sub-title">1.7 Organization of the Report</h2>
+    <p>
+      Chapter 1 establishes the background, motivation, problem statement, objectives, scope, mathematical targets, system architecture, and current limitations of the AI-PPM platform. Chapter 2 reviews existing PPM systems, machine learning delay/overrun models, RAG hallucination controls, and maturity frameworks, presenting a comparative analysis and research gap synthesis. The report concludes with verified IEEE references.
+    </p>
+
+    <h1 class="section-title" style="margin-top:4mm;">CHAPTER-2: LITERATURE REVIEW</h1>
+
+    <h2 class="sub-title">2.1 Review of Existing Systems / Techniques</h2>
+    <p>
+      Enterprise portfolio governance traditionally relies on Earned Value Management, Critical Path scheduling, and static maturity checklists modeled on frameworks such as the Capability Maturity Model (CMM) [15]. While effective for post-hoc variance accounting, conventional PPM tools treat textual project artifacts as passive attachments and lack automated cross-verification between narrative risks and quantitative schedules. Classical regression and tree-based machine learning pipelines implemented via libraries such as Scikit-learn [7] provide repeatable baselines for schedule and cost prediction [1], [10], whereas modern LLM-based assistants introduce flexible text comprehension via Retrieval-Augmented Generation (RAG) [3]. However, applying ML without temporal leakage controls inflates apparent accuracy [9], and deploying LLMs without strict citation and schema constraints introduces hallucinated metrics and unauthorized data exposure [4].
+    </p>
+
+    <h2 class="sub-title">2.2 Review of Related Research Work</h2>
+
+    <h3 class="mini-title">Predictive ML for Project Delay, Cost Overrun, and Risk</h3>
+    <p>
+      Gondia et al. [1] demonstrated that supervised machine learning classifiers can identify complex project delay risk drivers from multivariate historical records where linear scheduling assumptions fail. Egwim et al. [2] further showed that ensemble-of-ensembles strategies outperform individual learners for predicting project delays. In software engineering, Sarro et al. [10] established that combining machine learning with human expert judgment mitigates estimation bias in effort and velocity planning, while Alshboul et al. [11] applied gradient-boosted trees to capture non-linear cost overrun predictors. Crucially, Hoerl and Kennard's Ridge regression [5] and Breiman's Random Forests [6] remain strong, interpretable tabular baselines when dataset sizes are moderate and feature multicollinearity is present. To ensure realistic deployment evaluation, Kaufman et al. [9] formalized temporal data leakage—highlighting that features and labels unavailable at forecast origin must be strictly embargoed.
+    </p>
+
+    <h3 class="mini-title">Retrieval-Augmented Generation, Hallucination Control, and Multi-Agent Governance</h3>
+    <p>
+      Lewis et al. [3] introduced RAG to ground LLM generation in retrieved non-parametric document memory, reducing factual errors on knowledge-intensive tasks. Gao et al. [12] surveyed naive, advanced, and modular RAG architectures, emphasizing hybrid retrieval and reranking. Cormack et al. [13] proved that Reciprocal Rank Fusion (RRF) robustly merges heterogeneous lexical and dense retrieval rankings without parameter tuning. Nevertheless, Ji et al. [4] documented pervasive intrinsic and extrinsic hallucinations in neural text generation, underscoring the necessity of deterministic verification gates, exact source-span citations, and constrained structured outputs in high-stakes enterprise governance.
+    </p>
+  </div>
+
+  <div class="page-footer">6</div>
+</section>
+
+<!-- ==================== PAGE 7: CHAPTER 2 (2.2 cont. - 2.5) ==================== -->
+<section class="page">
+  <div class="uni-header">
+    <div class="uni-brand">
+      <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#9e1b24" stroke-width="4"/>
+        <path d="M50 12 A38 38 0 1 0 86 58 L62 58 A16 16 0 1 1 50 34 Z" fill="#9e1b24"/>
+        <path d="M54 14 A36 36 0 0 1 86 46 L68 46 A18 18 0 0 0 54 32 Z" fill="#d97706"/>
+        <path d="M62 28 A26 26 0 0 1 84 48 L72 48 A14 14 0 0 0 62 38 Z" fill="#1d4ed8"/>
+        <text x="50" y="56" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#9e1b24">GU</text>
+      </svg>
+      <div class="uni-wordmark">
+        <span class="gu-top" style="font-size:15pt;">GALGOTIAS</span>
+        <span class="gu-sub" style="font-size:11.5pt;">UNIVERSITY</span>
+      </div>
+    </div>
+    <div class="uni-act">(Established under Galgotias University Uttar Pradesh Act No. 14 of 2011)</div>
+  </div>
+
+  <div class="content">
+    <h3 class="mini-title" style="margin-top:0;">Maturity Assessment, Explainability, and Calibration</h3>
+    <p>
+      Paulk et al. [15] established structured Capability Maturity Model rubrics for repeatable organizational process evaluation, motivating immutable versioned assessment frameworks. For predictive risk models, Brier [8] formulated the proper scoring rule (Brier score) needed to verify probabilistic forecast calibration rather than relying solely on thresholded accuracy. Lundberg and Lee [14] unified additive feature attribution via SHAP, demonstrating that transparent feature explanations increase stakeholder trust when treated as model-behavior diagnostics rather than causal proof.
+    </p>
+
+    <h2 class="sub-title">2.3 Comparative Analysis of Existing Approaches</h2>
+    <p>
+      Table 2.1 synthesizes the key studies informing this work. Prior research excels within isolated silos—tabular delay prediction, hybrid document retrieval, hallucination taxonomy, or maturity rubrics—but rarely unifies all four inside an access-controlled, leakage-free enterprise architecture.
+    </p>
+
+    <div class="table-caption" style="margin:1.2mm 0 0.6mm 0;">Table 2.1: Comparison of Existing Research Studies</div>
+    <table class="grid" style="font-size:8.2pt; line-height:1.16; margin:0 0 1.5mm 0;">
+      <thead>
+        <tr>
+          <th style="width:7%;">Ref.</th>
+          <th style="width:23%;">Study</th>
+          <th style="width:26%;">Method / Focus</th>
+          <th style="width:44%;">Relevance &amp; Gap Addressed in AI-PPM</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>[1]</td><td>Gondia et al. (2020)</td><td>ML classifiers for delay risk</td><td>Validates multivariate risk modeling; lacks textual RAG &amp; multi-tenant governance.</td></tr>
+        <tr><td>[2]</td><td>Egwim et al. (2021)</td><td>Ensemble-of-ensembles delay prediction</td><td>Shows ensemble strength; requires strict embargo &amp; registry gating before serving.</td></tr>
+        <tr><td>[10]</td><td>Sarro et al. (2022)</td><td>ML + expert effort estimation</td><td>Combines human &amp; ML estimates; motivates deterministic fallback baselines.</td></tr>
+        <tr><td>[11]</td><td>Alshboul et al. (2022)</td><td>Gradient boosting cost prediction</td><td>Captures non-linear overrun factors; assumes clean tabular records without docs.</td></tr>
+        <tr><td>[9]</td><td>Kaufman et al. (2012)</td><td>Data leakage formalization</td><td>Directly guides AI-PPM label-availability embargo &amp; entity-purge split design.</td></tr>
+        <tr><td>[3]</td><td>Lewis et al. (2020)</td><td>Retrieval-Augmented Generation</td><td>Grounds LLM responses in documents; needs strict tenant RLS &amp; span offsets.</td></tr>
+        <tr><td>[12]</td><td>Gao et al. (2023)</td><td>Modular RAG survey</td><td>Informs hybrid retrieval &amp; bounded graph orchestration in <span class="mono">modules/ai</span>.</td></tr>
+        <tr><td>[13]</td><td>Cormack et al. (2009)</td><td>Reciprocal Rank Fusion (RRF)</td><td>Used directly to merge keyword and vector document rankings cleanly.</td></tr>
+        <tr><td>[4]</td><td>Ji et al. (2023)</td><td>Hallucination survey</td><td>Justifies read-only AI posture, strict JSON schemas, and Gate AT17 controls.</td></tr>
+        <tr><td>[8]</td><td>Brier (1950)</td><td>Probabilistic forecast verification</td><td>Core evaluation metric for milestone-miss &amp; risk classifiers.</td></tr>
+        <tr><td>[14]</td><td>Lundberg &amp; Lee (2017)</td><td>SHAP feature attribution</td><td>Guides inspectable feature transparency without equating correlation to causation.</td></tr>
+        <tr><td>[15]</td><td>Paulk et al. (1993)</td><td>Capability Maturity Model</td><td>Foundation for immutable published rubrics &amp; weighted assessment scoring.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 class="sub-title">2.4 Identification of Research Gaps</h2>
+    <p>
+      Existing literature reveals three critical gaps: (1) <em>Qualitative–Quantitative Disconnect</em>—ML schedule/cost predictors ignore unstructured document evidence, while RAG systems ignore structured portfolio KPIs; (2) <em>Governance &amp; Leakage Vulnerability</em>—many predictive prototypes fail to enforce prospective label-availability embargoes, tenant Row-Level Security, or immutable model-registry gating prior to live serving; and (3) <em>Unchecked LLM Authority</em>—conversational AI assistants frequently lack deterministic verification gates, allowing fabricated numbers or unverified citations. AI-PPM addresses these gaps by unifying RLS-isolated portfolio telemetry, RRF-grounded specialist auditing with exact character spans, leakage-free CPU ML pipelines, and a closed-loop gated Model Registry.
+    </p>
+
+    <h2 class="sub-title">2.5 Summary of Literature Findings</h2>
+    <p>
+      Prior work confirms that regularized linear/logistic models and tree ensembles provide strong, auditable baselines when evaluated under strict temporal leakage prevention and proper probabilistic scoring (MAE and Brier score). Concurrently, hybrid RRF-based RAG with strict schema enforcement mitigates neural hallucination risks while preserving traceability to immutable source documents. Integrating both paradigms beneath deterministic Python governance creates a rigorous foundation for enterprise PMO decision support.
+    </p>
+  </div>
+
+  <div class="page-footer">7</div>
+</section>
+
+<!-- ==================== PAGE 8: REFERENCES ==================== -->
+<section class="page">
+  <div class="uni-header">
+    <div class="uni-brand">
+      <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#9e1b24" stroke-width="4"/>
+        <path d="M50 12 A38 38 0 1 0 86 58 L62 58 A16 16 0 1 1 50 34 Z" fill="#9e1b24"/>
+        <path d="M54 14 A36 36 0 0 1 86 46 L68 46 A18 18 0 0 0 54 32 Z" fill="#d97706"/>
+        <path d="M62 28 A26 26 0 0 1 84 48 L72 48 A14 14 0 0 0 62 38 Z" fill="#1d4ed8"/>
+        <text x="50" y="56" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="bold" fill="#9e1b24">GU</text>
+      </svg>
+      <div class="uni-wordmark">
+        <span class="gu-top" style="font-size:15pt;">GALGOTIAS</span>
+        <span class="gu-sub" style="font-size:11.5pt;">UNIVERSITY</span>
+      </div>
+    </div>
+    <div class="uni-act">(Established under Galgotias University Uttar Pradesh Act No. 14 of 2011)</div>
+  </div>
+
+  <div class="content">
+    <h1 class="section-title">REFERENCES</h1>
+
+    <div class="ref-list">
+      <div class="ref-item"><span class="ref-idx">[1]</span><span>A. Gondia, A. Siam, W. El-Dakhakhni, and A. H. Nassar, &ldquo;Machine learning algorithms for construction projects delay risk prediction,&rdquo; <em>Journal of Construction Engineering and Management</em>, vol. 146, no. 1, 2020, doi: 10.1061/(ASCE)CO.1943-7862.0001736.</span></div>
+      <div class="ref-item"><span class="ref-idx">[2]</span><span>C. N. Egwim, H. Alaka, L. O. Toriola-Coker, H. Balogun, and F. Sunmola, &ldquo;Applied artificial intelligence for predicting construction projects delay,&rdquo; <em>Machine Learning with Applications</em>, vol. 6, Art. 100166, 2021, doi: 10.1016/j.mlwa.2021.100166.</span></div>
+      <div class="ref-item"><span class="ref-idx">[3]</span><span>P. Lewis et al., &ldquo;Retrieval-augmented generation for knowledge-intensive NLP tasks,&rdquo; in <em>Advances in Neural Information Processing Systems (NeurIPS)</em>, vol. 33, 2020, doi: 10.48550/arXiv.2005.11401.</span></div>
+      <div class="ref-item"><span class="ref-idx">[4]</span><span>Z. Ji et al., &ldquo;Survey of hallucination in natural language generation,&rdquo; <em>ACM Computing Surveys</em>, vol. 55, no. 12, pp. 1&ndash;38, 2023, doi: 10.1145/3571730.</span></div>
+      <div class="ref-item"><span class="ref-idx">[5]</span><span>A. E. Hoerl and R. W. Kennard, &ldquo;Ridge regression: Biased estimation for nonorthogonal problems,&rdquo; <em>Technometrics</em>, vol. 12, no. 1, pp. 55&ndash;67, 1970, doi: 10.1080/00401706.1970.10488634.</span></div>
+      <div class="ref-item"><span class="ref-idx">[6]</span><span>L. Breiman, &ldquo;Random forests,&rdquo; <em>Machine Learning</em>, vol. 45, no. 1, pp. 5&ndash;32, 2001, doi: 10.1023/A:1010933404324.</span></div>
+      <div class="ref-item"><span class="ref-idx">[7]</span><span>F. Pedregosa et al., &ldquo;Scikit-learn: Machine learning in Python,&rdquo; <em>Journal of Machine Learning Research</em>, vol. 12, pp. 2825&ndash;2830, 2011.</span></div>
+      <div class="ref-item"><span class="ref-idx">[8]</span><span>G. W. Brier, &ldquo;Verification of forecasts expressed in terms of probability,&rdquo; <em>Monthly Weather Review</em>, vol. 78, no. 1, pp. 1&ndash;3, 1950, doi: 10.1175/1520-0493(1950)078&lt;0001:VOFEIT&gt;2.0.CO;2.</span></div>
+      <div class="ref-item"><span class="ref-idx">[9]</span><span>S. Kaufman, S. Rosset, C. Perlich, and O. Stitelman, &ldquo;Leakage in data mining: Formulation, detection, and avoidance,&rdquo; <em>ACM Transactions on Knowledge Discovery from Data (TKDD)</em>, vol. 6, no. 4, Art. 15, 2012, doi: 10.1145/2382577.2382579.</span></div>
+      <div class="ref-item"><span class="ref-idx">[10]</span><span>F. Sarro, R. Moussa, A. Petrozziello, and M. Harman, &ldquo;Learning from mistakes: Machine learning enhanced human expert effort estimates,&rdquo; <em>IEEE Transactions on Software Engineering</em>, vol. 48, no. 6, pp. 1868&ndash;1882, Jun. 2022, doi: 10.1109/TSE.2020.3040793.</span></div>
+      <div class="ref-item"><span class="ref-idx">[11]</span><span>O. Alshboul, A. Shehadeh, G. Almasabha, and A. S. Almuflih, &ldquo;Extreme gradient boosting-based machine learning approach for green building cost prediction,&rdquo; <em>Sustainability</em>, vol. 14, no. 11, Art. 6651, 2022, doi: 10.3390/su14116651.</span></div>
+      <div class="ref-item"><span class="ref-idx">[12]</span><span>Y. Gao et al., &ldquo;Retrieval-augmented generation for large language models: A survey,&rdquo; arXiv:2312.10997, 2023, doi: 10.48550/arXiv.2312.10997.</span></div>
+      <div class="ref-item"><span class="ref-idx">[13]</span><span>G. V. Cormack, C. L. A. Clarke, and S. B&uuml;ttcher, &ldquo;Reciprocal rank fusion outperforms Condorcet and individual rank learning methods,&rdquo; in <em>Proc. 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval</em>, 2009, pp. 758&ndash;759, doi: 10.1145/1571941.1572114.</span></div>
+      <div class="ref-item"><span class="ref-idx">[14]</span><span>S. M. Lundberg and S.-I. Lee, &ldquo;A unified approach to interpreting model predictions,&rdquo; in <em>Advances in Neural Information Processing Systems (NeurIPS)</em>, vol. 30, pp. 4765&ndash;4774, 2017.</span></div>
+      <div class="ref-item"><span class="ref-idx">[15]</span><span>M. C. Paulk, B. Curtis, M. B. Chrissis, and C. V. Weber, &ldquo;Capability maturity model, version 1.1,&rdquo; <em>IEEE Software</em>, vol. 10, no. 4, pp. 18&ndash;27, Jul. 1993, doi: 10.1109/52.219617.</span></div>
+    </div>
+  </div>
+
+  <div class="page-footer">8</div>
+</section>
+
+</body>
+</html>
